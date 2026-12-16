@@ -290,6 +290,11 @@ Keep private/unknown type names flagged as Q5 debt until headers are shared.
 ## 10. Working with several solver agents
 
 - Max 5 solvers + 1 verifier; max 2 solvers per model (a checker does not count).
+- Task sizing per model follows `library\tooling\model-roster-policy.md`: small/weak
+  models get 1-3 functions (prefer <= 32 B), Inkling-2-mini gets exactly ONE function
+  (up to 100 B), Muse/SubQ can take a 12-function small-function slice.
+- A session with no workspace file writes for 15 minutes is stopped by the checkup
+  watchdog - it is stuck, even if it still reports token activity.
 - Keep slots filled: on completion merge the results, then refill with the next slice.
 - Fresh session per task; close finished ones (avoid context stacking).
 - If a model hits a free-usage limit, replace it with another free model that works.

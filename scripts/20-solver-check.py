@@ -38,6 +38,13 @@ def canon(s):
         return ""
 
 
+def _exists(p):
+    try:
+        return Path(p).exists()
+    except OSError:
+        return False
+
+
 def load_tracker():
     addrs = set()
     if TRACKER.exists():
@@ -65,7 +72,7 @@ def results_counts(ws: Path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--stuck-min", type=int, default=10)
+    ap.add_argument("--stuck-min", type=int, default=15)
     ap.add_argument("--all", action="store_true", help="also show idle sessions from today")
     args = ap.parse_args()
 
@@ -73,25 +80,38 @@ def main():
     con = sqlite3.connect(DB, uri=True)
     rows = list(con.execute(
         "select id, title, model, tokens_input, tokens_output, tokens_cache_read, "
-        "time_updated, time_idle from session_v2 where title like 'Solve %' order by time_updated desc"))
+        "time_created, time_updated, time_idle from session_v2 where title like 'Solve %' or title like 'Finish %' order by time_updated desc"))
     tracked = load_tracker()
 
     active, stuck = [], []
     lines = []
-    for sid, title, model, tin, tout, tcache, tupd, tidle in rows:
+    for sid, title, model, tin, tout, tcache, tcreated, tupd, tidle in rows:
         age = (now_ms - (tupd or 0)) / 60000.0
+        run_min = (now_ms - (tcreated or now_ms)) / 60000.0
         is_active = tidle is None
         if not is_active and not args.all:
             continue
         word = (title or "").split()[-1]
-        ws = SUB / f"roster-{word}"
-        try:
-            ws_ok = ws.exists()
-        except OSError:
-            ws_ok = False
+        cands = [SUB / f"roster-{word}", SUB / f"solve-roster-{word}", SUB / f"solve-{word}"]
+        ws = next((c for c in cands if _exists(c)), cands[0])
+        ws_ok = _exists(ws)
         v, f = results_counts(ws) if ws_ok else (0, 0)
+        # file activity: newest file in the workspace, but only files touched
+        # after this session started count (copied workspaces keep old mtimes)
+        last = 0
+        if ws_ok:
+            for p in ws.rglob("*"):
+                if p.is_file():
+                    try:
+                        last = max(last, p.stat().st_mtime)
+                    except OSError:
+                        pass
+        if last and last * 1000 >= (tcreated or 0):
+            file_age = (time.time() - last) / 60
+        else:
+            file_age = run_min
         state = "BUSY"
-        if is_active and age >= args.stuck_min:
+        if is_active and (age >= args.stuck_min or file_age >= args.stuck_min):
             state = "STUCK"
             stuck.append((sid, ws.name))
         elif not is_active:
@@ -106,12 +126,12 @@ def main():
         except Exception:
             mname = model or "?"
         ctx = int(tin or 0) + int(tcache or 0)
-        lines.append((sid, ws.name, mname, state, age, ctx, int(tin or 0), int(tcache or 0), v, f))
+        lines.append((sid, ws.name, mname, state, file_age, ctx, int(tin or 0), int(tcache or 0), v, f))
 
     stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
     print(f"[{stamp}] sessions: active={len(active)} stuck={len(stuck)}")
-    print(f"{'session':<34}{'workspace':<13}{'state':<7}{'age_min':>8}{'ctx_proxy':>12}{'in':>9}{'cache_rd':>10}{'v':>4}{'f':>4}  model")
-    for sid, ws, mname, state, age, ctx, tin, tcache, v, f in lines:
+    print(f"{'session':<34}{'workspace':<13}{'state':<7}{'no_file_min':>11}{'ctx_proxy':>12}{'in':>9}{'cache_rd':>10}{'v':>4}{'f':>4}  model")
+    for sid, ws, mname, state, file_age, ctx, tin, tcache, v, f in lines:
         print(f"{sid:<34}{ws:<13}{state:<7}{age:>8.1f}{ctx:>12,}{tin:>9,}{tcache:>10,}{v:>4}{f:>4}  {mname}")
 
     if stuck:
