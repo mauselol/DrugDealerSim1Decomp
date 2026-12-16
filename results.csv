@@ -1,0 +1,2 @@
+addr,size,name,status,byte_match,solver,model,orig_hex,cand_hex,first_diff,cause,notes
+0x14143c800,12,IsElementNonZero,verified,yes,contributor,DeepSeek V4.1 Flash Free,8bc248837cc120000f95c0c3,8bc248837cc120000f95c0c3,,,"MATCH (exact bytes, 12 bytes) observed via ddscheck compare; MSVC v141 cl 19.16.27054 /O2 /GS-; source src/practice/14143c800_IsElementNonZero.cpp (Q5 private struct debt); resolves prior compile_error failure"
