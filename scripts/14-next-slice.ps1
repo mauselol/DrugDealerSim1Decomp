@@ -22,11 +22,14 @@ $ptrFile = "F:\dds-decomp\inventory\pool-pointer.txt"
 $dir = "F:\dds-decomp\subagents\$AgentDir"
 New-Item -ItemType Directory -Force "$dir\cpp","$dir\obj" | Out-Null
 # Claimed functions (f4decomp-style claim registry, see scripts\25-claim.py)
-$claimFile = Join-Path (Split-Path $PSScriptRoot -Parent) 'claims\claims.csv'
 $claimed = @{}
-if (Test-Path $claimFile) {
-  $nowIso = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-  Import-Csv $claimFile | Where-Object { $_.expires_at -gt $nowIso } | ForEach-Object { $claimed[$_.addr.ToLower()] = $_.agent }
+$claimFiles = @((Join-Path (Split-Path $PSScriptRoot -Parent) 'claims\claims.csv'),
+                (Join-Path (Split-Path $PSScriptRoot -Parent) 'claims-registry\claims.csv'))
+$nowIso = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+foreach ($claimFile in $claimFiles) {
+  if (Test-Path $claimFile) {
+    Import-Csv $claimFile | Where-Object { $_.expires_at -gt $nowIso } | ForEach-Object { $claimed[$_.addr.ToLower()] = $_.agent }
+  }
 }
 $lock = "F:\dds-decomp\.pool-lock"
 $deadline = (Get-Date).AddMinutes(5)
