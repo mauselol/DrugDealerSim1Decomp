@@ -1,4 +1,4 @@
-// Function: GetDeltaB0_DC  VA: 0x1403681a0  size: 17  class: unknown (native helper, struct at +0x28, dword fields at +0xb0 and +0xdc)
+// Function: GetDeltaB0_DC  VA: 0x1403681a0  size: 17  class: unknown (native helper, struct pointer at +0x28, dword fields at +0xb0 and +0xdc)
 // src: reasoned (Ghidra decompile: eax = *(int *)(*(void **)(param_1 + 0x28) + 0xb0) - *(int *)(*(void **)(param_1 + 0x28) + 0xdc))
 // Status: verified (byte-identical recompile: 48 8b 51 28 8b 82 b0 00 00 00 2b 82 dc 00 00 00 c3)
 // Original behaviour: reads two 32-bit fields from the struct reached at +0x28 and returns their difference.
