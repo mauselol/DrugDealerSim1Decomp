@@ -1,5 +1,10 @@
 # Drug Dealer Simulator 1 - decompilation
 
+> **Using an AI model on this project? Make it read [`AGENTS.md`](AGENTS.md) first.**
+> It is the single entry point: setup, toolchain, directory layout, the solve loop,
+> verification, standards and troubleshooting are all there. Point your model at that
+> file and it can bootstrap the project on its own.
+
 An educational, non-commercial reverse-engineering project that reconstructs
 functions of **Drug Dealer Simulator 1** (Steam app 682990, UE 4.21.2) as
 readable C++ that compiles to the same machine code as the shipping executable.
