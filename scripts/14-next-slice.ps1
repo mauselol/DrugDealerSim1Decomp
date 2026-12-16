@@ -21,6 +21,13 @@ $pool = "F:\dds-decomp\inventory\candidates-open.csv"
 $ptrFile = "F:\dds-decomp\inventory\pool-pointer.txt"
 $dir = "F:\dds-decomp\subagents\$AgentDir"
 New-Item -ItemType Directory -Force "$dir\cpp","$dir\obj" | Out-Null
+# Claimed functions (f4decomp-style claim registry, see scripts\25-claim.py)
+$claimFile = Join-Path (Split-Path $PSScriptRoot -Parent) 'claims\claims.csv'
+$claimed = @{}
+if (Test-Path $claimFile) {
+  $nowIso = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+  Import-Csv $claimFile | Where-Object { $_.expires_at -gt $nowIso } | ForEach-Object { $claimed[$_.addr.ToLower()] = $_.agent }
+}
 $lock = "F:\dds-decomp\.pool-lock"
 $deadline = (Get-Date).AddMinutes(5)
 while (-not (New-Item -ItemType Directory -Path $lock -ErrorAction SilentlyContinue)) {
@@ -37,7 +44,7 @@ try {
     $picked = @(); $kept = @(); $taken = 0
     for ($k = 0; $k -lt $lines.Count; $k++) {
       $sz = [int](($lines[$k] -split ',')[1])
-      if ($taken -lt $Count -and $k -ge $start -and $sz -ge $lo -and $sz -lt $hi) {
+      if ($taken -lt $Count -and $k -ge $start -and $sz -ge $lo -and $sz -lt $hi -and -not $claimed.ContainsKey((($lines[$k] -split ',')[0]).ToLower())) {
         $picked += $lines[$k]; $taken++
       } else { $kept += $lines[$k] }
     }
@@ -55,7 +62,8 @@ try {
       $line = $lines[$k]
       $isStub = (($line -split ',')[2]) -match '^(DelayLoad_|_guard_|__delayLoad|Unwind@|_TailMerge|__Cxx|_RTC)'
       $isSkip = $skipAddrs.ContainsKey((($line -split ',')[0]).ToLower())
-      if ($isStub -or $isSkip) { $skip++ } else { $slice += $line }
+      $isClaimed = $claimed.ContainsKey((($line -split ',')[0]).ToLower())
+      if ($isStub -or $isSkip -or $isClaimed) { $skip++ } else { $slice += $line }
       $k++
     }
     if ($skip) { "skipped $skip linker-generated stub/fragment(s)" }

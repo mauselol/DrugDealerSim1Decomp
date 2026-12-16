@@ -129,6 +129,15 @@ zlib data, not encrypted).
 - Pointer mode skips linker stubs/fragments (`skip-addresses.txt`).
 - Band mode (`-MinSize/-MaxSize`) takes functions of a size band without advancing
   the pointer.
+- Claims (f4decomp-style): before solving, claim your functions so nobody else takes
+  them - the dispenser skips live claims:
+  ```
+  python scripts\25-claim.py claim 0xADDR [0xADDR...] --agent <AgentDir> --ttl-min 240
+  python scripts\25-claim.py list
+  python scripts\25-claim.py release 0xADDR --agent <AgentDir>
+  ```
+  Claims live in `claims\claims.csv` (local coordination file, not committed) and
+  expire automatically, so a crashed agent cannot block a function forever.
 
 ### 5.2 Pre-decompile the whole slice (controller does this ONCE per slice)
 ```
@@ -165,7 +174,7 @@ need mid-solve. The lock exists because the machine is shared - never bypass it.
      and end with `tools=...` - the merge gate checks the prefix.
    - Else `failed` with the real category (mismatch / compile_error / lint_refused /
      unknown_signature), first diff and suspected cause.
-   - `solver` = credited human (contributor), `model` = model that did the work.
+   - `solver` = credited human (Nuhhder), `model` = model that did the work.
 10. Iterate on the C++ if the mismatch looks fixable (max ~5 attempts), then move on.
 
 ### 5.4 When bytes cannot match (relocation-only)
