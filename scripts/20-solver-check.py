@@ -25,6 +25,7 @@ from pathlib import Path
 
 DB = "file:" + os.path.expanduser("~").replace("\\", "/") + "/.local/share/opencode/opencode.db?mode=ro"
 SUB = Path(r"F:\dds-decomp\subagents")
+ALT = Path(r"C:\Users\Marius\AppData\Local\Temp\opencode")
 TRACKER = Path(r"C:\drugdealersimdecomp\tracker\functions.csv")
 
 
@@ -92,24 +93,32 @@ def main():
         if not is_active and not args.all:
             continue
         word = (title or "").split()[-1]
-        cands = [SUB / f"roster-{word}", SUB / f"solve-roster-{word}", SUB / f"solve-{word}"]
-        ws = next((c for c in cands if _exists(c)), cands[0])
-        ws_ok = _exists(ws)
-        v, f = results_counts(ws) if ws_ok else (0, 0)
-        # file activity: newest file in the workspace, but only files touched
-        # after this session started count (copied workspaces keep old mtimes)
-        last = 0
-        if ws_ok:
-            for p in ws.rglob("*"):
+        cands = [SUB / f"roster-{word}", SUB / f"solve-roster-{word}", SUB / f"solve-{word}",
+                 ALT / f"roster-{word}", ALT / f"solve-roster-{word}", ALT / f"solve-{word}"]
+        ws, last = cands[0], 0
+        for c in cands:
+            if not _exists(c):
+                continue
+            newest = 0
+            for p in c.rglob("*"):
                 if p.is_file():
                     try:
-                        last = max(last, p.stat().st_mtime)
+                        newest = max(newest, p.stat().st_mtime)
                     except OSError:
                         pass
-        if last and last * 1000 >= (tcreated or 0):
-            file_age = (time.time() - last) / 60
-        else:
-            file_age = run_min
+            marker = c / ".spawned"
+            if marker.exists():
+                try:
+                    newest = max(newest, marker.stat().st_mtime)
+                except OSError:
+                    pass
+            if newest > last:
+                ws, last = c, newest
+        ws_ok = last > 0
+        v, f = results_counts(ws) if ws_ok else (0, 0)
+        file_age = (time.time() - last) / 60 if last else 0.0
+        if os.environ.get("SOLVERCHECK_DEBUG"):
+            print(f"DBG {sid} word={word!r} ws={ws} ws_ok={ws_ok} last={last} file_age={file_age:.1f}", flush=True)
         state = "BUSY"
         if is_active and (age >= args.stuck_min or file_age >= args.stuck_min):
             state = "STUCK"
@@ -132,7 +141,7 @@ def main():
     print(f"[{stamp}] sessions: active={len(active)} stuck={len(stuck)}")
     print(f"{'session':<34}{'workspace':<13}{'state':<7}{'no_file_min':>11}{'ctx_proxy':>12}{'in':>9}{'cache_rd':>10}{'v':>4}{'f':>4}  model")
     for sid, ws, mname, state, file_age, ctx, tin, tcache, v, f in lines:
-        print(f"{sid:<34}{ws:<13}{state:<7}{age:>8.1f}{ctx:>12,}{tin:>9,}{tcache:>10,}{v:>4}{f:>4}  {mname}")
+        print(f"{sid:<34}{ws:<13}{state:<7}{file_age:>11.1f}{ctx:>12,}{tin:>9,}{tcache:>10,}{v:>4}{f:>4}  {mname}")
 
     if stuck:
         print("STUCK:", " ".join(sid for sid, _ in stuck))
