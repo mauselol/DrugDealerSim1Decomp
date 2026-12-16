@@ -1,0 +1,4 @@
+{
+  "note": "Adopted from f4decomp: exceptions are rule+pattern+reason entries the lint reads and suppresses. Empty by default; add only with a recorded reason.",
+  "exceptions": []
+}

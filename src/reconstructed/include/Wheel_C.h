@@ -1,0 +1,18 @@
+#pragma once
+// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// Class: Wheel_C  (source: BP_Laundry_Cart.json; super index: null; reflection properties: 10)
+
+class UObject;
+
+struct Wheel_C_Props {
+    UObject* Laundry_Cart_Main;  // flags: CPF_BlueprintVisible, CPF_InstancedReference, CPF_NonTransactional
+    UObject* Attacher_A;  // flags: CPF_BlueprintVisible, CPF_InstancedReference, CPF_NonTransactional
+    UObject* Attacher_B;  // flags: CPF_BlueprintVisible, CPF_InstancedReference, CPF_NonTransactional
+    UObject* Attacher_C;  // flags: CPF_BlueprintVisible, CPF_InstancedReference, CPF_NonTransactional
+    UObject* Attacher_D;  // flags: CPF_BlueprintVisible, CPF_InstancedReference, CPF_NonTransactional
+    UObject* SharedRoot;  // flags: CPF_BlueprintVisible, CPF_InstancedReference, CPF_NonTransactional
+    UObject* Wheel_A;  // flags: CPF_BlueprintVisible, CPF_InstancedReference, CPF_NonTransactional
+    UObject* Wheel_B;  // flags: CPF_BlueprintVisible, CPF_InstancedReference, CPF_NonTransactional
+    UObject* Wheel_C;  // flags: CPF_BlueprintVisible, CPF_InstancedReference, CPF_NonTransactional
+    UObject* Wheel_D;  // flags: CPF_BlueprintVisible, CPF_InstancedReference, CPF_NonTransactional
+};

@@ -1,0 +1,7 @@
+#pragma once
+// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// Class: Default__BP_decoScandiTVStand_C  (source: BP_decoScandiTVStand.json; super index: null; reflection properties: 0)
+
+struct Default__BP_decoScandiTVStand_C_Props {
+    // (no properties in reflection record)
+};

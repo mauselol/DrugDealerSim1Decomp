@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""
+20-solver-check.py - one-shot health check for the running solver roster.
+
+Reads (read-only):
+  - C:\\Users\\Marius\\.local\\share\\opencode\\opencode.db   (session tokens/state)
+  - F:\\dds-decomp\\subagents\\roster-*\\results.csv          (per-solver rows)
+  - F:\\dds-decomp\\subagents\\handoff\\slice-*\\results*.csv (Freebuff submissions)
+  - C:\\drugdealersimdecomp\\tracker\\functions.csv          (what is already official)
+
+Prints a compact report: per active solver session -> workspace, model, BUSY/STUCK,
+minutes since last update, context proxy (input + cache-read tokens), results rows;
+then Freebuff slices with unmerged clean rows and any other unmerged solver rows.
+
+STUCK = session has no time_idle yet and nothing was written for >= --stuck-min
+minutes. Exit code 0 always; the caller decides what to interrupt.
+"""
+import argparse
+import csv
+import sqlite3
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+DB = "file:C:/Users/Marius/.local/share/opencode/opencode.db?mode=ro"
+SUB = Path(r"F:\dds-decomp\subagents")
+TRACKER = Path(r"C:\drugdealersimdecomp\tracker\functions.csv")
+
+
+def canon(s):
+    s = (s or "").strip().lower()
+    if not s:
+        return ""
+    try:
+        return f"0x{int(s, 16):x}"
+    except ValueError:
+        return ""
+
+
+def load_tracker():
+    addrs = set()
+    if TRACKER.exists():
+        for r in csv.DictReader(open(TRACKER, encoding="utf-8")):
+            a = canon(r.get("address"))
+            if a:
+                addrs.add(a)
+    return addrs
+
+
+def results_counts(ws: Path):
+    v = f = 0
+    for rf in ws.glob("results*.csv"):
+        try:
+            for r in csv.DictReader(open(rf, encoding="utf-8")):
+                st = (r.get("status") or "").strip().lower()
+                if st == "verified":
+                    v += 1
+                elif st == "failed":
+                    f += 1
+        except Exception:
+            continue
+    return v, f
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--stuck-min", type=int, default=10)
+    ap.add_argument("--all", action="store_true", help="also show idle sessions from today")
+    args = ap.parse_args()
+
+    now_ms = time.time() * 1000
+    con = sqlite3.connect(DB, uri=True)
+    rows = list(con.execute(
+        "select id, title, model, tokens_input, tokens_output, tokens_cache_read, "
+        "time_updated, time_idle from session_v2 where title like 'Solve %' order by time_updated desc"))
+    tracked = load_tracker()
+
+    active, stuck = [], []
+    lines = []
+    for sid, title, model, tin, tout, tcache, tupd, tidle in rows:
+        age = (now_ms - (tupd or 0)) / 60000.0
+        is_active = tidle is None
+        if not is_active and not args.all:
+            continue
+        word = (title or "").split()[-1]
+        ws = SUB / f"roster-{word}"
+        v, f = results_counts(ws) if ws.exists() else (0, 0)
+        state = "BUSY"
+        if is_active and age >= args.stuck_min:
+            state = "STUCK"
+            stuck.append((sid, ws.name))
+        elif not is_active:
+            state = "IDLE"
+        if is_active:
+            active.append(sid)
+        try:
+            m = model or "{}"
+            import json
+            mj = json.loads(m)
+            mname = f"{mj.get('providerID','?')}/{mj.get('id','?')}"
+        except Exception:
+            mname = model or "?"
+        ctx = int(tin or 0) + int(tcache or 0)
+        lines.append((sid, ws.name, mname, state, age, ctx, int(tin or 0), int(tcache or 0), v, f))
+
+    stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
+    print(f"[{stamp}] sessions: active={len(active)} stuck={len(stuck)}")
+    print(f"{'session':<34}{'workspace':<13}{'state':<7}{'age_min':>8}{'ctx_proxy':>12}{'in':>9}{'cache_rd':>10}{'v':>4}{'f':>4}  model")
+    for sid, ws, mname, state, age, ctx, tin, tcache, v, f in lines:
+        print(f"{sid:<34}{ws:<13}{state:<7}{age:>8.1f}{ctx:>12,}{tin:>9,}{tcache:>10,}{v:>4}{f:>4}  {mname}")
+
+    if stuck:
+        print("STUCK:", " ".join(sid for sid, _ in stuck))
+
+    fb = []
+    for rf in sorted((SUB / "handoff").glob("slice-*/results*.csv")):
+        try:
+            pend = 0
+            for r in csv.DictReader(open(rf, encoding="utf-8")):
+                if canon(r.get("addr")) in tracked:
+                    continue
+                if (r.get("status") or "").strip().lower() != "verified":
+                    continue
+                bm = (r.get("byte_match") or "").strip().lower()
+                sem = (r.get("notes") or "").strip().upper().startswith("SEMANTIC")
+                if bm == "yes" or sem:
+                    pend += 1
+            if pend:
+                fb.append(f"{rf.parent.name}={pend}")
+        except Exception:
+            continue
+    print("FREEBUFF-PENDING:", " ".join(fb) if fb else "none")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,12 @@
+#pragma once
+// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// Class: BP_Carousel_A_C  (source: BP_Carousel_A.json; super index: -6; reflection properties: 3)
+// Functions (reflection): UserConstructionScript
+
+class UObject;
+
+struct BP_Carousel_A_C_Props {
+    UObject* Carousel_Core_A;  // flags: CPF_BlueprintVisible, CPF_InstancedReference, CPF_NonTransactional
+    UObject* Carousel_A;  // flags: CPF_BlueprintVisible, CPF_InstancedReference, CPF_NonTransactional
+    UObject* SharedRoot;  // flags: CPF_BlueprintVisible, CPF_InstancedReference, CPF_NonTransactional
+};

@@ -1,0 +1,15 @@
+#pragma once
+// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// Class: Default__BP_Classic_Commode_2_C  (source: BP_Classic_Commode_2.json; super index: null; reflection properties: 7)
+
+class UObject;
+
+struct Default__BP_Classic_Commode_2_C_Props {
+    UObject* SM_Classic_Commode_Drawer_1_5;  // flags: CPF_BlueprintVisible, CPF_InstancedReference, CPF_NonTransactional
+    UObject* SM_Classic_Commode_Drawer_1;  // flags: CPF_BlueprintVisible, CPF_InstancedReference, CPF_NonTransactional
+    UObject* SM_Classic_Commode_Drawer_1_1;  // flags: CPF_BlueprintVisible, CPF_InstancedReference, CPF_NonTransactional
+    UObject* SM_Classic_Commode_Drawer_1_2;  // flags: CPF_BlueprintVisible, CPF_InstancedReference, CPF_NonTransactional
+    UObject* SM_Classic_Commode_Drawer_1_3;  // flags: CPF_BlueprintVisible, CPF_InstancedReference, CPF_NonTransactional
+    UObject* SM_Classic_Commode_Drawer_1_4;  // flags: CPF_BlueprintVisible, CPF_InstancedReference, CPF_NonTransactional
+    UObject* StaticMesh;  // flags: CPF_BlueprintVisible, CPF_InstancedReference, CPF_NonTransactional
+};

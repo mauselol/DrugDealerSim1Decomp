@@ -1,0 +1,16 @@
+#pragma once
+// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// Class: Default__BP_decoScandiFloorLamp_C  (source: BP_decoScandiFloorLamp.json; super index: null; reflection properties: 5)
+
+#include <cstdint>
+
+class UObject;
+struct FStructName;  // placeholder: struct name not in reflection record
+
+struct Default__BP_decoScandiFloorLamp_C_Props {
+    FStructName UberGraphFrame;  // Struct name not in reflection record; flags: CPF_Transient, CPF_DuplicateTransient
+    UObject* PointLight;  // flags: CPF_BlueprintVisible, CPF_InstancedReference, CPF_NonTransactional
+    UObject* LightSwitch;  // flags: CPF_Edit, CPF_BlueprintVisible, CPF_DisableEditOnInstance
+    UObject* CallFunc_CreateDynamicMaterialInstance_ReturnValue;  // flags: CPF_None
+    int32_t EntryPoint;  // flags: CPF_BlueprintVisible, CPF_BlueprintReadOnly, CPF_Parm
+};

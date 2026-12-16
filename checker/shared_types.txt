@@ -1,0 +1,5 @@
+# Shared-header type registry (DDS Q5). One type name per line.
+# Empty until the stub headers are generated from pak reflection (Phase 2/3).
+# A private definition of a type listed here = REFUSE Q5.
+# A private definition of any type NOT listed here = FLAG Q5 (pending debt,
+# migrates into include/ in a header wave, then moves here).
