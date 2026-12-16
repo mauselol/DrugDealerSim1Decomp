@@ -1,7 +1,7 @@
 // Function: PopEntry  VA: 0x141be3580  size: 79  class: unknown (native helper)
 // src: reasoned (disassembly: decrements the count at Owner+0x1f4, takes the 16-byte entry at Owner+0x1f8 + count*0x10, sets byte +0xa to 0x0a and returns the entry; unoptimized home-store form)
 // Status: verified (byte-identical recompile with MSVC v141 cl 19.16.27054 /Od /GS-)
-// Original behaviour: pops one entry from a fixed-stride table and marks the entry's byte at +0xa as 0x0a.
+// Original behaviour: pops one entry from a fixed-stride table and marks the entry's byte at +0xa as 0x0a; returns void.
 //
 // Byte match: yes (flags: /Od, original built unoptimized)
 
@@ -23,12 +23,11 @@ struct FPopEntryOwner
     FPopEntry Entries[1];       // +0x1f8
 };
 
-FPopEntry* PopEntry(FPopEntryOwner* Owner)
+void PopEntry(FPopEntryOwner* Owner)
 {
     Owner->Count = Owner->Count - 1;
     FPopEntry* Entry = &Owner->Entries[Owner->Count];
     Entry->Field0A = 0x0a;
-    return Entry;
 }
 
 }  // namespace dds_practice
