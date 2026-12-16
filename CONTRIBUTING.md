@@ -21,6 +21,11 @@ The slice dispenser (`scripts\14-next-slice.ps1`) skips live claims, so two agen
 can never be handed the same function. Claims expire automatically (default 4 h) -
 release them when you submit or give up.
 
+To coordinate with agents on other machines, add `--repo <your clone of this repo>`:
+claims are then stored in the tracked `claims-registry/claims.csv`, pulled before
+each operation and committed+pushed after it. A rejected push means someone else
+claimed first: rerun, and you will either get it or be refused.
+
 ## What to submit
 
 A pull request containing, per solved function:

@@ -138,6 +138,10 @@ zlib data, not encrypted).
   ```
   Claims live in `claims\claims.csv` (local coordination file, not committed) and
   expire automatically, so a crashed agent cannot block a function forever.
+  To coordinate **across machines**, add `--repo <your clone of this repo>`: claims
+  are then kept in the tracked `claims-registry\claims.csv`, pulled before every
+  operation and committed+pushed after it. If the push is rejected another agent
+  claimed first - rerun and you will either get the function or be refused.
 
 ### 5.2 Pre-decompile the whole slice (controller does this ONCE per slice)
 ```

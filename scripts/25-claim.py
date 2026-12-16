@@ -19,6 +19,7 @@ Exit codes: 0 ok, 2 refused (already claimed by another agent), 3 bad input.
 import argparse
 import csv
 import os
+import subprocess
 import sys
 import time
 from datetime import datetime, timedelta, timezone
@@ -29,6 +30,7 @@ CLAIMS = ROOT / "claims"
 CSV = CLAIMS / "claims.csv"
 LOCK = CLAIMS / ".lock"
 FIELDS = ["addr", "agent", "claimed_at", "expires_at", "note"]
+SHARED = None  # set to the repo path when --repo is used
 
 
 def canon(s):
@@ -95,6 +97,30 @@ def prune(rows):
     return [r for r in rows if parse(r.get("expires_at")) > t]
 
 
+def git(args, timeout=120):
+    return subprocess.run(["git", "-C", str(SHARED)] + args, capture_output=True, text=True, timeout=timeout)
+
+
+def shared_pull():
+    if SHARED:
+        git(["pull", "--ff-only", "-q"])
+
+
+def shared_publish(msg):
+    if not SHARED:
+        return True
+    git(["add", "claims-registry/claims.csv"])
+    c = git(["-c", "user.name=claims-bot", "-c", "user.email=claims-bot@users.noreply.github.com",
+             "commit", "-m", msg])
+    if c.returncode != 0:
+        return True  # nothing changed
+    p = git(["push", "-q"])
+    if p.returncode != 0:
+        print("push failed (another agent pushed first?) - retrying", file=sys.stderr)
+        return False
+    return True
+
+
 def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["claim", "release", "list", "expire"])
@@ -104,7 +130,16 @@ def main(argv):
     ap.add_argument("--note", default="")
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--all", action="store_true")
+    ap.add_argument("--repo", default="", help="shared claims repo (git checkout); claims-registry/claims.csv is committed there")
     a = ap.parse_args(argv)
+
+    global SHARED, CLAIMS, CSV, LOCK
+    if a.repo:
+        SHARED = Path(a.repo).resolve()
+        CLAIMS = SHARED / "claims-registry"
+        CSV = CLAIMS / "claims.csv"
+        LOCK = CLAIMS / ".lock"
+        shared_pull()
 
     if a.cmd == "list":
         for r in (load() if a.all else prune(load())):
@@ -145,6 +180,9 @@ def main(argv):
                              "expires_at": exp, "note": a.note})
                 print(f"claimed {addr} for {a.agent} until {exp}")
             save(rows)
+            if SHARED and not shared_publish(f"claim {','.join(addrs)} by {a.agent}"):
+                print("claim saved locally but not published - rerun to retry", file=sys.stderr)
+                return 4
             return 0
 
         if a.cmd == "release":
@@ -156,6 +194,9 @@ def main(argv):
                     keep.append(r)
             save(keep)
             print(f"released: {', '.join(dropped) if dropped else 'nothing'}")
+            if SHARED and dropped and not shared_publish(f"release {','.join(dropped)} by {a.agent}"):
+                print("release saved locally but not published - rerun to retry", file=sys.stderr)
+                return 4
             return 0
     finally:
         release_lock()
