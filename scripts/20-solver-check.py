@@ -17,6 +17,7 @@ minutes. Exit code 0 always; the caller decides what to interrupt.
 """
 import argparse
 import csv
+import os
 import sqlite3
 import time
 from datetime import datetime, timezone
@@ -84,7 +85,11 @@ def main():
             continue
         word = (title or "").split()[-1]
         ws = SUB / f"roster-{word}"
-        v, f = results_counts(ws) if ws.exists() else (0, 0)
+        try:
+            ws_ok = ws.exists()
+        except OSError:
+            ws_ok = False
+        v, f = results_counts(ws) if ws_ok else (0, 0)
         state = "BUSY"
         if is_active and age >= args.stuck_min:
             state = "STUCK"
@@ -113,7 +118,11 @@ def main():
         print("STUCK:", " ".join(sid for sid, _ in stuck))
 
     fb = []
-    for rf in sorted((SUB / "handoff").glob("slice-*/results*.csv")):
+    try:
+        handoff_files = sorted((SUB / "handoff").glob("slice-*/results*.csv"))
+    except OSError:
+        handoff_files = []
+    for rf in handoff_files:
         try:
             pend = 0
             for r in csv.DictReader(open(rf, encoding="utf-8")):

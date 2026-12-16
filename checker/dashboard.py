@@ -54,7 +54,11 @@ def main(argv):
     # ---- full function inventory + engine-cited set ----------------------
     allf = []
     inv = Path(r"F:\dds-decomp\inventory\all-functions.csv")
-    if inv.exists():
+    try:
+        inv_ok = inv.exists()
+    except OSError:
+        inv_ok = False
+    if inv_ok:
         for ln in open(inv, encoding="utf-8"):
             parts = ln.strip().removeprefix("FUNC,").split(",")
             if len(parts) >= 3 and parts[0].startswith("0x"):
@@ -67,7 +71,11 @@ def main(argv):
             r["_size"] = size_by_addr.get(r["address"].lower(), 0)
     eng = set()
     engp = Path(r"F:\dds-decomp\inventory\engine-functions.csv")
-    if engp.exists():
+    try:
+        eng_ok = engp.exists()
+    except OSError:
+        eng_ok = False
+    if eng_ok:
         for r in csv.DictReader(open(engp, encoding="utf-8")):
             a = (r.get("address") or "").strip().lower()
             if a: eng.add(a)
@@ -164,7 +172,11 @@ def main(argv):
     # ---- source split: opencode vs Freebuff (verified functions) ----
     fb_addrs, fb_models = set(), set()
     hb_dir = Path(r"F:\dds-decomp\subagents\handoff")
-    if hb_dir.exists():
+    try:
+        hb_ok = hb_dir.exists()
+    except OSError:
+        hb_ok = False
+    if hb_ok:
         for rp in hb_dir.glob("slice-*/results*.csv"):
             try:
                 for x in csv.DictReader(open(rp, encoding="utf-8-sig")):

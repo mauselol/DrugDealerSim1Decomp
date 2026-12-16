@@ -36,6 +36,10 @@ def now():
 
 def main(argv):
     dry = "--dry-run" in argv
+    roots = [SUB]
+    for i, a in enumerate(argv):
+        if a == "--root" and i + 1 < len(argv):
+            roots.append(Path(argv[i + 1]))
     funcs = list(csv.DictReader(open(TRACKER, encoding="utf-8"))) if TRACKER.exists() else []
     fails = list(csv.DictReader(open(FAILS, encoding="utf-8"))) if FAILS.exists() else []
     def canon_addr(s):
@@ -46,7 +50,13 @@ def main(argv):
     fail_keys = {(r["address"].lower(), r["category"], (r.get("first_diff") or "").strip())
                  for r in fails}
     added = updated = logged = skipped = 0
-    for res in sorted(SUB.rglob("results*.csv")):
+    res_files = []
+    for root in roots:
+        try:
+            res_files.extend(root.rglob("results*.csv"))
+        except OSError:
+            pass
+    for res in sorted(res_files):
         for row in csv.DictReader(open(res, encoding="utf-8")):
             try:
                 addr = canon_addr(row.get("addr"))
