@@ -36,7 +36,7 @@ def size_of(r):
 
 def bar(pct, width=24):
     n = int(round(width * min(pct, 100.0) / 100.0))
-    return "█" * n + "░" * (width - n)
+    return "=" * n + "-" * (width - n)
 
 
 def table(headers, rows):

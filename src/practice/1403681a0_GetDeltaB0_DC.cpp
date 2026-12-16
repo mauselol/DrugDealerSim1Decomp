@@ -12,7 +12,7 @@ namespace dds_practice {
 struct FOuterOwner
 {
     void*              VTable;          // +0x00
-    // ... gap 0x08..0x20 (private)
+    unsigned char      Pad08[0x20];     // +0x08..0x28 (private)
     void*              StructAt28;      // +0x28
 };
 
@@ -20,9 +20,9 @@ struct FOuterOwner
 struct FInnerStruct
 {
     void*              VTable;          // +0x00
-    // ... gap 0x08..0xa0 (private)
+    unsigned char      Pad08[0xa8];     // +0x08..0xb0 (private)
     int                FieldB0;         // +0xb0
-    // ... gap 0xb4..0xdc (private)
+    unsigned char      PadB4[0x28];     // +0xb4..0xdc (private)
     int                FieldDC;         // +0xdc
 };
 
