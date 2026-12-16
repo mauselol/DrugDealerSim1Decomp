@@ -29,7 +29,8 @@ struct FInnerStruct
 int GetDeltaE8_114(const FOuterOwner* Owner)
 {
     const FInnerStruct* S = reinterpret_cast<const FInnerStruct*>(Owner->StructAt28);
-    return S->FieldE8 - S->Field114;
+    int t = S->FieldE8 - S->Field114;
+    return t;
 }
 
 }  // namespace dds_practice
