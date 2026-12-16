@@ -3,7 +3,7 @@
 20-solver-check.py - one-shot health check for the running solver roster.
 
 Reads (read-only):
-  - C:\\Users\\Marius\\.local\\share\\opencode\\opencode.db   (session tokens/state)
+  - %USERPROFILE%\\.local\\share\\opencode\\opencode.db   (session tokens/state)
   - F:\\dds-decomp\\subagents\\roster-*\\results.csv          (per-solver rows)
   - F:\\dds-decomp\\subagents\\handoff\\slice-*\\results*.csv (Freebuff submissions)
   - C:\\drugdealersimdecomp\\tracker\\functions.csv          (what is already official)
@@ -22,7 +22,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-DB = "file:C:/Users/Marius/.local/share/opencode/opencode.db?mode=ro"
+DB = "file:" + os.path.expanduser("~").replace("\\", "/") + "/.local/share/opencode/opencode.db?mode=ro"
 SUB = Path(r"F:\dds-decomp\subagents")
 TRACKER = Path(r"C:\drugdealersimdecomp\tracker\functions.csv")
 

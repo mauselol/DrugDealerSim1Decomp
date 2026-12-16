@@ -6,8 +6,8 @@ Usage: 15-rename-solver.py [old] [new]
 import csv, glob, sys
 from pathlib import Path
 
-OLD = sys.argv[1] if len(sys.argv) > 1 else "Marius"
-NEW = sys.argv[2] if len(sys.argv) > 2 else "Nuhhder"
+OLD = sys.argv[1] if len(sys.argv) > 1 else "owner"
+NEW = sys.argv[2] if len(sys.argv) > 2 else "contributor"
 ROOT = Path(__file__).resolve().parent.parent
 files = [ROOT / "tracker" / "functions.csv"]
 files += [Path(p) for p in glob.glob(r"F:\dds-decomp\subagents\*\results*.csv")]

@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Rename solver field value Marius -> Nuhhder in subagent results CSVs.
+"""Normalize the solver field in subagent results CSVs.
+Usage: normalize-credit-name.py [OLD] [NEW] [SUBAGENTS_ROOT]
 Only the solver field is changed. Paths are not touched."""
 import csv
 import glob
 import sys
 from pathlib import Path
 
-OLD = "Marius"
-NEW = "Nuhhder"
+OLD = sys.argv[1] if len(sys.argv) > 1 else "owner"
+NEW = sys.argv[2] if len(sys.argv) > 2 else "contributor"
+ROOT = sys.argv[3] if len(sys.argv) > 3 else r"F:\dds-decomp\subagents"
 total = 0
-for p in sorted(glob.glob(r"F:\dds-decomp\subagents\*\results*.csv")):
+for p in sorted(glob.glob(str(Path(ROOT) / "*" / "results*.csv"))):
     path = Path(p)
     with open(path, encoding="utf-8-sig", newline="") as fh:
         reader = csv.DictReader(fh)
