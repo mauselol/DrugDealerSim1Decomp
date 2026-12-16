@@ -1,0 +1,29 @@
+name: verify-pr
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  gate:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify submitted results rows
+        run: python checker/verify_pr.py --base origin/${{ github.base_ref }}
+      - name: Lint changed cpp files
+        shell: pwsh
+        run: |
+          $changed = git diff --name-only origin/${{ github.base_ref }}...HEAD -- '*.cpp'
+          if (-not $changed) { Write-Host "no cpp changes"; exit 0 }
+          $failed = 0
+          foreach ($f in $changed) {
+            python checker/ddscheck.py lint $f
+            if ($LASTEXITCODE -ne 0) { $failed = 1 }
+          }
+          exit $failed
