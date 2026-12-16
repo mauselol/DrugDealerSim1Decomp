@@ -191,6 +191,25 @@ calls, tail jumps, IAT calls or global references can never byte-match raw. Use
 4. Record `verified`, `byte_match=no`, notes starting `SEMANTIC: ...` with the setup,
    cases and result; `tools=` last.
 
+### 5.5 End-to-end contributor flow (get a function -> submit matches)
+
+1. Build your own pool from your own game install (section 4): Ghidra project +
+   `inventory\candidates-open.csv`.
+2. Claim what you will work on (the dispenser skips live claims):
+   `python scripts\25-claim.py claim 0xADDR [0xADDR...] --agent <your-name>`
+3. Get a slice: `powershell -File scripts\14-next-slice.ps1 <your-name> addrs.txt results.csv`
+4. Pre-decompile the slice once with the locked runner (5.2).
+5. Solve each function (5.3, or 5.4 for relocation-only ones) and append its row
+   to `results.csv`.
+6. Release your claims: `python scripts\25-claim.py release 0xADDR --agent <your-name>`
+7. Run the gate on your workspace:
+   `python checker\merge_results.py --root <your-workspace> --dry-run`
+   It must show your rows as added, never as skipped.
+8. Submit a pull request with your `cpp\` files and `results.csv` - do **not**
+   edit `tracker\` by hand. A maintainer runs the gate plus
+   `checker\confirm_match.py` (independent re-derivation from the pristine exe)
+   before the rows count.
+
 ---
 
 ## 6. Merge gate, tracker and dashboard
