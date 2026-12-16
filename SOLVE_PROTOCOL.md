@@ -83,7 +83,7 @@ EXTRA addresses it needs mid-solve (a callee, a call site, a data reference).
 9. **Record in `results.csv`** (columns: addr,size,name,status,byte_match,solver,model,orig_hex,cand_hex,first_diff,cause,notes):
    - `verified` ONLY on `MATCH (exact bytes)`.
    - else `failed` with category (`mismatch`/`compile_error`/`lint_refused`/`unknown_signature`), first diff and suspected cause.
-   - `solver` = human owner credited (`Nuhhder`); `model` = model that did the work.
+   - `solver` = human owner credited (`contributor`); `model` = model that did the work.
 10. Iterate on the C++ if a mismatch looks fixable (max ~5 attempts), then move on.
 
 ## Report

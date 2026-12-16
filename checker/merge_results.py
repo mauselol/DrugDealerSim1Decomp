@@ -82,7 +82,7 @@ def main(argv):
                                   "semantic_test": row.get("notes") or "",
                                   "second_build": "", "standards_version": "DDS-2026-12-14.1",
                                   "attempts": "1", "last_checked": now(),
-                                  "solver": row.get("solver") or "Nuhhder",
+                                  "solver": row.get("solver") or "contributor",
                                   "model": row.get("model") or "unknown",
                                   "notes": f"merged from {res.parent.name}"})
                     by_addr[addr] = funcs[-1]
