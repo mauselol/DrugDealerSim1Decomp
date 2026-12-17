@@ -1,0 +1,20 @@
+# Code owners for automatic PR review assignment
+
+# Documentation
+/docs/           @rethiocantalt
+AGENTS.md        @rethiocantalt
+CONTRIBUTING.md  @rethiocantalt
+README.md        @rethiocantalt
+
+# Checker / tooling
+checker/         @rethiocantalt
+scripts/         @rethiocantalt
+
+# Source reconstruction
+src/             @rethiocantalt
+
+# Tracker
+tracker/         @rethiocantalt
+
+# Everything else
+*                @rethiocantalt
