@@ -171,7 +171,7 @@ def main(argv):
                 if b <= 0:
                     continue
                 h_px = (b / grand_max * MAX_BAR_PX) if grand_max else 0
-                stack += (f'<div class="seg" data-tip="{html.escape(d)} · {html.escape(fam)}: {b:,} bytes" title="{html.escape(d)} · {html.escape(fam)}: {b:,} bytes" style="height:max({h_px:.1f}px,4px);background:{FAMILY_COLORS[fam]}"></div>')
+                stack += (f'<div class="seg" data-tip="{html.escape(d)} · {html.escape(fam)}: {b:,} bytes" title="{html.escape(d)} · {html.escape(fam)}: {b:,} bytes" onclick="showChartTip(\'{html.escape(d)} · {html.escape(fam)}\', {b})" style="height:max({h_px:.1f}px,8px);background:{FAMILY_COLORS[fam]};margin-bottom:1px"></div>')
             cnt_total = sum(day_family_count[d].values())
             chart_bars += (f'<div class="barcol" style="--total:{total_b}"><div class="segs">{stack}</div>'
                            f'<div class="lbl">{d}</div>'
@@ -430,6 +430,11 @@ def main(argv):
       tooltip.classList.remove('show');
     });
   });
+
+  function showChartTip(label, bytes){
+    alert(label + '\\n' + bytes.toLocaleString() + ' bytes');
+  }
+
   // ---- Export functions ----
   function exportCSV(kind){
     var table = kind === 'failures' ? document.querySelector('#failTable tbody') : document.querySelector('#fnTable tbody');
@@ -544,8 +549,8 @@ tr:last-child td{{border-bottom:none}}
 .chartbars{{display:flex;gap:6px;align-items:flex-end}}
 .barcol{{display:flex;flex-direction:column;align-items:center}}
 .segs{{display:flex;flex-direction:column;width:24px}}
-.seg{{border-radius:3px 3px 0 0;cursor:pointer}}
-.seg:hover{{filter:brightness(1.2);opacity:0.9}}
+.seg{{border-radius:4px;cursor:pointer;border:1px solid rgba(255,255,255,.12);margin-bottom:2px;transition:all .15s}}
+.seg:hover{{filter:brightness(1.4);transform:scaleX(1.08);z-index:10;border-color:var(--accent)}}
 .lbl{{font-size:10px;color:var(--muted);white-space:nowrap;margin-top:5px;display:flex;align-items:center;justify-content-center}}
 .count{{font-size:11px;font-weight:700;color:var(--accent)}}
 .tag{{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em}}
