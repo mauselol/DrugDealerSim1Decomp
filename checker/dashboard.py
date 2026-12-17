@@ -178,6 +178,26 @@ def main(argv):
                            f'<div class="count">{cnt_total}</div></div>')
 
     ver = {r["address"].lower() for r in verified}
+
+    # ---- size bands from tracker data ---------------------------------------
+    size_bands = [(0, 16), (16, 32), (32, 64), (64, 128), (128, 256),
+                  (256, 512), (512, 1024), (1024, 4096), (4096, 1 << 30)]
+    band_rows = ""
+    for lo, hi in size_bands:
+        sel = [r for r in rows if lo <= r["_size"] < hi]
+        if not sel:
+            continue
+        label = f"{lo}–{hi - 1}" if hi < (1 << 30) else f"{lo}+"
+        total_n = len(sel)
+        solved_n = sum(1 for r in sel if r["status"] in ("verified", "verified_semantic"))
+        total_b = sum(r["_size"] for r in sel)
+        solved_b = sum(r["_size"] for r in sel if r["status"] in ("verified", "verified_semantic"))
+        pct_done = 100.0 * solved_n / total_n if total_n else 0.0
+        band_rows += (f'<tr><td>{label}</td>'
+                      f'<td class="num">{total_n:,}</td><td class="num">{solved_n:,}</td>'
+                      f'<td class="num">{total_b:,}</td><td class="num">{solved_b:,}</td>'
+                      f'<td class="num">{pct_str(pct_done)}</td>'
+                      f'<td>{bar(pct_done, "#3fb950")}</td></tr>')
     tried = {f["address"].lower() for f in fails}
     agg = {k: {"n": 0, "b": 0} for k in ("matched", "engine", "open-tried", "never")}
     for a, sz, nm in allf:
@@ -193,21 +213,6 @@ def main(argv):
         scope_rows += (f'<tr><td><b>total functions</b></td><td class="num"><b>{sum(v["n"] for v in agg.values()):,}</b></td>'
                        f'<td class="num"><b>{sum(v["b"] for v in agg.values()):,}</b></td></tr>')
 
-    bands = [(0,16),(16,32),(32,64),(64,128),(128,256),(256,512),(512,1024),(1024,4096),(4096,1<<30)]
-    band_rows = ""
-    if allf:
-        for lo, hi in bands:
-            sel = [(a,s) for a,s,_ in allf if lo <= s < hi]
-            if not sel: continue
-            b = sum(s for _, s in sel); m = sum(s for a, s in sel if a in ver)
-            mc = sum(1 for a, _ in sel if a in ver)
-            label = f"{lo}–{hi-1}" if hi < (1<<30) else f"{lo}–∞"
-            pct_done = 100.0 * m / b if b else 0.0
-            band_rows += (f'<tr><td>{label}</td>'
-                          f'<td class="num">{len(sel):,}</td><td class="num">{mc:,}</td>'
-                          f'<td class="num">{b:,}</td>'
-                          f'<td class="num">{m:,}</td><td class="num">{pct_str(pct_done)}</td>'
-                          f'<td>{bar(pct_done, "#3fb950")}</td></tr>')
 
     scope_section = ""
     if allf:
@@ -215,12 +220,6 @@ def main(argv):
 <div class="muted small">matched = done · engine = stock engine code (cite, don't decompile) · open-tried = failed once, still open · never = untouched. The scope-aware bar above excludes engine.</div>
 <div class="tablewrap"><table>
 <tr><th>class</th><th class="num">functions</th><th class="num">bytes</th></tr>{scope_rows}</table></div>"""
-
-    band_section = ""
-    if allf:
-        band_section = f"""<h2>Progress by function size</h2>
-<div class="tablewrap"><table>
-<tr><th>size band (bytes)</th><th class="num">functions</th><th class="num">solved</th><th class="num">bytes</th><th class="num">matched bytes</th><th class="num">% finished</th><th>share matched</th></tr>{band_rows}</table></div>"""
 
     status_rows = "".join(
         f'<tr><td><span class="dot" style="background:{COLORS[s]}"></span>{s}</td>'
@@ -513,7 +512,9 @@ tr:last-child td{{border-bottom:none}}
  <div class="card"><div class="big">{len(fails)}</div><div class="lbl">failures logged</div></div>
 </div>
 {scope_section}
-{band_section}
+<h2>Progress by function size</h2>
+<div class="tablewrap"><table>
+<tr><th>size band (bytes)</th><th class="num">functions</th><th class="num">solved</th><th class="num">bytes</th><th class="num">solved bytes</th><th class="num">% finished</th><th>share matched</th></tr>{band_rows or '<tr><td colspan="7" class="muted">no tracked functions yet</td></tr>'}</table></div>
 <h2>Sources · models, functions, bytes</h2>
 <div class="tablewrap"><table>
 <tr><th>source</th><th class="num">functions</th><th class="num">bytes</th><th class="num">byte-exact</th><th class="num">semantic</th><th>models used</th></tr>{src_rows}</table></div>
