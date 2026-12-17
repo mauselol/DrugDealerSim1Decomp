@@ -462,7 +462,7 @@ def main(argv):
       var vals = cells.map(function(c){ return '"' + (c.textContent || '').replace(/"/g, '""') + '"'; });
       csv.push(vals.join(','));
     });
-    var blob = new Blob([csv.join('\n')], {type: 'text/csv'});
+    var blob = new Blob([csv.join('\\n')], {type: 'text/csv'});
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url;
@@ -507,6 +507,12 @@ def main(argv):
     a.click();
     URL.revokeObjectURL(url);
   }
+  // Expose handlers used by inline HTML attributes (onclick/onchange)
+  window.applyFn = applyFn;
+  window.showChartTip = showChartTip;
+  window.showSemantic = showSemantic;
+  window.exportCSV = exportCSV;
+  window.exportJSON = exportJSON;
 })();
 </script>"""
 
