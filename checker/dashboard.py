@@ -58,7 +58,7 @@ def canon_solver(name):
     if not low:
         return "Nuhhder"
     # All contributor aliases resolve to the single human solver.
-    if low in ("nuhhder", "Nuhhder", "mouselol", "contributor", "mauselol"):
+    if low in ("nuhhder", "marius", "mouselol", "contributor", "mauselol"):
         return "Nuhhder"
     return name.title()
 
@@ -241,7 +241,7 @@ def main(argv):
         f'<td title="{"byte-exact match" if (r.get("byte_match") or "").lower()=="yes" else "semantic/reasoned verification (byte_match=no)"}">'
         f'{"✅" if (r.get("byte_match") or "").lower()=="yes" else ("◐" if (r.get("semantic_test") or "").upper().startswith("SEMANTIC") else "")}</td>'
         f'<td class="mono small ts">{html.escape(fmt_ts(r.get("last_checked")))}</td>'
-        f'{cell(r.get("semantic_test"), 100)}</tr>'
+        f'<td class="mono small semantic-cell" style="white-space:normal;overflow-wrap:break-word;max-width:200px" title="{html.escape(r.get("semantic_test") or "", quote=True)}">{html.escape(r.get("semantic_test") or "")}</td></tr>'
         for r in sorted(rows, key=lambda r: (r.get("last_checked") or ""), reverse=True))
 
     # ---- source split: opencode vs Freebuff (verified functions) ----
