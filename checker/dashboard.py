@@ -179,21 +179,21 @@ def main(argv):
 
     ver = {r["address"].lower() for r in verified}
 
-    # ---- size bands from tracker data ---------------------------------------
+    # ---- size bands from full inventory -------------------------------------
     size_bands = [(0, 16), (16, 32), (32, 64), (64, 128), (128, 256),
                   (256, 512), (512, 1024), (1024, 4096), (4096, 1 << 30)]
     band_rows = ""
     for lo, hi in size_bands:
-        sel = [r for r in rows if lo <= r["_size"] < hi]
-        if not sel:
+        total_fns_in_band = [(a, s) for a, s, _ in allf if lo <= s < hi]
+        if not total_fns_in_band:
             continue
         label = f"{lo}–{hi - 1}" if hi < (1 << 30) else f"{lo}+"
-        total_n = len(sel)
-        solved_n = sum(1 for r in sel if r["status"] in ("verified", "verified_semantic"))
-        total_b = sum(r["_size"] for r in sel)
-        solved_b = sum(r["_size"] for r in sel if r["status"] in ("verified", "verified_semantic"))
+        total_n = len(total_fns_in_band)
+        solved_n = sum(1 for a, _ in total_fns_in_band if a in ver)
+        total_b = sum(s for _, s in total_fns_in_band)
+        solved_b = sum(s for a, s in total_fns_in_band if a in ver)
         pct_done = 100.0 * solved_n / total_n if total_n else 0.0
-        bm_n = sum(1 for r in sel if (r.get("byte_match") or "").lower() == "yes")
+        bm_n = sum(1 for r in rows if lo <= r["_size"] < hi and (r.get("byte_match") or "").lower() == "yes")
         pct_bm = 100.0 * bm_n / total_n if total_n else 0.0
         band_rows += (f'<tr><td>{label}</td>'
                       f'<td class="num">{total_n:,}</td><td class="num">{solved_n:,}</td>'
@@ -591,7 +591,7 @@ tr:last-child td{{border-bottom:none}}
 {scope_section}
 <h2>Progress by function size</h2>
 <div class="tablewrap"><table>
-<tr><th>size band (bytes)</th><th class="num">functions</th><th class="num">solved</th><th class="num">byte-exact</th><th class="num">bytes</th><th class="num">solved bytes</th><th class="num">% finished</th><th class="num">% byte-exact</th><th>share matched</th></tr>{band_rows or '<tr><td colspan="9" class="muted">no tracked functions yet</td></tr>'}</table></div>
+<tr><th>size band (bytes)</th><th class="num">total functions</th><th class="num">solved</th><th class="num">byte-exact</th><th class="num">total bytes</th><th class="num">solved bytes</th><th class="num">% finished</th><th class="num">% byte-exact</th><th>share solved</th></tr>{band_rows or '<tr><td colspan="9" class="muted">no function inventory yet</td></tr>'}</table></div>
 <h2>Sources · models, functions, bytes</h2>
 <div class="tablewrap"><table>
 <tr><th>source</th><th class="num">functions</th><th class="num">bytes</th><th class="num">byte-exact</th><th class="num">semantic</th><th>models used</th></tr>{src_rows}</table></div>
