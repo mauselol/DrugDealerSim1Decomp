@@ -414,14 +414,17 @@ def main(argv):
   var segs = document.querySelectorAll('.seg');
   segs.forEach(function(seg){
     seg.addEventListener('mouseenter', function(e){
-      tooltip.textContent = seg.getAttribute('data-tip') || '';
-      tooltip.style.left = (e.pageX + 12) + 'px';
-      tooltip.style.top = (e.pageY + 12) + 'px';
+      var tip = seg.getAttribute('data-tip') || '';
+      tooltip.textContent = tip;
+      var rect = seg.getBoundingClientRect();
+      tooltip.style.left = (rect.left + rect.width / 2 - tooltip.offsetWidth / 2) + 'px';
+      tooltip.style.top = (rect.top - 10) + 'px';
       tooltip.classList.add('show');
     });
     seg.addEventListener('mousemove', function(e){
-      tooltip.style.left = (e.pageX + 12) + 'px';
-      tooltip.style.top = (e.pageY + 12) + 'px';
+      var rect = seg.getBoundingClientRect();
+      tooltip.style.left = (rect.left + rect.width / 2 - tooltip.offsetWidth / 2) + 'px';
+      tooltip.style.top = (rect.top - 10) + 'px';
     });
     seg.addEventListener('mouseleave', function(){
       tooltip.classList.remove('show');
@@ -494,6 +497,8 @@ def main(argv):
 :root{{--bg:#0a0a0f;--panel:#11131c;--panel2:#151826;--text:#e8eaed;--muted:#94a3b8;--accent:#22d3ee;--accent2:#a855f7;--success:#34d399;--danger:#f87171;--border:#2d3445;--radius:12px}}
 *,*::before,*::after{{box-sizing:border-box}}
 html{{scroll-behavior:smooth}}
+a{{color:var(--accent);text-decoration:none;font-weight:600}}
+a:hover{{color:var(--accent2);text-decoration:underline}}
 body{{background:var(--bg);color:var(--text);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;margin:0;padding:24px;max-width:1500px;line-height:1.5}}
 h1{{font-size:24px;margin:0 0 8px;font-weight:700;letter-spacing:-0.02em;background:linear-gradient(90deg,#fff,#94a3b8);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}}
 .subtitle{{color:var(--muted);font-size:13px;margin-bottom:24px}}
@@ -539,7 +544,8 @@ tr:last-child td{{border-bottom:none}}
 .chartbars{{display:flex;gap:6px;align-items:flex-end}}
 .barcol{{display:flex;flex-direction:column;align-items:center}}
 .segs{{display:flex;flex-direction:column;width:24px}}
-.seg{{border-radius:3px 3px 0 0}}
+.seg{{border-radius:3px 3px 0 0;cursor:pointer}}
+.seg:hover{{filter:brightness(1.2);opacity:0.9}}
 .lbl{{font-size:10px;color:var(--muted);white-space:nowrap;margin-top:5px;display:flex;align-items:center;justify-content-center}}
 .count{{font-size:11px;font-weight:700;color:var(--accent)}}
 .tag{{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em}}
