@@ -193,10 +193,14 @@ def main(argv):
         total_b = sum(r["_size"] for r in sel)
         solved_b = sum(r["_size"] for r in sel if r["status"] in ("verified", "verified_semantic"))
         pct_done = 100.0 * solved_n / total_n if total_n else 0.0
+        bm_n = sum(1 for r in sel if (r.get("byte_match") or "").lower() == "yes")
+        pct_bm = 100.0 * bm_n / total_n if total_n else 0.0
         band_rows += (f'<tr><td>{label}</td>'
                       f'<td class="num">{total_n:,}</td><td class="num">{solved_n:,}</td>'
+                      f'<td class="num">{bm_n:,}</td>'
                       f'<td class="num">{total_b:,}</td><td class="num">{solved_b:,}</td>'
                       f'<td class="num">{pct_str(pct_done)}</td>'
+                      f'<td class="num">{pct_str(pct_bm)}</td>'
                       f'<td>{bar(pct_done, "#3fb950")}</td></tr>')
     tried = {f["address"].lower() for f in fails}
     agg = {k: {"n": 0, "b": 0} for k in ("matched", "engine", "open-tried", "never")}
@@ -587,7 +591,7 @@ tr:last-child td{{border-bottom:none}}
 {scope_section}
 <h2>Progress by function size</h2>
 <div class="tablewrap"><table>
-<tr><th>size band (bytes)</th><th class="num">functions</th><th class="num">solved</th><th class="num">bytes</th><th class="num">solved bytes</th><th class="num">% finished</th><th>share matched</th></tr>{band_rows or '<tr><td colspan="7" class="muted">no tracked functions yet</td></tr>'}</table></div>
+<tr><th>size band (bytes)</th><th class="num">functions</th><th class="num">solved</th><th class="num">byte-exact</th><th class="num">bytes</th><th class="num">solved bytes</th><th class="num">% finished</th><th class="num">% byte-exact</th><th>share matched</th></tr>{band_rows or '<tr><td colspan="9" class="muted">no tracked functions yet</td></tr>'}</table></div>
 <h2>Sources · models, functions, bytes</h2>
 <div class="tablewrap"><table>
 <tr><th>source</th><th class="num">functions</th><th class="num">bytes</th><th class="num">byte-exact</th><th class="num">semantic</th><th>models used</th></tr>{src_rows}</table></div>
