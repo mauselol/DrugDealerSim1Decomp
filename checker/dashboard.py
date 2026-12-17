@@ -230,7 +230,7 @@ def main(argv):
 
     fn_rows = "".join(
         f'<tr data-search="{html.escape((r["address"] + " " + r.get("name","") + " " + r.get("status","") + " " + r.get("class","") + " " + r.get("provenance","")).lower(), quote=True)}" data-status="{html.escape(r.get("status","")).lower()}">'
-        f'<td class="mono ts" onclick="copyAddr(\'{html.escape(r["address"])}\')" title="click to copy address" style="cursor:pointer">{html.escape(r["address"])}</td>'
+        f'<td class="mono ts"><a href="https://github.com/rethiocantalt/DrugDealerSim1Decomp/blob/main/src/practice/{r["address"][2:]}_{html.escape(r.get("name","")).replace(" ","")}.cpp" target="_blank" title="view source on GitHub">{html.escape(r["address"])}</a><button class="copy-btn" onclick="copyAddr(\'{html.escape(r["address"])}\')" title="copy address">📋</button></td>'
         f'<td><span class="dot" style="background:{COLORS.get(r["status"], "#888")}"></span>{html.escape(r["status"])}</td>'
         f'<td class="num">{r["_size"] or "–"}</td><td class="mono">{html.escape(r["name"])}</td>'
         f'<td>{html.escape(r.get("class") or "–")}</td><td class="mono">{html.escape(r.get("provenance") or "")}</td>'
@@ -427,6 +427,63 @@ def main(argv):
       tooltip.classList.remove('show');
     });
   });
+  // ---- Export functions ----
+  function exportCSV(kind){
+    var table = kind === 'failures' ? document.querySelector('#failTable tbody') : document.querySelector('#fnTable tbody');
+    var rows = Array.from(table.querySelectorAll('tr'));
+    var headers = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
+    var csv = [headers.join(',')];
+    rows.forEach(function(row){
+      var cells = Array.from(row.querySelectorAll('td'));
+      if (cells.length === 0) return;
+      var vals = cells.map(function(c){ return '"' + (c.textContent || '').replace(/"/g, '""') + '"'; });
+      csv.push(vals.join(','));
+    });
+    var blob = new Blob([csv.join('\n')], {type: 'text/csv'});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = kind + '-' + new Date().toISOString().slice(0,10) + '.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+  function exportJSON(){
+    var data = {generated: new Date().toISOString(), functions: [], failures: []};
+    var fnRows = Array.from(document.querySelectorAll('#fnTable tbody tr[data-search]'));
+    fnRows.forEach(function(row){
+      var cells = row.querySelectorAll('td');
+      data.functions.push({
+        address: cells[0].textContent.trim(),
+        status: cells[1].textContent.trim(),
+        size: cells[2].textContent.trim(),
+        name: cells[3].textContent.trim(),
+        class: cells[4].textContent.trim(),
+        provenance: cells[5].textContent.trim(),
+        match: cells[6].textContent.trim(),
+        timestamp: cells[7].textContent.trim(),
+        evidence: cells[8].textContent.trim()
+      });
+    });
+    var flRows = Array.from(document.querySelectorAll('#failTable tbody tr'));
+    flRows.forEach(function(row){
+      var cells = row.querySelectorAll('td');
+      data.failures.push({
+        date: cells[0].textContent.trim(),
+        address: cells[1].textContent.trim(),
+        name: cells[2].textContent.trim(),
+        category: cells[3].textContent.trim(),
+        firstDiff: cells[4].textContent.trim(),
+        cause: cells[5].textContent.trim()
+      });
+    });
+    var blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'dds-tracker-' + new Date().toISOString().slice(0,10) + '.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 })();
 </script>"""
 
@@ -510,6 +567,11 @@ tr:last-child td{{border-bottom:none}}
  <div class="card"><div class="big">{remaining:,}</div><div class="lbl">bytes left</div></div>
  <div class="card"><div class="big">{debt}</div><div class="lbl">unnamed FUN_ functions</div></div>
  <div class="card"><div class="big">{len(fails)}</div><div class="lbl">failures logged</div></div>
+</div>
+<div class="toolbar" style="margin-top:12px">
+  <button class="copy-btn" onclick="exportCSV('functions')" style="background:var(--accent);color:#000">📥 Export Functions CSV</button>
+  <button class="copy-btn" onclick="exportCSV('failures')" style="background:var(--accent2);color:#fff">📥 Export Failures CSV</button>
+  <button class="copy-btn" onclick="exportJSON()" style="background:var(--success);color:#000">📥 Export All JSON</button>
 </div>
 {scope_section}
 <h2>Progress by function size</h2>
