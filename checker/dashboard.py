@@ -171,7 +171,7 @@ def main(argv):
                 if b <= 0:
                     continue
                 h_px = (b / grand_max * MAX_BAR_PX) if grand_max else 0
-                stack += (f'<div class="seg" data-tip="{html.escape(d)} · {html.escape(fam)}: {b:,} bytes" style="height:{h_px:.1f}px;background:{FAMILY_COLORS[fam]}"></div>')
+                stack += (f'<div class="seg" data-tip="{html.escape(d)} · {html.escape(fam)}: {b:,} bytes" title="{html.escape(d)} · {html.escape(fam)}: {b:,} bytes" style="height:max({h_px:.1f}px,4px);background:{FAMILY_COLORS[fam]}"></div>')
             cnt_total = sum(day_family_count[d].values())
             chart_bars += (f'<div class="barcol" style="--total:{total_b}"><div class="segs">{stack}</div>'
                            f'<div class="lbl">{d}</div>'
@@ -553,8 +553,8 @@ tr:last-child td{{border-bottom:none}}
 .tag-semantic{{background:rgba(34,211,238,.15);color:var(--accent);border:1px solid rgba(34,211,238,.35)}}
 .copy-btn{{background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer;outline:none}}
 .copy-btn:hover{{border-color:var(--accent)}}
-.tooltip{{position:fixed;background:var(--panel2);border:1px solid var(--accent);color:var(--text);padding:10px 14px;border-radius:8px;font-size:12px;pointer-events:none;z-index:1000;box-shadow:0 8px 24px rgba(34,211,238,.25);opacity:0;transition:opacity .2s;white-space:nowrap;max-width:260px}}
-.tooltip.show{{opacity:1}}
+.tooltip{{position:fixed;background:#161b22;border:2px solid var(--accent);color:var(--text);padding:10px 14px;border-radius:8px;font-size:12px;font-weight:600;pointer-events:none;z-index:9999;box-shadow:0 8px 24px rgba(34,211,238,.4),0 0 0 1px rgba(34,211,238,.2);opacity:0;transition:opacity .2s,transform .2s;transform:translateY(4px);white-space:nowrap;max-width:280px}}
+.tooltip.show{{opacity:1;transform:translateY(0)}}
 </style></head><body>
 <div class="hero">
   <div class="subtitle">local dashboard (private) · generated {now} · build 21247724 · UE 4.21 CL-4753647</div>
