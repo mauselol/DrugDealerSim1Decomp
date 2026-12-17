@@ -328,18 +328,25 @@ def main(argv):
   function showRow(row){ row.style.display = ''; }
 
   function applyFn(){
-    var term = (fnSearch.value || '').toLowerCase();
-    var status = (fnStatus.value || '').toLowerCase();
-    fnFiltered = fnRows.filter(function(row){
+    var searchEl = document.getElementById('fnSearch');
+    var statusEl = document.getElementById('fnStatus');
+    if (!searchEl || !statusEl) return;
+    var term = (searchEl.value || '').toLowerCase();
+    var status = (statusEl.value || '').toLowerCase();
+    var allRows = document.querySelectorAll('#fnTable tbody tr[data-search]');
+    var filtered = [];
+    allRows.forEach(function(row){
       var text = (row.getAttribute('data-search') || '').toLowerCase();
-      if (term && text.indexOf(term) === -1) return false;
+      if (term && text.indexOf(term) === -1) return;
       if (status){
         var rowStatus = (row.getAttribute('data-status') || '').toLowerCase();
-        if (rowStatus !== status) return false;
+        if (rowStatus !== status) return;
       }
-      return true;
+      filtered.push(row);
     });
-    fnCount.textContent = fnFiltered.length + ' of ' + fnRows.length + ' rows';
+    fnFiltered = filtered;
+    var countEl = document.getElementById('fnCount');
+    if (countEl) countEl.textContent = filtered.length + ' of ' + allRows.length + ' rows';
     fnCurrentPage = 1;
     renderFn();
   }
@@ -360,8 +367,8 @@ def main(argv):
     navigator.clipboard.writeText(addr).then(function(){}, function(){});
   };
 
-  fnSearch.addEventListener('input', applyFn);
-  fnStatus.addEventListener('change', applyFn);
+  if (fnSearch) fnSearch.addEventListener('input', applyFn);
+  if (fnStatus) fnStatus.addEventListener('change', applyFn);
   fnPrev.addEventListener('click', function(){ fnCurrentPage--; renderFn(); });
   fnNext.addEventListener('click', function(){ fnCurrentPage++; renderFn(); });
   fnPageSize.addEventListener('change', function(){
@@ -625,7 +632,7 @@ tr:last-child td{{border-bottom:none}}
 <div class="muted small">✅ byte-exact match · ◐ semantic / reasoned verification (byte_match=no)</div>
 <div class="toolbar">
   <input type="text" id="fnSearch" placeholder="Search address / name / status / provenance…">
-  <select id="fnStatus">
+  <select id="fnStatus" onchange="applyFn()">
     <option value="">all statuses</option>{status_options}
   </select>
   <span class="muted small" id="fnCount">{len(rows)} rows</span>
