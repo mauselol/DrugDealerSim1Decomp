@@ -25,7 +25,7 @@ from pathlib import Path
 
 DB = "file:" + os.path.expanduser("~").replace("\\", "/") + "/.local/share/opencode/opencode.db?mode=ro"
 SUB = Path(r"F:\dds-decomp\subagents")
-ALT = Path(r"C:\Users\Marius\AppData\Local\Temp\opencode")
+ALT = Path(r"C:\Users\Nuhhder\AppData\Local\Temp\opencode")
 TRACKER = Path(r"C:\drugdealersimdecomp\tracker\functions.csv")
 
 

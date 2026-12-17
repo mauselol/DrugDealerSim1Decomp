@@ -58,7 +58,7 @@ def canon_solver(name):
     if not low:
         return "Nuhhder"
     # All contributor aliases resolve to the single human solver.
-    if low in ("nuhhder", "marius", "mouselol", "contributor", "mauselol"):
+    if low in ("nuhhder", "Nuhhder", "mouselol", "contributor", "mauselol"):
         return "Nuhhder"
     return name.title()
 

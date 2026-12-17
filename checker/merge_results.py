@@ -15,6 +15,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
+    from canonical import canon_model, canon_solver
+except Exception:  # keep merge standalone if the helper moves
+    def canon_model(x):
+        return x
+
+    def canon_solver(x):
+        return x or "Nuhhder"
+try:
     from normalize_failures import norm as norm_category
 except Exception:  # keep merge standalone if the helper moves
     def norm_category(c):
@@ -57,7 +65,11 @@ def main(argv):
         except OSError:
             pass
     for res in sorted(res_files):
-        for row in csv.DictReader(open(res, encoding="utf-8")):
+        try:
+            fh = open(res, encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for row in csv.DictReader(fh):
             try:
                 addr = canon_addr(row.get("addr"))
             except ValueError:
@@ -92,8 +104,8 @@ def main(argv):
                                   "semantic_test": row.get("notes") or "",
                                   "second_build": "", "standards_version": "DDS-2026-12-14.1",
                                   "attempts": "1", "last_checked": now(),
-                                  "solver": row.get("solver") or "Nuhhder",
-                                  "model": row.get("model") or "unknown",
+                                  "solver": canon_solver(row.get("solver")),
+                                  "model": canon_model(row.get("model")),
                                   "notes": f"merged from {res.parent.name}"})
                     by_addr[addr] = funcs[-1]
                     added += 1
