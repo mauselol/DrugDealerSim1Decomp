@@ -172,13 +172,14 @@ need mid-solve. The lock exists because the machine is shared - never bypass it.
      if name.startswith('.text'): open(sys.argv[2],'wb').write(d[raw:raw+sz]); print('extracted',name,sz)" <obj> <cand.bin>
    ```
 8. Compare: `python checker\ddscheck.py compare <orig> <cand>`
-9. Record one row in `results.csv` (columns: `addr,size,name,status,byte_match,solver,model,orig_hex,cand_hex,first_diff,cause,notes`):
+9. Record one row in `results.csv` (columns: `addr,size,name,class,status,byte_match,solver,model,orig_hex,cand_hex,first_diff,cause,notes`):
+   - `class` is **required** - the function's category (e.g. `practice`, `engine`, `game`, `utility`, `unknown`). Empty is not allowed.
    - `verified` ONLY on `MATCH (exact bytes)`; `byte_match=yes`.
    - Semantic rows: `verified`, `byte_match=no`, notes MUST start with `SEMANTIC: `
      and end with `tools=...` - the merge gate checks the prefix.
    - Else `failed` with the real category (mismatch / compile_error / lint_refused /
      unknown_signature), first diff and suspected cause.
-   - `solver` = credited human (contributor), `model` = model that did the work.
+   - `solver` = credited human (Nuhhder), `model` = model that did the work.
 10. Iterate on the C++ if the mismatch looks fixable (max ~5 attempts), then move on.
 
 ### 5.4 When bytes cannot match (relocation-only)

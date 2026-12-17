@@ -21,6 +21,7 @@ $pool = "F:\dds-decomp\inventory\candidates-open.csv"
 $ptrFile = "F:\dds-decomp\inventory\pool-pointer.txt"
 $dir = "F:\dds-decomp\subagents\$AgentDir"
 New-Item -ItemType Directory -Force "$dir\cpp","$dir\obj" | Out-Null
+New-Item -ItemType File -Force "$dir\.spawned" | Out-Null   # activity baseline for the watchdog
 # Claimed functions (f4decomp-style claim registry, see scripts\25-claim.py)
 $claimed = @{}
 $claimFiles = @((Join-Path (Split-Path $PSScriptRoot -Parent) 'claims\claims.csv'),
@@ -75,7 +76,7 @@ try {
     "pointer mode: indices $start..$($k-1) -> $($slice.Count) real functions"
   }
   $slice | ForEach-Object { ($_ -split ',')[0] } | Set-Content "$dir\$AddrsFile"
-  "addr,size,name,status,byte_match,solver,model,orig_hex,cand_hex,first_diff,cause,notes" | Set-Content "$dir\$ResultsFile"
+  "addr,size,name,class,status,byte_match,solver,model,orig_hex,cand_hex,first_diff,cause,notes" | Set-Content "$dir\$ResultsFile"
   "slice for $AgentDir ($AddrsFile): $($slice.Count) functions, first=$($slice[0])"
 } finally {
   Remove-Item $lock -Recurse -Force -ErrorAction SilentlyContinue

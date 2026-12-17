@@ -85,14 +85,14 @@ def main(argv):
                 else:
                     flags = "/Od" if "/Od" in (row.get("notes") or "") else ""
                     funcs.append({"address": addr, "name": row.get("name") or f"FUN_{addr}",
-                                  "provenance": "reasoned", "class": "", "unit": "practice",
+                                  "provenance": "reasoned", "class": row.get("class") or "", "unit": "practice",
                                   "flags": flags, "size": row.get("size") or "",
                                   "status": target,
                                   "byte_match": ("yes" if bm == "yes" else "no"),
                                   "semantic_test": row.get("notes") or "",
                                   "second_build": "", "standards_version": "DDS-2026-12-14.1",
                                   "attempts": "1", "last_checked": now(),
-                                  "solver": row.get("solver") or "contributor",
+                                  "solver": row.get("solver") or "Nuhhder",
                                   "model": row.get("model") or "unknown",
                                   "notes": f"merged from {res.parent.name}"})
                     by_addr[addr] = funcs[-1]
