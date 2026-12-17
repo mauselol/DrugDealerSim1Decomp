@@ -241,7 +241,7 @@ def main(argv):
         f'<td title="{"byte-exact match" if (r.get("byte_match") or "").lower()=="yes" else "semantic/reasoned verification (byte_match=no)"}">'
         f'{"✅" if (r.get("byte_match") or "").lower()=="yes" else ("◐" if (r.get("semantic_test") or "").upper().startswith("SEMANTIC") else "")}</td>'
         f'<td class="mono small ts">{html.escape(fmt_ts(r.get("last_checked")))}</td>'
-        f'<td class="mono small semantic-cell" style="white-space:normal;overflow-wrap:break-word;max-width:200px" title="{html.escape(r.get("semantic_test") or "", quote=True)}">{html.escape(r.get("semantic_test") or "")}</td></tr>'
+        f'<td class="mono small semantic-cell" style="white-space:normal;overflow-wrap:break-word;max-width:260px" onclick="showSemantic(\'{html.escape(r.get("semantic_test") or "").replace("\\", "\\\\").replace("'", "\\'")}\')" title="click for full evidence">{html.escape(r.get("semantic_test") or "")}</td></tr>'
         for r in sorted(rows, key=lambda r: (r.get("last_checked") or ""), reverse=True))
 
     # ---- source split: opencode vs Freebuff (verified functions) ----
@@ -437,6 +437,10 @@ def main(argv):
 
   function showChartTip(label, bytes){
     alert(label + '\\n' + bytes.toLocaleString() + ' bytes');
+  }
+
+  function showSemantic(text){
+    alert(text);
   }
 
   // ---- Export functions ----
