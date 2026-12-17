@@ -1,0 +1,2 @@
+addr,size,name,status,byte_match,solver,model,orig_hex,cand_hex,first_diff,cause,notes
+0x141bcb410,33,TryClearZero,verified,yes,Nuhhder,DeepSeek V4.1 Flash Free,48894c24084883ec1833c0890424488b4c242033c08b1424f00fb1114883c418c3,48894c24084883ec1833c0890424488b4c242033c08b1424f00fb1114883c418c3,,,"MATCH (exact bytes, 33 bytes) observed via ddscheck compare; MSVC v141 cl 19.16.27054 /Od /GS-; original unoptimized home-store form (flags=/Od); source src/practice/141bcb410_TryClearZero.cpp; tools=cl141,ddscheck"
