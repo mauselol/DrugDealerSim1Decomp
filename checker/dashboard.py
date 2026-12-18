@@ -77,6 +77,8 @@ def model_family(name):
         return "Iceman Free"
     if "deepseek" in tokens:
         return "DeepSeek"
+    if "nemotron" in tokens:
+        return "Nemotron"
     return "Other models"
 
 FAMILY_COLORS = {
@@ -84,9 +86,10 @@ FAMILY_COLORS = {
     "SubQ Savant": "#38bdf8",
     "Iceman Free": "#93c5fd",
     "DeepSeek": "#4ade80",
+    "Nemotron": "#fbbf24",
     "Other models": "#60a5fa",
 }
-FAMILY_ORDER = ["Muse Ember 1.1", "SubQ Savant", "Iceman Free", "DeepSeek", "Other models"]
+FAMILY_ORDER = ["Muse Ember 1.1", "SubQ Savant", "Iceman Free", "DeepSeek", "Nemotron", "Other models"]
 
 def main(argv):
     out = opt(argv, "--out", str(ROOT / "dashboard.html"))
