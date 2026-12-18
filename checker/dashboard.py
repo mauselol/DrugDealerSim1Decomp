@@ -22,12 +22,19 @@ def opt(argv, flag, default):
     return argv[argv.index(flag) + 1] if flag in argv else default
 
 def fmt_ts(s):
-    """ISO UTC -> human 'YYYY-MM-DD HH:MM' (24h), for the dashboard only."""
+    """ISO UTC -> human local time 'YYYY-MM-DD HH:MM' (24h), for the dashboard only."""
     s = (s or "").strip()
+    if not s:
+        return ""
     if "T" in s:
-        date, rest = s.split("T", 1)
-        return f"{date} {rest[:5]}"
-    return s
+        try:
+            dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+            local_dt = dt.astimezone()
+            return local_dt.strftime("%Y-%m-%d %H:%M")
+        except (ValueError, TypeError):
+            s = s[:19]
+    # Fallback: just show whatever we have (first 16 chars = "YYYY-MM-DD HH:MM")
+    return s[:16] if len(s) >= 16 else s
 
 def pct_str(x):
     return "&lt;0.01 %" if 0 < x < 0.01 else f"{x:.2f} %"
