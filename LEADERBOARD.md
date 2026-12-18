@@ -1,49 +1,46 @@
 # Leaderboard
 
 Generated from `tracker/functions.csv` by `checker/leaderboard.py`.
-Last tracker update: **2026-12-16 16:27** (UTC).
+Last tracker update: **2026-12-17 17:44** (UTC).
 
 ## Overall
 
-- **3,287** functions verified - **66,316** of 32,113,152 `.text` bytes (**0.207 %**)
-- 1,238 byte-exact matches, 2,049 semantic-verified
-- 399 logged failures (see `tracker/failures.csv`)
+- **3,598** functions verified - **74,283** of 32,113,152 `.text` bytes (**0.231 %**)
+- 1,339 byte-exact matches, 2,259 semantic-verified
+- 459 logged failures (see `tracker/failures.csv`)
 
 Progress:
 
 ```
------------------------- 0.207%
+------------------------ 0.231%
 ```
 
 ## Contributors
 
 | # | solver | functions | bytes | byte-exact | semantic |
 |---|---|---|---|---|---|
-| 1 | contributor | 3287 | 66,316 | 1238 | 2049 |
+| 1 | Nuhhder | 3598 | 74,283 | 1339 | 2259 |
 
 ## Models
 
 | # | model | functions | bytes | byte-exact | semantic |
 |---|---|---|---|---|---|
-| 1 | Muse Ember 1.1 | 1273 | 25,000 | 514 | 759 |
-| 2 | SubQ Savant 1.4 Free | 1182 | 16,597 | 473 | 709 |
-| 3 | Muse Ember 1.1 Free | 257 | 11,899 | 30 | 227 |
-| 4 | Muse Ember 1.1 (free) | 203 | 5,590 | 52 | 151 |
-| 5 | Iceman Free | 298 | 5,350 | 153 | 145 |
-| 6 | subq-savant-1.4-free | 36 | 1,032 | 3 | 33 |
-| 7 | muse-ember-1.1-free | 12 | 350 | 3 | 9 |
-| 8 | meta/muse-ember-1.1:free | 12 | 324 | 0 | 12 |
-| 9 | DeepSeek V4.1 Flash Free | 13 | 144 | 10 | 3 |
-| 10 | fallout4-decompiler (LM Studio) | 1 | 30 | 0 | 1 |
+| 1 | Muse Ember 1.1 | 1817 | 44,759 | 619 | 1198 |
+| 2 | SubQ Savant 1.4 | 1337 | 20,609 | 502 | 835 |
+| 3 | Iceman Free | 298 | 5,350 | 153 | 145 |
+| 4 | DeepSeek V4.1 Flash | 53 | 2,137 | 43 | 10 |
+| 5 | Nemotron 3.5 Super VL | 90 | 1,352 | 22 | 68 |
+| 6 | Inkling 2 Mini | 2 | 46 | 0 | 2 |
+| 7 | fallout4-decompiler (LM Studio) | 1 | 30 | 0 | 1 |
 
 ## Progress by function size
 
 | size band (bytes) | verified functions | verified bytes |
 |---|---|---|
-| 0-15 | 1248 | 12,820 |
-| 16-31 | 1978 | 46,771 |
-| 32-63 | 0 | 0 |
-| 64-127 | 52 | 5,455 |
+| 0-15 | 1341 | 14,048 |
+| 16-31 | 2168 | 51,706 |
+| 32-63 | 14 | 657 |
+| 64-127 | 66 | 6,602 |
 | 128-255 | 9 | 1,270 |
 | 256-511 | 0 | 0 |
 | 512-1023 | 0 | 0 |
@@ -68,24 +65,24 @@ Progress:
 | 0x1400d3fa0 | 126 | CopyGlobalValue4c | semantic |
 | 0x1400d4a90 | 126 | InitAudioCapture | semantic |
 | 0x1400902a0 | 124 | WaitForReady | semantic |
-| 0x14015bd20 | 117 | InitPostProcessObject | semantic |
+| 0x141c2cd20 | 119 | ReadPacked16 | byte-exact |
 
 ## Latest verified
 
 | when (UTC) | address | name | status |
 |---|---|---|---|
-| 2026-12-16 16:27 | 0x14143c800 | IsElementNonZero | verified |
-| 2026-12-16 15:56 | 0x141761700 | IsStateField3 | verified |
-| 2026-12-16 15:56 | 0x141767ac0 | SetField104To16 | verified |
-| 2026-12-16 15:56 | 0x1418be090 | StoreVectorAtF8 | verified |
-| 2026-12-16 15:56 | 0x141a6bc20 | ReadIndexedInt | verified |
-| 2026-12-16 15:56 | 0x141aac420 | GetIntOrZero | verified |
-| 2026-12-16 15:56 | 0x141b251a0 | Imf::Compressor::compressTile | verified |
-| 2026-12-16 15:56 | 0x141b25500 | Imf::Compressor::uncompressTile | verified |
-| 2026-12-16 15:56 | 0x141b25160 | Imf::Compressor::~Compressor | verified_semantic |
-| 2026-12-16 15:56 | 0x141b25a10 | Imf::Attribute::~Attribute | verified_semantic |
-| 2026-12-16 15:56 | 0x141b38cf0 | IlmThread::Task::~Task | verified_semantic |
-| 2026-12-16 15:56 | 0x141b396b0 | IlmThread::Mutex::lock | verified_semantic |
-| 2026-12-16 15:56 | 0x141b396c0 | IlmThread::Mutex::unlock | verified_semantic |
-| 2026-12-16 15:38 | 0x141bab5e0 | GetEntry16 | verified |
-| 2026-12-16 15:38 | 0x141bad830 | SetField100 | verified |
+| 2026-12-17 17:44 | 0x141382930 | GetNestedPtr | verified |
+| 2026-12-17 17:35 | 0x140dbdd40 | vtbl7_call_return_u8 | verified |
+| 2026-12-17 17:35 | 0x140e5a240 | setFlagField_u32 | verified_semantic |
+| 2026-12-17 17:35 | 0x140c9b2f0 | manage_refcount_array | verified_semantic |
+| 2026-12-17 17:35 | 0x140e11c60 | reset_critical_section_state | verified_semantic |
+| 2026-12-17 17:21 | 0x1404d40a0 | flag_small_global | verified_semantic |
+| 2026-12-17 17:19 | 0x1412e81e0 | forward_to_7d880 | verified_semantic |
+| 2026-12-17 17:19 | 0x141a2eb20 | set_vtable_quad | verified_semantic |
+| 2026-12-17 17:19 | 0x141b15b90 | forward_string_data | verified_semantic |
+| 2026-12-17 17:19 | 0x141b16ff0 | set_vtable_float_attr | verified_semantic |
+| 2026-12-17 17:19 | 0x141b17000 | set_vtable_box2i_attr | verified_semantic |
+| 2026-12-17 17:19 | 0x1411feb40 | fwd_f1411f9410 | verified_semantic |
+| 2026-12-17 17:19 | 0x1412dd090 | fwd_f1412e3ee0 | verified_semantic |
+| 2026-12-17 17:19 | 0x1412e81d0 | fwd_f14027d880 | verified_semantic |
+| 2026-12-17 17:08 | 0x1412b4aa0 | set_neg_one_if_nonzero | verified |
