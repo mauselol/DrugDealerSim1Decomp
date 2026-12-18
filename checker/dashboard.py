@@ -6,11 +6,11 @@ Reads tracker/functions.csv + tracker/failures.csv, the full function inventory
 and the engine-cited list, then writes dashboard.html (private, local file only - never uploaded).
 
 Usage: python checker/dashboard.py [--out dashboard.html] [--text-bytes 32113152]
-       [--inventory-dir F:\dds-decomp] [--exe-sha256 <sha>]
+       [--inventory-dir C:\dds-root\dds-decomp] [--exe-sha256 <sha>]
 """
 import csv, html, os, sys
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -94,7 +94,7 @@ FAMILY_ORDER = ["Muse Ember 1.1", "SubQ Savant", "Iceman Free", "DeepSeek", "Nem
 def main(argv):
     out = opt(argv, "--out", str(ROOT / "dashboard.html"))
     text_bytes = int(opt(argv, "--text-bytes", "32113152"))
-    inv_dir = Path(opt(argv, "--inventory-dir", os.environ.get("DDS_INVENTORY_DIR", r"F:\dds-decomp")))
+    inv_dir = Path(opt(argv, "--inventory-dir", os.environ.get("DDS_INVENTORY_DIR", r"C:\dds-root\dds-decomp")))
     fpath = ROOT / "tracker" / "functions.csv"
     flpath = ROOT / "tracker" / "failures.csv"
     rows = list(csv.DictReader(open(fpath, encoding="utf-8"))) if fpath.exists() else []
@@ -143,8 +143,8 @@ def main(argv):
     bm = sum(1 for r in rows if (r.get("byte_match") or "").lower() == "yes")
     debt = sum(1 for r in rows if (r.get("name") or "").startswith("FUN_"))
     fc = Counter(f["category"] for f in fails if f.get("category"))
-    now_dt = datetime.now(timezone.utc)
-    now = now_dt.strftime("%Y-%m-%d %H:%M") + " UTC"
+    now_dt = datetime.now()
+    now = now_dt.strftime("%Y-%m-%d %H:%M")
     today = now_dt.strftime("%Y-%m-%d")
     today_count = sum(1 for r in rows if (r.get("last_checked") or "").startswith(today))
 
