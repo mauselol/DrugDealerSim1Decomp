@@ -355,11 +355,17 @@ def solve_auto(addr: str, max_attempts: int = 5, use_pr: bool = False, model: st
         return {"result": "CLAIM_FAILED", "message": msg, "address": full_addr}
     print(f"   {msg}")
 
-    # 2. Find pack
+    # 2. Find pack (generate it on demand if missing)
     pack_dir = ROOT / "packs" / "main" / full_addr
     if not pack_dir.exists():
-        release_claim(full_addr, harness, use_pr)
-        return {"result": "NO_PACK", "message": f"No pack found for {full_addr}", "address": full_addr}
+        print(f"   No pack for {full_addr} - generating...")
+        gen = subprocess.run(
+            [sys.executable, str(HERE / "generate_packs.py"), "--addrs", full_addr],
+            capture_output=True, text=True, timeout=600, cwd=ROOT)
+        if gen.returncode != 0 or not pack_dir.exists():
+            release_claim(full_addr, harness, use_pr)
+            return {"result": "NO_PACK", "message": f"Pack generation failed for {full_addr}: {gen.stderr[-300:]}", "address": full_addr}
+        print("   Pack generated.")
 
     pack = load_pack(pack_dir)
     source_path = pack_dir / "starter.cpp"

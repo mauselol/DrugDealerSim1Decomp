@@ -23,6 +23,8 @@ ROOT = HERE.parent
 TRACKER_CSV = ROOT / "tracker" / "functions.csv"
 PACKS_DIR = ROOT / "packs"
 MAIN_DIR = PACKS_DIR / "main"
+DDS_ROOT = Path(os.environ.get("DDS_ROOT", r"C:\dds-root\dds-decomp"))
+CANDIDATES_CSV = DDS_ROOT / "inventory" / "candidates-open.csv"
 
 # Status order for sorting (unidentified first)
 STATUS_ORDER = {
@@ -33,6 +35,54 @@ STATUS_ORDER = {
     "verified": 4,
     "verified_semantic": 4,
 }
+
+VERIFIED_STATUSES = ("verified", "verified_semantic")
+
+
+def load_tracker() -> List[Dict]:
+    """Load tracker/functions.csv as list of dicts."""
+    if not TRACKER_CSV.exists():
+        return []
+    with open(TRACKER_CSV, newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        return list(reader)
+
+
+def load_open_pool(tracker_rows: List[Dict]) -> List[Dict]:
+    """Load the open pool (candidates-open.csv) minus already-verified addresses.
+
+    Falls back to unverified tracker rows when the pool file is absent.
+    """
+    verified = {r.get("address", "").lower() for r in tracker_rows
+                if r.get("status", "") in VERIFIED_STATUSES}
+    by_addr = {r.get("address", "").lower(): r for r in tracker_rows}
+
+    pool = []
+    seen = set()
+    if CANDIDATES_CSV.exists():
+        with open(CANDIDATES_CSV, newline="", encoding="utf-8") as f:
+            reader = csv.DictReader(f, fieldnames=["address", "size", "name"])
+            for row in reader:
+                addr = (row.get("address") or "").strip().lower()
+                if not addr or addr in verified or addr in seen:
+                    continue
+                seen.add(addr)
+                tr = by_addr.get(addr, {})
+                pool.append({
+                    "address": addr,
+                    "size": row.get("size") or tr.get("size", "0"),
+                    "name": row.get("name") or tr.get("name", ""),
+                    "class": tr.get("class", ""),
+                    "provenance": tr.get("provenance", "ghidra"),
+                    "status": tr.get("status", "unidentified"),
+                })
+    else:
+        for row in tracker_rows:
+            addr = row.get("address", "").lower()
+            if addr and addr not in verified:
+                pool.append(row)
+    return pool
+
 
 
 def load_tracker() -> List[Dict]:
@@ -312,9 +362,10 @@ def main():
         return 0
 
     if args.list or not args.address:
-        # List functions
+        # List functions from the open pool (verified addresses excluded)
+        pool = load_open_pool(tracker_rows)
         funcs = list_functions(
-            tracker_rows,
+            pool,
             max_size=args.max_size,
             min_size=args.min_size,
             by=args.by,
