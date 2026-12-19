@@ -134,12 +134,12 @@ def main(argv):
         print("dry-run: nothing written")
         return 0
     with open(TRACKER, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=FUNC_FIELDS)
+        w = csv.DictWriter(fh, fieldnames=FUNC_FIELDS, lineterminator="\n")
         w.writeheader()
         for r in funcs:
             w.writerow({k: r.get(k, "") for k in FUNC_FIELDS})
     with open(FAILS, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=FAIL_FIELDS)
+        w = csv.DictWriter(fh, fieldnames=FAIL_FIELDS, lineterminator="\n")
         w.writeheader()
         for r in fails:
             w.writerow({k: r.get(k, "") for k in FAIL_FIELDS})
