@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: BP_Laundry_Cart_C  (source: BP_Laundry_Cart.json; super index: -6; reflection properties: 10)
 // Functions (reflection): UserConstructionScript
 

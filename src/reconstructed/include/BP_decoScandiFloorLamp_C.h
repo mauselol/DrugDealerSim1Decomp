@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: BP_decoScandiFloorLamp_C  (source: BP_decoScandiFloorLamp.json; super index: -1; reflection properties: 5)
 // Functions (reflection): ExecuteUbergraph_BP_decoScandiFloorLamp, InputToggleOn, InputToggleOff, ReceiveBeginPlay, UserConstructionScript
 

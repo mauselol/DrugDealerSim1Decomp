@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: BP_MyLockpickPuzzle_C  (source: BP_MyLockpickPuzzle.json; super index: -37; reflection properties: 41)
 // Functions (reflection): ExecuteUbergraph_BP_MyLockpickPuzzle, EndTakingDamage, StartTakingDamage, animateBobbyPin, EndLockpick, Initiate, BrokenEvent, UnlockedDone, ReceiveTick, ReceiveBeginPlay, bobbyPinInit__UpdateFunc, bobbyPinInit__FinishedFunc, UserConstructionScript
 

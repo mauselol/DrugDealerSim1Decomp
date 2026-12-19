@@ -5,6 +5,11 @@ writes for 15 minutes is STUCK and gets stopped** by the checkup automation
 (`scripts\20-solver-check.py`, which now measures file activity, not just token
 activity - a model can burn tokens forever while writing nothing).
 
+When spawning a solver into an **existing** workspace, refresh its activity
+baseline: `New-Item -ItemType File -Force <workspace>\.spawned`. Otherwise the
+watchdog measures the previous session's last write and can flag the fresh
+session as stuck immediately.
+
 ## Task sizing per model
 
 | Model class | Functions per session | Size guidance |
@@ -12,6 +17,25 @@ activity - a model can burn tokens forever while writing nothing).
 | Small/weak (cheapllm Qwen, LM Studio local models) | 1-3 | prefer <= 32-byte functions, full self-contained prompt |
 | Inkling-2-mini (NVIDIA) | exactly 1 | may take a function up to 100 bytes |
 | Muse / SubQ | up to 12 | small functions (<= 64 B) with a pre-made decompile log |
+
+## Slice sizing by function size (owner rule, 2026-12-18)
+
+All subagents are spawned with the maximum function count they can take.
+The count is set by the size band of the functions in the slice:
+
+| Function size | Functions per slice |
+|---|---|
+| 0-16 bytes | 12 |
+| 16-64 bytes | 6 |
+| 64-128 bytes | 2 |
+| 128-255 bytes | 1 |
+| 255+ bytes | 1 |
+
+Dispense with band mode accordingly:
+`scripts\14-next-slice.ps1 <AgentDir> addrs.txt results.csv -MinSize <lo> -MaxSize <hi> -Count <n>`
+(e.g. `-MinSize 16 -MaxSize 64 -Count 6`; for 255+ use `-MinSize 255 -Count 1`).
+The per-model limits above still apply when they are stricter (Inkling-2-mini stays
+at exactly one function).
 
 Never give a small model a 12-function slice with long decompile logs - that is
 what stalled the Qwen sessions (74 min, 600k+ tokens, zero results).

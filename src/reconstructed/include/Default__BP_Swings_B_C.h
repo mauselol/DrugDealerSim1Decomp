@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: Default__BP_Swings_B_C  (source: BP_Swings_B.json; super index: null; reflection properties: 6)
 
 class UObject;

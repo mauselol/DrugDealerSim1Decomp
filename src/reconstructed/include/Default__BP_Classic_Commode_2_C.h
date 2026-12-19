@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: Default__BP_Classic_Commode_2_C  (source: BP_Classic_Commode_2.json; super index: null; reflection properties: 7)
 
 class UObject;

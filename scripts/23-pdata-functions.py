@@ -35,10 +35,10 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-DEFAULT_EXE = Path(r"F:\dds-decomp\work\exe-copy\DrugDealerSimulator-Win64-Shipping.exe")
-DEFAULT_GHIDRA = Path(r"F:\dds-decomp\inventory\all-functions.csv")
-DEFAULT_OUT = Path(r"F:\dds-decomp\inventory\pdata-functions.csv")
-DEFAULT_FRAGMENTS = Path(r"F:\dds-decomp\inventory\fragment-addresses.txt")
+DEFAULT_EXE = Path(r"C:\dds-root\dds-decomp\work\exe-copy\DrugDealerSimulator-Win64-Shipping.exe")
+DEFAULT_GHIDRA = Path(r"C:\dds-root\dds-decomp\inventory\all-functions.csv")
+DEFAULT_OUT = Path(r"C:\dds-root\dds-decomp\inventory\pdata-functions.csv")
+DEFAULT_FRAGMENTS = Path(r"C:\dds-root\dds-decomp\inventory\fragment-addresses.txt")
 FRAGMENT_CAP = 5000
 ENTRY_SIZE = 12  # sizeof(RUNTIME_FUNCTION)
 

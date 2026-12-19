@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: BP_Villa_RawStatePrefab_SectorC_C  (source: BP_Villa_RawStatePrefab_SectorC.json; super index: -1; reflection properties: 52)
 // Functions (reflection): UserConstructionScript
 

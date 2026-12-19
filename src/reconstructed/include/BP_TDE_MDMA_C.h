@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: BP_TDE_MDMA_C  (source: BP_TDE_MDMA.json; super index: -13; reflection properties: 5)
 // Functions (reflection): ExecuteUbergraph_BP_TDE_MDMA, EndEffect, EffectTick, StartEffect, UserConstructionScript
 

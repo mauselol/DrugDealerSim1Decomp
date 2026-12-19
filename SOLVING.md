@@ -4,21 +4,21 @@ Status: **READY TO START (on owner's go-ahead). Nothing solved yet.**
 
 ## What's ready
 - [x] Pristine install inventoried (build 21247724, exe SHA-256 in SETUP.md)
-- [x] Exe copy in `F:\dds-decomp\work\exe-copy\` (hash-identical to pristine)
-- [x] Pak index fully parsed: `F:\dds-decomp\inventory\pak-index.csv` (35,955 files)
+- [x] Exe copy in `C:\dds-root\dds-decomp\work\exe-copy\` (hash-identical to pristine)
+- [x] Pak index fully parsed: `C:\dds-root\dds-decomp\inventory\pak-index.csv` (35,955 files)
 - [x] All 35 DataTables in `Content/DataTables/` extracted+verified (70 files:
-      35×(.uasset+.uexp) → `F:\dds-decomp\extracted\…\DataTables\`)
+      35×(.uasset+.uexp) → `C:\dds-root\dds-decomp\extracted\…\DataTables\`)
 - [x] Tools unpacked + smoke-tested: Ghidra 12.2 (JDK 25 OK), FModel, UAssetGUI
 - [x] `ddscheck.py` Q1–Q14 lint (STANDARDS.md DDS-2026-12-14.1) + tracker with
       verified-gate (`tracker/functions.csv`, `failures.csv`) — see TRACKING.md
 - [x] Ghidra prep script ready (`scripts\10-ghidra-prep.ps1`, NOT run)
-- [x] Saves backed up → `F:\dds-decomp\backups\Saved-20261214-prework`
+- [x] Saves backed up → `C:\dds-root\dds-decomp\backups\Saved-20261214-prework`
 - [ ] User steps remaining: set Steam DDS1 updates to manual (RISKS.md)
 
 ## Per-function loop (when solving starts)
 1. **Pick from evidence, not curiosity:** reflection (pak) > RTTI/strings >
    UE4.21 source > DDS2 twin > community hint. Pilot order: pure DataTable/
-   mixing helpers first (practice tier), then stateful systems.
+   mixing helpers first, then stateful systems.
 2. **Register:** `tracker.py add <addr> <name> <provenance> --class <C> --unit <U>`
    (address from Ghidra after analysis; name/provenance from pack evidence).
 3. **Read original:** Ghidra decompile (native) or UAssetGUI/FModel export
@@ -33,7 +33,7 @@ Status: **READY TO START (on owner's go-ahead). Nothing solved yet.**
 7. **Review:** `tracker.py stats` each session; debt (FUN_/Q5/Q14) only shrinks
    via real provenance/header work.
 
-## First targets when started (practice tier, in order)
+## First targets when started (in order)
 1. DataTable row getters / mixing-formula helpers feeding `NewDrugData` fields
    (addictiveness, toxicity, strength…) — cross-check vs Holyvision values.
 2. `DrugDemandStruct` consumers (demand/availability).

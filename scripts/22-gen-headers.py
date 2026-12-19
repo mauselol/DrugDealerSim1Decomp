@@ -2,11 +2,11 @@
 """
 22-gen-headers.py - turn reflection.jsonl into C++ header stubs.
 
-Input:  F:\\dds-decomp\\inventory\\reflection.jsonl (one JSON record per class:
+Input:  C:\\dds-root\\dds-decomp\\inventory\\reflection.jsonl (one JSON record per class:
         class, super index, functions, properties[{name,type,inner,...}]).
 Output: one header per (deduped-by-class-name, keep-first) class into
         C:\\drugdealersimdecomp\\src\\reconstructed\\include\\<ClassName>.h,
-        plus F:\\dds-decomp\\inventory\\reflection-summary.md.
+        plus C:\\dds-root\\dds-decomp\\inventory\\reflection-summary.md.
 
 Type map: Object->UObject*, Array->TArray<inner>, Byte->uint8_t, Bool->bool,
 Int->int32_t, Float->float, Struct->FStructName (placeholder: the reflection
@@ -23,9 +23,9 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-DEFAULT_INPUT = Path(r"F:\dds-decomp\inventory\reflection.jsonl")
+DEFAULT_INPUT = Path(r"C:\dds-root\dds-decomp\inventory\reflection.jsonl")
 DEFAULT_OUT_DIR = Path(r"C:\drugdealersimdecomp\src\reconstructed\include")
-DEFAULT_SUMMARY = Path(r"F:\dds-decomp\inventory\reflection-summary.md")
+DEFAULT_SUMMARY = Path(r"C:\dds-root\dds-decomp\inventory\reflection-summary.md")
 MIN_HEADERS = 150
 
 TYPE_MAP = {

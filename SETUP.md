@@ -8,11 +8,11 @@ do not start the installation yet)
 | Path | What |
 |---|---|
 | `C:\drugdealersimdecomp\` | Project docs + scripts (small; safe on tight C:) |
-| `F:\dds-decomp\downloads\` | Staged tool archives (downloaded + SHA-256 verified, nothing extracted/run) |
-| `F:\dds-decomp\tools\` | Empty — portable tools land here only when `02-install-tools.ps1 -Execute` is run |
-| `F:\dds-decomp\extracted\` | Future pak extraction output |
-| `F:\dds-decomp\ghidra-projects\` | Future Ghidra projects |
-| `F:\dds-decomp\inventory\` | `03-inventory-game.ps1` reports |
+| `C:\dds-root\dds-decomp\downloads\` | Staged tool archives (downloaded + SHA-256 verified, nothing extracted/run) |
+| `C:\dds-root\dds-decomp\tools\` | Empty — portable tools land here only when `02-install-tools.ps1 -Execute` is run |
+| `C:\dds-root\dds-decomp\extracted\` | Future pak extraction output |
+| `C:\dds-root\dds-decomp\ghidra-projects\` | Future Ghidra projects |
+| `C:\dds-root\dds-decomp\inventory\` | `03-inventory-game.ps1` reports |
 
 Why `F:`: `C:` had 12.5 GB free vs a ~11.4 GB game install. Keep bulk data off C:.
 
@@ -21,8 +21,8 @@ Why `F:`: `C:` had 12.5 GB free vs a ~11.4 GB game install. Keep bulk data off C
 | Script | Effect | Run yet? |
 |---|---|---|
 | `scripts\00-preflight.ps1` | Read-only machine/game/tool status report | Safe to run anytime |
-| `scripts\01-download-tools.ps1` | Downloads pinned archives from `tools\MANIFEST.json` to `F:\dds-decomp\downloads\`, verifies SHA-256. **No extract/install/execute.** | Run once to stage |
-| `scripts\02-install-tools.ps1` | Dry-run plan by default; with `-Execute` unpacks portable tools into `F:\dds-decomp\tools\`. Never runs them, never installs system-wide. | **NOT run with -Execute** |
+| `scripts\01-download-tools.ps1` | Downloads pinned archives from `tools\MANIFEST.json` to `C:\dds-root\dds-decomp\downloads\`, verifies SHA-256. **No extract/install/execute.** | Run once to stage |
+| `scripts\02-install-tools.ps1` | Dry-run plan by default; with `-Execute` unpacks portable tools into `C:\dds-root\dds-decomp\tools\`. Never runs them, never installs system-wide. | **NOT run with -Execute** |
 | `scripts\03-inventory-game.ps1` | Read-only inventory of finished install (exe SHA-256, pak size + head/footer hex, UE-version strings). Aborts while Steam staging exists. | Run after download completes |
 
 ## Pinned tools (official GitHub releases, digests in MANIFEST.json)
@@ -65,7 +65,7 @@ Self-tested 2026-12-14 on synthetic files; **not yet run against the game**
 - Installed & verified: exe SHA-256 `304a6bcfa9d9cba5ac706618483eeb844fcef5a0fdfe76be91727c58f559ae17`
   (51,041,864 B); pak 11,311,036,255 B, **v7, plaintext index + zlib data, no AES**.
 - Engine confirmed **UE 4.21 CL-4753647**; saves via **Rama Save System** plugin.
-- Reports: `F:\dds-decomp\inventory\inventory-20261214-154534.json`,
+- Reports: `C:\dds-root\dds-decomp\inventory\inventory-20261214-154534.json`,
   `pak-index.csv` (35,955 files), `pak-index-summary.json`, `utf16-strings.txt`.
 - Smoke tests (2026-12-14): Ghidra headless OK on JDK 25 (usage printed, no JDK
   error); FModel launches (Directory Selector); UAssetGUI v1.1.0 launches.
@@ -73,16 +73,16 @@ Self-tested 2026-12-14 on synthetic files; **not yet run against the game**
 - Pilot extraction DONE via `scripts\08-extract-pak-files.py` (index blocks are
   entry-relative — fixed after first failed run, sizes now verified):
   `DrugDatabase`, `ItemDatabase`, `BalanceFlags` + structs `NewDrugData`,
-  `DrugDemandStruct` → `F:\dds-decomp\extracted\…\DataTables\`.
+  `DrugDemandStruct` → `C:\dds-root\dds-decomp\extracted\…\DataTables\`.
   `NewDrugData` (UserDefinedStruct) fields include: DrugName, addictiveness,
   toxicity, strength, humidity, isWet, mixStrengthening, BuyPrice,
   SalePriceAverage, availabilityMultiplier, DemandMultiplier, drugForm (enum),
   LevelUnlock, Min/MaxOrderQuantity, OrderRaiseRate, MixStringIDs,
   MixStringProportions, colloquialNames, StringID…
-- Tool archives: **all staged + hash-verified** (`F:\dds-decomp\downloads\`:
+- Tool archives: **all staged + hash-verified** (`C:\dds-root\dds-decomp\downloads\`:
   Ghidra 12.2, FModel nov-2026, UAssetGUI v1.1.0 — SHA-256 matched manifest;
   UnrealModLoader v2.2.1 .rar staged, no published digest).
-- Tools **unpacked** (`F:\dds-decomp\tools\`: `ghidra-12.2\ghidra_12.2_PUBLIC\`
+- Tools **unpacked** (`C:\dds-root\dds-decomp\tools\`: `ghidra-12.2\ghidra_12.2_PUBLIC\`
   with `ghidraRun.bat`, `fmodel\FModel.exe`, `uassetgui\UAssetGUI.exe`;
   UnrealModLoader skipped — no 7-Zip yet). **NOT run yet** — first launches
   remain a separate go-ahead step.

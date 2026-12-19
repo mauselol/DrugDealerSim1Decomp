@@ -124,7 +124,7 @@ Mod Loader/Unlocker (discord.gg/YA6Fk4ESrg).
 - **Correction to the earlier ZenHAX-based assumption:** a ZenHAX thread (Aug 2024)
   asked for this game's AES key, but in build 21247724 the pak is **not encrypted**:
   the index is plaintext (35,955 entries parsed exactly, `scripts\07-pak-index-inventory.py`
-  → `F:\dds-decomp\inventory\pak-index.csv`) and file data is plain zlib
+  → `C:\dds-root\dds-decomp\inventory\pak-index.csv`) and file data is plain zlib
   (34,730 zlib / 1,225 stored, flags=0 for all; verified by decompressing
   `EngineMeshes/Humanoid.uasset` to a valid `.uasset`). No AES key, no Steamless
   needed for pak extraction. (The exe itself may still be SteamStub-wrapped —

@@ -25,7 +25,7 @@ already in the setup unless marked TODO.
 | VS2022 BuildTools present but `vswhere` shows no registered instance | MED | Compile capability UNVERIFIED until a test compile; UE build scripts will surface it early. Repair/reinstall is a later go-ahead item. |
 | Only JDK 25 installed; Ghidra 12.2 support unverified | LOW | First-launch check gate; portable Adoptium JDK 21 staged only if needed. |
 | Missing 7-Zip / pefile | LOW | Needed only for later .rar unpacking / optional PE parsing; PowerShell + stdlib cover current phases. |
-| Defender/AV quarantining RE tools (Ghidra, FModel, Steamless, injectors) | MED | Keep everything under `F:\dds-decomp\`; add exclusions only deliberately (admin action, user's call). Never download tools outside the pinned manifest. |
+| Defender/AV quarantining RE tools (Ghidra, FModel, Steamless, injectors) | MED | Keep everything under `C:\dds-root\dds-decomp\`; add exclusions only deliberately (admin action, user's call). Never download tools outside the pinned manifest. |
 | Power loss / crash during hash or extraction | LOW | All staging is re-runnable/idempotent (hash-skips verified files); pristine install untouched until copies made. |
 
 ## Process / correctness risks
@@ -41,5 +41,5 @@ already in the setup unless marked TODO.
 ## Open TODOs (user/machine, not blockers for Phase 0–2)
 1. Steam UI: set DDS1 update behaviour to manual after install settles.
 2. Free space on C: (target ≥5 GB spare after install).
-3. Decide F: backup (the whole `F:\dds-decomp\` is the project — one disk failure = lost decompile; a second copy of tracker/docs is cheap, extracted assets are re-derivable from the pristine install).
+3. Decide F: backup (the whole `C:\dds-root\dds-decomp\` is the project — one disk failure = lost decompile; a second copy of tracker/docs is cheap, extracted assets are re-derivable from the pristine install).
 4. UE editor route decision (4.21 source build vs 4.27) before the compile leg.

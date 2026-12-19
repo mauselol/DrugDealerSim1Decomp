@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 merge_results.py - controller merge of solver results into the official tracker.
-Reads F:\\dds-decomp\\subagents\\*/results.csv (and controller), and:
+Reads C:\\dds-root\\dds-decomp\\subagents\\*/results.csv (and controller), and:
   - verified rows (status=verified AND byte_match=yes) -> tracker functions.csv
     (add if new; update size/solver/model/semantic evidence); anything less than
     a 100% byte match is NEVER merged as verified (hard rule).
@@ -31,7 +31,7 @@ except Exception:  # keep merge standalone if the helper moves
 ROOT = Path(__file__).resolve().parent.parent
 TRACKER = ROOT / "tracker" / "functions.csv"
 FAILS = ROOT / "tracker" / "failures.csv"
-SUB = Path(r"F:\dds-decomp\subagents")
+SUB = Path(r"C:\dds-root\dds-decomp\subagents")
 
 FUNC_FIELDS = ["address", "name", "provenance", "class", "unit", "flags", "size",
                "status", "byte_match", "semantic_test", "second_build",
@@ -52,7 +52,13 @@ def main(argv):
     fails = list(csv.DictReader(open(FAILS, encoding="utf-8"))) if FAILS.exists() else []
     def canon_addr(s):
         s = (s or "").strip().lower()
-        return f"0x{int(s, 16):x}" if s else ""
+        if not s:
+            return ""
+        # Bare decimal VAs (all digits, beyond 32-bit) are decimal, not hex:
+        # 5371706784 == 0x1402dbda0. Parsing them as hex corrupts the tracker.
+        if s.isdigit() and int(s) > 0xFFFFFFFF:
+            return f"0x{int(s):x}"
+        return f"0x{int(s, 16):x}"
 
     by_addr = {canon_addr(r["address"]): r for r in funcs}
     fail_keys = {(r["address"].lower(), r["category"], (r.get("first_diff") or "").strip())

@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   STAGE (download + hash-verify) the pinned portable tools in tools\MANIFEST.json
-  into F:\dds-decomp\downloads\. Does NOT extract, install, or execute anything.
+  into C:\dds-root\dds-decomp\downloads\. Does NOT extract, install, or execute anything.
   Idempotent: a file that already matches its pinned SHA-256 is skipped.
 .EXAMPLE
   powershell -File scripts\01-download-tools.ps1
@@ -9,8 +9,8 @@
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
 $manifest = Get-Content (Join-Path $root "tools\MANIFEST.json") -Raw | ConvertFrom-Json
-$dest = "F:\dds-decomp\downloads"
-New-Item -ItemType Directory -Force -Path $dest, "F:\dds-decomp\tools", "F:\dds-decomp\extracted", "F:\dds-decomp\ghidra-projects", "F:\dds-decomp\inventory" | Out-Null
+$dest = "C:\dds-root\dds-decomp\downloads"
+New-Item -ItemType Directory -Force -Path $dest, "C:\dds-root\dds-decomp\tools", "C:\dds-root\dds-decomp\extracted", "C:\dds-root\dds-decomp\ghidra-projects", "C:\dds-root\dds-decomp\inventory" | Out-Null
 "Staging binaries to $dest (download only, no install/execution)"
 foreach ($t in $manifest.tools) {
   $out = Join-Path $dest $t.file

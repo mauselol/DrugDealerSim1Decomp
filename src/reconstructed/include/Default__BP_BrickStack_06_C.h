@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: Default__BP_BrickStack_06_C  (source: BP_BrickStack_06.json; super index: null; reflection properties: 3)
 
 class UObject;

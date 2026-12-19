@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: BP_NPC_Bird_Base_C  (source: BP_NPC_Bird_Base.json; super index: -8; reflection properties: 62)
 // Functions (reflection): ExecuteUbergraph_BP_NPC_Bird_Base, SetMovementTo_Walking, SetMovementTo_Flying, BndEvt__CapsuleComponent_K2Node_ComponentBoundEvent_12_ComponentHitSignature__DelegateSignature, ReceiveTick, ReceiveAnyDamage, UserConstructionScript
 

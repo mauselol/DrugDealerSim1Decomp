@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: BP_TS_TunnelEntrance_C  (source: BP_TS_TunnelEntrance.json; super index: -5; reflection properties: 2)
 // Functions (reflection): UserConstructionScript
 

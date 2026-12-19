@@ -1,8 +1,8 @@
 <#
 .SYNOPSIS
   PLAN-ONLY unless -Execute is given. When executed (later, on purpose), this
-  unpacks the staged portable tools from F:\dds-decomp\downloads into
-  F:\dds-decomp\tools\<tool>\. It never runs the tools and never installs
+  unpacks the staged portable tools from C:\dds-root\dds-decomp\downloads into
+  C:\dds-root\dds-decomp\tools\<tool>\. It never runs the tools and never installs
   system-wide software (no UE editor, no VS, no PATH changes).
 .EXAMPLE
   powershell -File scripts\02-install-tools.ps1              # dry-run plan
@@ -10,8 +10,8 @@
 #>
 param([switch]$Execute)
 $ErrorActionPreference = "Stop"
-$src = "F:\dds-decomp\downloads"
-$dst = "F:\dds-decomp\tools"
+$src = "C:\dds-root\dds-decomp\downloads"
+$dst = "C:\dds-root\dds-decomp\tools"
 $plan = @(
   @{zip="ghidra_12.2_PUBLIC_20261016.zip"; to="ghidra-12.2"; note="portable; launch later via ghidraRun.bat (needs supported JDK)"},
   @{zip="FModel.zip";                     to="fmodel";      note="portable; FModel.exe"},

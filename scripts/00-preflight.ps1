@@ -12,7 +12,7 @@ $sw = [Diagnostics.Stopwatch]::StartNew()
 Get-PSDrive C,F -ErrorAction SilentlyContinue | ForEach-Object {
   "{0}: free={1}GB used={2}GB" -f $_.Name, [math]::Round($_.Free/1GB,1), [math]::Round($_.Used/1GB,1)
 }
-"NOTE: C: is tight for an 11.4GB game + extraction. Staging root default: F:\dds-decomp"
+"NOTE: C: is tight for an 11.4GB game + extraction. Staging root default: C:\dds-root\dds-decomp"
 
 # Game download state (never touch while downloading)
 $manifest = "C:\Program Files (x86)\Steam\steamapps\appmanifest_682990.acf"
@@ -34,12 +34,12 @@ foreach ($c in @("git","python","dotnet","java","strings","7z","cmake")) {
 try { "java: " + ((java -version 2>&1)[0]) } catch {}
 try { dotnet --list-sdks } catch {}
 
-"`n--- staged downloads (F:\dds-decomp\downloads) ---"
-$dl = "F:\dds-decomp\downloads"
+"`n--- staged downloads (C:\dds-root\dds-decomp\downloads) ---"
+$dl = "C:\dds-root\dds-decomp\downloads"
 if (Test-Path $dl) { Get-ChildItem $dl -File | ForEach-Object { "{0}  {1} bytes" -f $_.Name, $_.Length } } else { "(none yet - run scripts\01-download-tools.ps1)" }
 
-"`n--- installed portable tools (F:\dds-decomp\tools) ---"
-$tl = "F:\dds-decomp\tools"
+"`n--- installed portable tools (C:\dds-root\dds-decomp\tools) ---"
+$tl = "C:\dds-root\dds-decomp\tools"
 if (Test-Path $tl) { Get-ChildItem $tl -ErrorAction SilentlyContinue | Select-Object -First 20 Name } else { "(none - installation has NOT been started, by design)" }
 
 "`nelapsed: $([math]::Round($sw.Elapsed.TotalSeconds,1))s"

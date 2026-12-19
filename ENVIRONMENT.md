@@ -17,7 +17,7 @@ Snapshot from live checks. Re-run `scripts\00-preflight.ps1` for refreshes.
 
 ## Missing / not yet ❌
 - UE editor: Epic Launcher absent, no UE_4.21/4.27 installed (decision pending, multi-GB, your go-ahead)
-- Ghidra/FModel/UAssetGUI: staged-download in progress to `F:\dds-decomp\downloads\`, not extracted/run (by design)
+- Ghidra/FModel/UAssetGUI: staged-download in progress to `C:\dds-root\dds-decomp\downloads\`, not extracted/run (by design)
 - 7-Zip (needed only to unpack the .rar UnrealModLoader later), pefile (optional Python helper), CMake/Ninja (not needed — UE has its own build scripts)
 
 ## Implications

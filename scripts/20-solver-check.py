@@ -4,8 +4,8 @@
 
 Reads (read-only):
   - %USERPROFILE%\\.local\\share\\opencode\\opencode.db   (session tokens/state)
-  - F:\\dds-decomp\\subagents\\roster-*\\results.csv          (per-solver rows)
-  - F:\\dds-decomp\\subagents\\handoff\\slice-*\\results*.csv (Freebuff submissions)
+  - C:\\dds-root\\dds-decomp\\subagents\\roster-*\\results.csv          (per-solver rows)
+  - C:\\dds-root\\dds-decomp\\subagents\\handoff\\slice-*\\results*.csv (Freebuff submissions)
   - C:\\drugdealersimdecomp\\tracker\\functions.csv          (what is already official)
 
 Prints a compact report: per active solver session -> workspace, model, BUSY/STUCK,
@@ -17,6 +17,7 @@ minutes. Exit code 0 always; the caller decides what to interrupt.
 """
 import argparse
 import csv
+import json
 import os
 import sqlite3
 import time
@@ -24,8 +25,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 DB = "file:" + os.path.expanduser("~").replace("\\", "/") + "/.local/share/opencode/opencode.db?mode=ro"
-SUB = Path(r"F:\dds-decomp\subagents")
-ALT = Path(r"C:\Users\Nuhhder\AppData\Local\Temp\opencode")
+SUB = Path(r"C:\dds-root\dds-decomp\subagents")
+ALT = Path(r"C:\Users\Marius\AppData\Local\Temp\opencode")
 TRACKER = Path(r"C:\drugdealersimdecomp\tracker\functions.csv")
 
 
@@ -54,6 +55,30 @@ def load_tracker():
             if a:
                 addrs.add(a)
     return addrs
+
+
+def last_request_ctx(con, sid):
+    """Context size at the last request = input + cache-read of the newest assistant message.
+
+    The session-level token counters are cumulative over every request, so summing them
+    overstates context by orders of magnitude; the last message's tokens are the real
+    context the model saw.
+    """
+    try:
+        for (data,) in con.execute(
+                "select data from session_message where session_id=? and type='assistant' "
+                "order by seq desc limit 20", (sid,)):
+            try:
+                d = json.loads(data) if data else {}
+            except Exception:
+                continue
+            tok = d.get("tokens")
+            if tok:
+                cache = tok.get("cache") or {}
+                return int(tok.get("input") or 0) + int(cache.get("read") or 0)
+    except Exception:
+        pass
+    return 0
 
 
 def results_counts(ws: Path):
@@ -129,19 +154,18 @@ def main():
             active.append(sid)
         try:
             m = model or "{}"
-            import json
             mj = json.loads(m)
             mname = f"{mj.get('providerID','?')}/{mj.get('id','?')}"
         except Exception:
             mname = model or "?"
-        ctx = int(tin or 0) + int(tcache or 0)
-        lines.append((sid, ws.name, mname, state, file_age, ctx, int(tin or 0), int(tcache or 0), v, f))
+        ctx = last_request_ctx(con, sid)
+        lines.append((sid, ws.name, mname, state, file_age, ctx, v, f))
 
     stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
     print(f"[{stamp}] sessions: active={len(active)} stuck={len(stuck)}")
-    print(f"{'session':<34}{'workspace':<13}{'state':<7}{'no_file_min':>11}{'ctx_proxy':>12}{'in':>9}{'cache_rd':>10}{'v':>4}{'f':>4}  model")
-    for sid, ws, mname, state, file_age, ctx, tin, tcache, v, f in lines:
-        print(f"{sid:<34}{ws:<13}{state:<7}{file_age:>11.1f}{ctx:>12,}{tin:>9,}{tcache:>10,}{v:>4}{f:>4}  {mname}")
+    print(f"{'session':<34}{'workspace':<13}{'state':<7}{'no_file_min':>11}{'ctx_last':>10}{'v':>4}{'f':>4}  model")
+    for sid, ws, mname, state, file_age, ctx, v, f in lines:
+        print(f"{sid:<34}{ws:<13}{state:<7}{file_age:>11.1f}{ctx:>10,}{v:>4}{f:>4}  {mname}")
 
     if stuck:
         print("STUCK:", " ".join(sid for sid, _ in stuck))

@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: BP_TDE_Tryptamina_C  (source: BP_TDE_Tryptamina.json; super index: -17; reflection properties: 11)
 // Functions (reflection): ExecuteUbergraph_BP_TDE_Tryptamina, EndEffect, EffectTick, StartEffect, UserConstructionScript
 

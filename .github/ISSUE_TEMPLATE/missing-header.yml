@@ -1,0 +1,57 @@
+name: "Missing header / type"
+description: "Request a header or type definition that's missing from shared headers"
+title: "[HEADER] Missing: Type/Header name"
+labels: ["missing-header"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Request a type or header that should be in `src/reconstructed/include/` or `match/include/`
+        but is currently missing. Provide as much context as possible.
+  - type: dropdown
+    id: type
+    attributes:
+      label: What is missing?
+      options:
+        - Class/struct definition
+        - Function declaration
+        - Global variable declaration
+        - Enum/constant definition
+        - Header file (entire)
+      validations:
+        required: true
+  - type: input
+    id: name
+    attributes:
+      label: Name of missing type/header
+      placeholder: "FVector, UObject::ProcessEvent, GWorld, Engine.h"
+    validations:
+      required: true
+  - type: input
+    id: address
+    attributes:
+      label: Function address using it (if known)
+      placeholder: "0x140001000"
+  - type: textarea
+    id: context
+    attributes:
+      label: Context / provenance
+      description: Where did you see this used? RTTI, reflection, Ghidra, DDS2 twin, modding community?
+      placeholder: "Seen in Ghidra decompilation of 0x140001000, called as FUN_140001000(...)"
+    validations:
+      required: true
+  - type: textarea
+    id: layout
+    attributes:
+      label: Known layout / signature (if known)
+      description: Member offsets, function signature, etc.
+      placeholder: "struct FVector { float X; float Y; float Z; }; // +0x0, +0x4, +0x8"
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: Confirmation
+      options:
+        - label: This is not from leaked/confidential sources
+          required: true
+        - label: Provenance is RTTI, reflection, UE4.21 source, DDS2 twin, or public modding info
+          required: true

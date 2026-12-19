@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: Attacher_C  (source: BP_Laundry_Cart.json; super index: null; reflection properties: 10)
 
 class UObject;

@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: BP_WorldTimeAndConditions_C  (source: BP_WorldTimeAndConditions.json; super index: -22; reflection properties: 11)
 // Functions (reflection): ExecuteUbergraph_BP_WorldTimeAndConditions, InWorldInitiated, updateShadowStatus, ShadowsSettingsChanged, ReceiveBeginPlay, UserConstructionScript
 

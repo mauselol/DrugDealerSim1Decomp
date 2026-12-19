@@ -6,14 +6,14 @@ pristine exe copy by PE RVA mapping. A claimed match is CONFIRMED only if
   row.orig_hex == pristine bytes at (addr,size)  AND  row.cand_hex == row.orig_hex
 and, when the agent's .obj still exists, the .text$mn bytes re-extracted from it
 equal the pristine bytes too.
-Usage: confirm_match.py [--exe <exe>] [--root F:\\dds-decomp\\subagents]
+Usage: confirm_match.py [--exe <exe>] [--root C:\\dds-root\\dds-decomp\\subagents]
 Exit code: 0 all claimed matches confirmed (or none), 1 any refuted/uncheckable.
 """
 import csv, struct, sys
 from pathlib import Path
 
-DEFAULT_EXE = Path(r"F:\dds-decomp\work\exe-copy\DrugDealerSimulator-Win64-Shipping.exe")
-ROOT = Path(r"F:\dds-decomp\subagents")
+DEFAULT_EXE = Path(r"C:\dds-root\dds-decomp\work\exe-copy\DrugDealerSimulator-Win64-Shipping.exe")
+ROOT = Path(r"C:\dds-root\dds-decomp\subagents")
 
 def opt(argv, flag, default):
     return argv[argv.index(flag) + 1] if flag in argv else default
@@ -63,7 +63,7 @@ def main(argv):
     problems = []
     # expected function extents come from the analysed inventory, never from agents
     inv = {}
-    invp = Path(r"F:\dds-decomp\inventory\all-functions.csv")
+    invp = Path(r"C:\dds-root\dds-decomp\inventory\all-functions.csv")
     if invp.exists():
         for ln in open(invp, encoding="utf-8-sig"):
             parts = ln.strip().removeprefix("FUNC,").split(",")

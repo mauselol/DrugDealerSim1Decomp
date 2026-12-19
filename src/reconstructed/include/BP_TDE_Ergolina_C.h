@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: BP_TDE_Ergolina_C  (source: BP_TDE_Ergolina.json; super index: -33; reflection properties: 32)
 // Functions (reflection): ExecuteUbergraph_BP_TDE_Ergolina, retryResetEffect, EndEffect, EffectTick, StartEffect, fadeOut__UpdateFunc, fadeOut__FinishedFunc, UserConstructionScript
 

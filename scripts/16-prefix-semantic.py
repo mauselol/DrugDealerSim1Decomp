@@ -5,10 +5,18 @@ in notes but is not at the start. Idempotent.
 Usage: 16-prefix-semantic.py
 """
 import csv
+import sys
 from pathlib import Path
 
 n_rows = 0
-for p in [str(x) for x in Path(r"F:\dds-decomp\subagents").rglob("results*.csv")]:
+roots = sys.argv[1:] or [r"C:\dds-root\dds-decomp\subagents"]
+files = []
+for root in roots:
+    try:
+        files.extend(str(x) for x in Path(root).rglob("results*.csv"))
+    except OSError:
+        pass
+for p in files:
     rows = list(csv.DictReader(open(p, encoding="utf-8-sig")))
     if not rows:
         continue

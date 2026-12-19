@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: BP_Wires_C  (source: BP_Wires.json; super index: -10; reflection properties: 14)
 // Functions (reflection): UserConstructionScript
 

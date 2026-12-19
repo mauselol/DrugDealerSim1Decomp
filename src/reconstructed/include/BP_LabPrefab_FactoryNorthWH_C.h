@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: BP_LabPrefab_FactoryNorthWH_C  (source: BP_LabPrefab_FactoryNorthWH.json; super index: -1; reflection properties: 39)
 // Functions (reflection): UserConstructionScript
 

@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: Default__BP_LightSource_C  (source: BP_LightSource.json; super index: null; reflection properties: 7)
 
 #include <cstdint>

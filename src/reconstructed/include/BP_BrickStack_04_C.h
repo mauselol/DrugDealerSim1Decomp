@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: BP_BrickStack_04_C  (source: BP_BrickStack_04.json; super index: -6; reflection properties: 6)
 // Functions (reflection): UserConstructionScript
 

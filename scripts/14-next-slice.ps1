@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Hand out the next non-overlapping slice from the open pool.
-  Pool: F:\dds-decomp\inventory\candidates-open.csv (already excludes solved).
+  Pool: C:\dds-root\dds-decomp\inventory\candidates-open.csv (already excludes solved).
   Two modes:
    - default (pointer mode): take the next $Count lines at the pointer, advance it.
    - band mode (-MinSize/-MaxSize): take $Count functions whose size is in the
@@ -17,9 +17,9 @@ param([Parameter(Mandatory=$true)][string]$AgentDir,
       [int]$Count = 12,
       [int]$MinSize = 0,
       [int]$MaxSize = 0)
-$pool = "F:\dds-decomp\inventory\candidates-open.csv"
-$ptrFile = "F:\dds-decomp\inventory\pool-pointer.txt"
-$dir = "F:\dds-decomp\subagents\$AgentDir"
+$pool = "C:\dds-root\dds-decomp\inventory\candidates-open.csv"
+$ptrFile = "C:\dds-root\dds-decomp\inventory\pool-pointer.txt"
+$dir = "C:\dds-root\dds-decomp\subagents\$AgentDir"
 New-Item -ItemType Directory -Force "$dir\cpp","$dir\obj" | Out-Null
 New-Item -ItemType File -Force "$dir\.spawned" | Out-Null   # activity baseline for the watchdog
 # Claimed functions (f4decomp-style claim registry, see scripts\25-claim.py)
@@ -32,7 +32,7 @@ foreach ($claimFile in $claimFiles) {
     Import-Csv $claimFile | Where-Object { $_.expires_at -gt $nowIso } | ForEach-Object { $claimed[$_.addr.ToLower()] = $_.agent }
   }
 }
-$lock = "F:\dds-decomp\.pool-lock"
+$lock = "C:\dds-root\dds-decomp\.pool-lock"
 $deadline = (Get-Date).AddMinutes(5)
 while (-not (New-Item -ItemType Directory -Path $lock -ErrorAction SilentlyContinue)) {
   if ((Get-Date) -gt $deadline) { throw "pool lock timeout" }
@@ -59,7 +59,7 @@ try {
   } else {
     # skip linker-generated stubs and known non-function fragments
     $skipAddrs = @{}
-    $skipFile = "F:\dds-decomp\inventory\skip-addresses.txt"
+    $skipFile = "C:\dds-root\dds-decomp\inventory\skip-addresses.txt"
     if (Test-Path $skipFile) { Get-Content $skipFile | ForEach-Object { $a = $_.Trim().ToLower(); if ($a) { $skipAddrs[$a] = $true } } }
     $slice = @(); $skip = 0; $k = $start
     while ($k -lt $lines.Count -and $slice.Count -lt $Count) {

@@ -1,7 +1,7 @@
 # Roster-N120 notes (all 24-byte functions)
 
 Slice of twelve 24-byte functions: 4 byte MATCH at cl141 /O2, 8 relocation-only SEMANTIC by
-in-image Unicorn differential 8/8. Workspace evidence: F:\dds-decomp\subagents\roster-N120.
+in-image Unicorn differential 8/8. Workspace evidence: C:\dds-root\dds-decomp\subagents\roster-N120.
 
 - 0x140fba910 byte MATCH: zero-init `void* a,b,c,d; bool flag;` field stores + `return self`
   emits `xor eax,eax` reused for four `mov [rcx+off],rax` then `mov [rcx+0x20],al; mov rax,rcx`.

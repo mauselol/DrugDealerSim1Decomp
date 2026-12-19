@@ -84,7 +84,7 @@ Usage
                                [--patched-out FILE] [--json FILE]
 
     python 21-relocated-match.py ^
-        F:\\dds-decomp\\work\\exe-copy\\DrugDealerSimulator-Win64-Shipping.exe ^
+        C:\\dds-root\\dds-decomp\\work\\exe-copy\\DrugDealerSimulator-Win64-Shipping.exe ^
         0x14004a4b0 8 candidate.obj
 
 Exit codes: 0 = RELOCATED_MATCH, 1 = RELOCATED_MISMATCH (first diff reported),

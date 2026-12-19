@@ -6,6 +6,17 @@ VS2022 = 14.44.35207. The original game compiler is between/older than these in 
 Observed:
 - **/Od home stores**: `int f(void* p){return 0;}` at /O2 -> `33c0c3`, original -> `48894c240833c0c3`
   (stores rcx to shadow space). The game built these unoptimized. /Od matches exactly.
+
+## roster-N223 (2026-12-17) — /O1 vs /O2 on null-check field getters
+- `0x141a329d0` / `0x141a44410` (14B null-check field getters): `/O2` reorders/schedules differently
+  (`test` first, `mov eax,1`/`xor eax,eax` at the end, or `cmp imm0`) and does NOT byte-match.
+  `/O1 /GS-` reproduces the original exactly (`mov eax,1; test rcx,rcx; je; mov eax,[rcx+disp]; ret`).
+  Evidence: byte MATCH with /O1 /GS- on both; mismatch with /O2 /GS-. (class=utility, verified)
+- `0x1410ca170` (`return ptr != 0`, 14B): original uses a home-store form
+  `xor eax,eax; cmp rcx,rax; mov [rsp+0x10],rax; setne al; ret` that v141 /O2/O1/Os all emit as the
+  smaller `test rcx,rcx; setne al; ret` (7B). Codegen difference — not reproducible standalone.
+  (class=utility, failed codegen_difference)
+
 - **and-fold**: `g &= 0` at /O2 (both compilers) -> `c705...c3` (mov [g],0); original keeps
   `8325...c3` (and [g],0). No standards-compliant source reproduces it.
 - **mov ecx,-1 vs or ecx,-1**: original uses the 3-byte `or ecx,-1` idiom; cl 19.x emits

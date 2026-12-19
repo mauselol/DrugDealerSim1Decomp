@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: BP_TDE_Psylocybina_C  (source: BP_TDE_Psylocybina.json; super index: -13; reflection properties: 5)
 // Functions (reflection): ExecuteUbergraph_BP_TDE_Psylocybina, EndEffect, EffectTick, StartEffect, UserConstructionScript
 

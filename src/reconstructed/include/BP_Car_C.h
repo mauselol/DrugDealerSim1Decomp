@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: BP_Car_C  (source: BP_Car.json; super index: -15; reflection properties: 61)
 // Functions (reflection): ExecuteUbergraph_BP_Car, GenerateCar, UserConstructionScript, RandomGenerator
 

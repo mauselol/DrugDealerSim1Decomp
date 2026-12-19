@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: Default__BP_Villa_RawStatePrefab_SectorB_C  (source: BP_Villa_RawStatePrefab_SectorB.json; super index: null; reflection properties: 116)
 
 class UObject;

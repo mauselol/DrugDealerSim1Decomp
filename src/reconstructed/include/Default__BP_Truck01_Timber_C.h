@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: Default__BP_Truck01_Timber_C  (source: BP_Truck01_Timber.json; super index: null; reflection properties: 3)
 
 class UObject;

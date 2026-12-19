@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: Default__BP_Gas_Tank_Red_C  (source: BP_Gas_Tank_Red.json; super index: null; reflection properties: 1)
 
 class UObject;

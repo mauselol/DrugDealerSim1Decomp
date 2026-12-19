@@ -21,6 +21,6 @@
   call result keeps the frame but needs a value-consuming expression. 0x140a17ff0
   was verified by stop-at-callee differential instead (all regs equal except rsp).
 - In-image differential verifier with COFF relocation patching:
-  `F:\dds-decomp\subagents\roster-N30\semantic_diff.py` (maps the real PE, patches
+  `C:\dds-root\dds-decomp\subagents\roster-N30\semantic_diff.py` (maps the real PE, patches
   candidate REL32 fields to the original targets, stops at callee entry or return,
   compares all GPRs + buffer writes per case).

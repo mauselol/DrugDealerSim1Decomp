@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: Default__BP_NPC_Bird_Base_C  (source: BP_NPC_Bird_Base.json; super index: null; reflection properties: 62)
 
 #include <cstdint>

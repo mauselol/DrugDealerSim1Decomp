@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: Default__BP_Open_Wagon_C  (source: BP_Open_Wagon.json; super index: null; reflection properties: 6)
 
 class UObject;

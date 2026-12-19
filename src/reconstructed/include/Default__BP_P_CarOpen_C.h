@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: Default__BP_P_CarOpen_C  (source: BP_P_CarOpen.json; super index: null; reflection properties: 41)
 
 #include <cstdint>

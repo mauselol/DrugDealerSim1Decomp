@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 model_compare.py - compare solver models across all subagent result files.
-Reads F:\\dds-decomp\\subagents\\*\\results*.csv, groups by the `model` column:
+Reads C:\\dds-root\\dds-decomp\\subagents\\*\\results*.csv, groups by the `model` column:
   runs, verified, byte-exact, semantic, failed, attempted bytes, solved bytes,
   byte-match rate, solve rate.
 Usage: python checker/model_compare.py [--md]   (--md prints a markdown table)
@@ -10,7 +10,7 @@ import csv, glob, sys
 from collections import defaultdict
 from pathlib import Path
 
-SUB = Path(r"F:\dds-decomp\subagents")
+SUB = Path(r"C:\dds-root\dds-decomp\subagents")
 
 def main(argv):
     md = "--md" in argv

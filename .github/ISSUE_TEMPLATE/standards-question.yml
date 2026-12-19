@@ -1,0 +1,50 @@
+name: "Standards question"
+description: "Ask about a Q-rule, coding standard, or style guideline"
+title: "[STANDARDS] Q-rule question: Brief description"
+labels: ["standards-question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ask about a specific Q-rule (Q1-Q14) from STANDARDS.md, or about coding style guidelines.
+        Reference the rule number and provide context.
+  - type: dropdown
+    id: rule
+    attributes:
+      label: Q-rule (if applicable)
+      options:
+        - Q1: Codegen steering
+        - Q2: Assembly
+        - Q3: Decompiler leftovers
+        - Q4: Pointer arithmetic / field offsets
+        - Q5: Shared types / private types
+        - Q6: Name binding
+        - Q7: Unit file fit
+        - Q8: Flag sets
+        - Q9: Placeholder names
+        - Q10: Comments (no model/tool names)
+        - Q11: Compiler warnings
+        - Q14: Shaping
+        - Other / General
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: What aspect of the standard is unclear? What code pattern are you unsure about?
+      placeholder: "Q4: Can I use *(T*)((char*)this + 0x28) if the field isn't in the shared header yet?"
+    validations:
+      required: true
+  - type: input
+    id: context_address
+    attributes:
+      label: Related function address (optional)
+      placeholder: "0x140001000"
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: Confirmation
+      options:
+        - label: I have read the relevant section of STANDARDS.md
+          required: true

@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: BP_TDE_THC_C  (source: BP_TDE_THC.json; super index: -14; reflection properties: 7)
 // Functions (reflection): ExecuteUbergraph_BP_TDE_THC, StartEffect, EffectTick, EndEffect, UserConstructionScript
 

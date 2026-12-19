@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: Default__BP_Tunnel_Lamp_C  (source: BP_Tunnel_Lamp.json; super index: null; reflection properties: 23)
 
 #include <cstdint>

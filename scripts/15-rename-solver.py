@@ -10,7 +10,7 @@ OLD = sys.argv[1] if len(sys.argv) > 1 else "owner"
 NEW = sys.argv[2] if len(sys.argv) > 2 else "contributor"
 ROOT = Path(__file__).resolve().parent.parent
 files = [ROOT / "tracker" / "functions.csv"]
-files += [Path(p) for p in glob.glob(r"F:\dds-decomp\subagents\*\results*.csv")]
+files += [Path(p) for p in glob.glob(r"C:\dds-root\dds-decomp\subagents\*\results*.csv")]
 total = 0
 for p in files:
     if not p.exists():

@@ -1,0 +1,67 @@
+name: Stale Claim Cleanup
+
+on:
+  schedule:
+    - cron: '0 3 * * *'  # Daily at 03:00 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install ghapi
+        run: pip install ghapi
+
+      - name: Close stale CLAIM PRs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python -c "
+import os
+import subprocess
+import json
+from datetime import datetime, timedelta, timezone
+
+# Get all open draft PRs with title starting with 'CLAIM: '
+result = subprocess.run([
+    'gh', 'pr', 'list', '--state', 'open', '--json',
+    'number,title,updatedAt,author,commits', '--limit', '200'
+], capture_output=True, text=True)
+
+if result.returncode != 0:
+    print('Failed to list PRs:', result.stderr)
+    exit(1)
+
+prs = json.loads(result.stdout)
+now = datetime.now(timezone.utc)
+cutoff = now - timedelta(days=7)
+
+closed = 0
+for pr in prs:
+    title = pr.get('title', '')
+    if not title.startswith('CLAIM: '):
+        continue
+    
+    updated = datetime.fromisoformat(pr['updatedAt'].replace('Z', '+00:00'))
+    if updated < cutoff:
+        # Check if PR has any commits
+        commits = pr.get('commits', {})
+        if not commits or commits.get('totalCount', 0) == 0:
+            print(f'Closing stale claim PR #{pr[\"number\"]}: {title} (no commits since {updated})')
+            subprocess.run(['gh', 'pr', 'close', str(pr['number']), '--delete-branch'], check=False)
+            closed += 1
+
+print(f'Closed {closed} stale claim PRs')
+"

@@ -3,7 +3,7 @@
 Parses the index, zlib-decompresses blocks (or copies stored data), verifies
 uncompressed sizes, writes files mirroring their pak paths under the outdir.
 Usage: 08-extract-pak-files.py <pak> <outdir> <substring> [more substrings...]
-Example: 08-extract-pak-files.py game.pak F:\\dds-decomp\\extracted DataTables/DrugDatabase DataTables/NewDrugData
+Example: 08-extract-pak-files.py game.pak C:\\dds-root\\dds-decomp\\extracted DataTables/DrugDatabase DataTables/NewDrugData
 NOT run yet (prepared only, per owner: install everything, start nothing).
 """
 import struct, sys, zlib

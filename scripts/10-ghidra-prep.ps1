@@ -7,10 +7,10 @@
   powershell -File scripts\10-ghidra-prep.ps1
 #>
 $ErrorActionPreference = "Stop"
-$gh = "F:\dds-decomp\tools\ghidra-12.2\ghidra_12.2_PUBLIC\support\analyzeHeadless.bat"
-$projLoc = "F:\dds-decomp\ghidra-projects"
+$gh = "C:\dds-root\dds-decomp\tools\ghidra-12.2\ghidra_12.2_PUBLIC\support\analyzeHeadless.bat"
+$projLoc = "C:\dds-root\dds-decomp\ghidra-projects"
 $projName = "DDS1_21247724"
-$exeCopy = "F:\dds-decomp\work\exe-copy\DrugDealerSimulator-Win64-Shipping.exe"
+$exeCopy = "C:\dds-root\dds-decomp\work\exe-copy\DrugDealerSimulator-Win64-Shipping.exe"
 $expectedSha = "304A6BCFA9D9CBA5AC706618483EEB844FCEF5A0FDFE76BE91727C58F559AE17"
 if ((Get-FileHash $exeCopy -Algorithm SHA256).Hash -ne $expectedSha) { throw "exe copy hash != inventory hash - abort (wrong build?)" }
 New-Item -ItemType Directory -Force $projLoc | Out-Null

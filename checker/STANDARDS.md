@@ -164,7 +164,7 @@ you can't use or shouldn't be used, do not use it")
   if that testing stage is ever approved. The DDS MODDING guide's Google
   Drive profile file is likewise fetched/used only at that stage, vetted.
 - **System-wide installers on our own initiative.** Portable tools go to
-  `F:\dds-decomp\tools\` via the staged scripts; no admin installs, no PATH
+  `C:\dds-root\dds-decomp\tools\` via the staged scripts; no admin installs, no PATH
   changes, no UE/VS installs without the owner's explicit go-ahead.
 - **Wrong-era technology.** No UE5 APIs, no C++20-isms, no VS2022-only
   features in code targeting UE4.21; no DDS2 cooked `.pak`/`.uasset` droppped

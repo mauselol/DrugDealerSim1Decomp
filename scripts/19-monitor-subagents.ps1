@@ -1,11 +1,11 @@
 #!/usr/bin/env pwsh
 # 19-monitor-subagents.ps1 - periodic progress snapshot of all subagent workspaces.
-# Read-only scan of F:\dds-decomp\subagents\*: per workspace -> verified/failed rows,
+# Read-only scan of C:\dds-root\dds-decomp\subagents\*: per workspace -> verified/failed rows,
 # models seen, last activity, and an ACTIVE / IDLE / STALE verdict.
-# Appends one snapshot to F:\dds-decomp\inventory\subagent-monitor.log and prints it.
+# Appends one snapshot to C:\dds-root\dds-decomp\inventory\subagent-monitor.log and prints it.
 $ErrorActionPreference = "Continue"
-$root = "F:\dds-decomp\subagents"
-$log = "F:\dds-decomp\inventory\subagent-monitor.log"
+$root = "C:\dds-root\dds-decomp\subagents"
+$log = "C:\dds-root\dds-decomp\inventory\subagent-monitor.log"
 $now = Get-Date
 $rows = @()
 foreach ($dir in Get-ChildItem $root -Directory -ErrorAction SilentlyContinue) {

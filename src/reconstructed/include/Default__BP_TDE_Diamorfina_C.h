@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: Default__BP_TDE_Diamorfina_C  (source: BP_TDE_Diamorfina.json; super index: null; reflection properties: 5)
 
 #include <cstdint>

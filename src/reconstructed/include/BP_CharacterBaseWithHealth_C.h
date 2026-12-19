@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: BP_CharacterBaseWithHealth_C  (source: BP_CharacterBaseWithHealth.json; super index: -18; reflection properties: 6)
 // Functions (reflection): ExecuteUbergraph_BP_CharacterBaseWithHealth, ReceiveBeginPlay, Damage, UserConstructionScript
 

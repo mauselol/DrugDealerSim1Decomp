@@ -1,91 +1,157 @@
-# Solve protocol (per function) — for controller and solver agents
+# SOLVE_PROTOCOL.md — Per-Function Solve Workflow (Detail)
 
-Rules: **100% byte match only** for `verified`. No exceptions, no "close enough".
-Every failure is logged. Never touch `tracker/` directly (agents write their own
-`results.csv`; the controller merges).
+This document expands on AGENTS.md Section 4 with step-by-step detail for the autonomous solve loop.
 
-## Keep the slots full (owner)
-- ALWAYS keep 5 solver slots + 1 verifier running - never intentionally idle.
-- On every completion: merge its results, then immediately refill that slot
-  with the next assignment (same session only if its context is still small,
-  otherwise a fresh session - old ones are closed to avoid context stacking).
-- Refill priorities: a Muse on the 64-127 band function if that special task is
-  open, then the next queued free model, respecting the 2-solver-per-model cap.
-- If a model errors (usage limit / unavailable), replace it with a working free
-  opencode model in the same slot.
+---
 
-## Solver roster rules (owner)
-- At most TWO solvers running the same model (e.g. 2x Muse Ember 1.1), plus at
-  most one CHECKER/verifier on that model - a checker is not a solver.
-- Never force-stop a solver to enforce this; let it finish its slice and do not
-  refill that slot beyond the cap.
-- Muse Ember split: one solver on the normal small-function slices, one on the
-  64-127 byte function (one function only).
-- If a model hits its free-usage limit, replace it with a free opencode model
-  that is still available (and respect the 2-solver cap per model).
+## Overview
 
-## Tool usage policy (owner rule: use every tool you can)
-For each function, use every applicable tool and record which were used in the
-results notes (`tools=ghidra,cl,compare,unicorn,...`):
-- Ghidra headless (locked runner) for decompile; UE 4.21 source
-  (`C:\drugdealersimdecomp\UnrealEngine-4.21.2-release`) to identify engine code
-  and cite `// src: UE4.21 <path>` instead of decompiling stock engine logic;
-- cl.exe compile + .text$mn extraction + ddscheck compare for byte verdicts;
-- Unicorn oracle (`scripts\13-emulate-func.py`) for any failure whose only diff
-  is a relocation, and for behavioural cross-checks of globals/pointers;
-- C++ Class Analyzer when installed (pending 12.2 compatibility test);
-- x64dbg only in a dedicated runtime session (needs the game running) - not per
-  batch agent; note "x64dbg: deferred (runtime session)" when relevant.
-A tool skipped on purpose must be justified in the row, never silently omitted.
+The solve loop operates on **function packs** — self-contained directories containing everything needed to solve one function:
 
-## Inputs per agent
-- Slice file: `F:\dds-decomp\subagents\agent-<n>\addrs.txt` (one `0xADDR` per line)
-- Workspace: `F:\dds-decomp\subagents\agent-<n>\` (cpp/, obj/, decompile.log, results.csv)
-- Ghidra project (read-only, serialized by lock): `F:\dds-decomp\ghidra-projects\DDS1_21247724`
-- Exe copy (read-only): `F:\dds-decomp\work\exe-copy\DrugDealerSimulator-Win64-Shipping.exe`
+```
+packs/main/0xADDR/
+├── pack.json              # Metadata: address, size, flags, accept_also, signature, provenance
+├── starter.cpp            # Source file (edited in place by solve.py)
+├── original.bin           # Original function bytes from EXE
+├── original.asm           # Real disassembly of original.bin (Capstone)
+└── best_attempts.json     # History: [{"code": "...", "diff_bytes": N, "note": "...", "status": "..."}]
+```
 
-## Library first
-Before solving, search C:\drugdealersimdecomp\library (Obsidian-compatible markdown
-vault) for the function shape you see; after solving, add reusable findings
-(codegen quirk, struct layout, verification trick) as a short note with evidence.
+---
 
-## Who runs Ghidra
-The CONTROLLER pre-decompiles each slice (one locked batch) into the agent's
-workspace as `decompile.log` BEFORE the agent starts. Agents reuse that file and
-do NOT re-run Ghidra for the slice addresses. An agent may run Ghidra only for
-EXTRA addresses it needs mid-solve (a callee, a call site, a data reference).
+## Step 1: Pick a Function
 
-## Steps (one function at a time)
-1. **Read your pre-made batch decompile** `decompile.log` (if it is missing, run ONE batch run - never per function):
-   `powershell -NoProfile -ExecutionPolicy Bypass -File C:\drugdealersimdecomp\scripts\11b-ghidra-run-locked.ps1 DecompileBatch.java F:\dds-decomp\subagents\agent-<n>\addrs.txt > F:\dds-decomp\subagents\agent-<n>\decompile.log 2>&1`
-   Parse blocks `=== 0xADDR ... ===END 0xADDR`.
-2. **Pick order:** smallest size first.
-3. **Write C++** `...\cpp\<addr>_<name>.cpp` following
-   `C:\drugdealersimdecomp\src\practice\_template.cpp` (provenance `// src:`,
-   real names, named fields, no Q1-Q14 violations).
-4. **Lint:** `python C:\drugdealersimdecomp\checker\ddscheck.py lint <file>`
-   (must be LINT OK; flags are debt, refusals must be fixed).
-5. **Extract original bytes:**
-   `python C:\drugdealersimdecomp\scripts\12-extract-func-bytes.py "F:\dds-decomp\work\exe-copy\DrugDealerSimulator-Win64-Shipping.exe" <addr> <size> ...\obj\<addr>.orig.bin`
-6. **Compile (PRIMARY = VS2017 v141, the original toolchain):**
-   `cmd /c ""C:\Program Files (x86)\Microsoft Visual Studio\2017\BuildTools\VC\Auxiliary\Build\vcvars64.bat" >nul 2>&1 && cl /nologo /O2 /GS- /c /Fo"<abs obj path>" "<abs cpp path>""`
-   (cl 19.16.27054, MSVC 14.16.27023). If v141 lacks a header/feature, fall back to
-   VS2022 14.44 and record `compiler=14.44` in the row. Function rows must record
-   which compiler produced the candidate (`tools=...,cl141` or `cl144`).
-7. **Extract .text$mn from the .obj** → `<addr>.cand.bin` (exact snippet):
-   ```
-   python -c "import struct,sys; d=open(sys.argv[1],'rb').read(); n=struct.unpack_from('<H',d,2)[0]; o=struct.unpack_from('<H',d,16)[0]; s=20+o
-   for i in range(n):
-     h=s+i*40; name=d[h:h+8].rstrip(b'\x00').decode(errors='replace'); raw=struct.unpack_from('<I',d,h+20)[0]; sz=struct.unpack_from('<I',d,h+16)[0]
-     if name.startswith('.text'): open(sys.argv[2],'wb').write(d[raw:raw+sz]); print('extracted',name,sz)" <obj> <cand.bin>
-   ```
-8. **Compare:** `python C:\drugdealersimdecomp\checker\ddscheck.py compare <orig> <cand>`
-9. **Record in `results.csv`** (columns: addr,size,name,status,byte_match,solver,model,orig_hex,cand_hex,first_diff,cause,notes):
-   - `verified` ONLY on `MATCH (exact bytes)`.
-   - else `failed` with category (`mismatch`/`compile_error`/`lint_refused`/`unknown_signature`), first diff and suspected cause.
-   - `solver` = human owner credited (`contributor`); `model` = model that did the work.
-10. Iterate on the C++ if a mismatch looks fixable (max ~5 attempts), then move on.
+```bash
+python scripts/task.py --list --max-size 512 --json
+```
 
-## Report
-Final message: counts (verified/failed), per-function one-liners with evidence
-(orig vs cand hex), and any blockers. Do not claim matches you did not observe.
+**Output:** JSON array of functions sorted by `attempts` (fewest first), then `size` (smallest first). Each entry includes `addr`, `size`, `attempts`, `status`, `pack` path, `last_note`, `best_diff_bytes`.
+
+**Pick the first entry** — this ensures you get the "easiest" unsolved function.
+
+---
+
+## Step 2: Autonomous Solve
+
+```bash
+python scripts/solve.py 0xADDR --auto --max-attempts 5 --json
+```
+
+This single command executes the full loop:
+
+### 2.1 Claim
+- Creates GitHub Draft PR: `CLAIM: 0xADDR` (or local CSV claim)
+- Records agent, model, harness
+- TTL: 2 hours (local) or stale detection (PR)
+
+### 2.2 Load Pack
+- Reads `pack.json` for metadata
+- Loads `starter.cpp` (or best prior attempt from `best_attempts.json`)
+
+### 2.3 Iterate (up to `--max-attempts`)
+For each attempt:
+1. **Run check.py** on current `starter.cpp`
+2. **Parse JSON result**:
+   - `MATCH` (exit 0) → **Success**
+   - `EQUIVALENT` (exit 4) → Run `prove.py` for semantic proof
+   - `DIFFERS` (exit 1) → Apply fix strategy
+   - `COMPILE_ERROR` / `LINT_REFUSED` → Apply fix strategy
+3. **Apply fix** based on `reason`:
+   - `possible_return_value_mismatch` → Fix return logic
+   - `regalloc` → Reorder locals, add `__restrict`
+   - `schedule` → Reorder statements
+   - `frame` → Adjust stack allocation
+   - `byte_mismatch_at_0x...` → Fix first differing byte
+4. **Update `best_attempts.json`** with current code, diff, note
+5. **Repeat** or exit
+
+### 2.4 On Success (MATCH)
+- Records result row (JSON printed to stdout)
+- Marks GitHub PR ready for review (`gh pr ready`)
+- Releases claim
+
+### 2.5 On Failure (max attempts)
+- Records `failed` row with `best_code`, `category`, `tried`, `still_differs`, `suspected_cause`
+- Updates `best_attempts.json` for next agent
+- Releases claim
+
+---
+
+## Step 3: Manual Iteration (If Needed)
+
+If `--auto` fails or you want control:
+
+```bash
+# 1. Claim
+python scripts/claim.py claim 0xADDR --pr --model "your-model" --harness "your-harness"
+
+# 2. Edit starter.cpp manually
+# 3. Test
+python scripts/check.py packs/.../starter.cpp --pack packs/... --json
+
+# 4. Repeat edit/test until MATCH
+
+# 4. Mark PR ready
+python scripts/claim.py ready 0xADDR --pr
+# Or release if giving up
+python scripts/claim.py release 0xADDR --pr
+```
+
+---
+
+## Fix Strategies (from `library/codegen.md`)
+
+| `check.py` Reason | Fix Strategy |
+|-------------------|--------------|
+| `possible_return_value_mismatch` | Fix return logic: use correct condition, ensure `bool` vs `int` matches original |
+| `regalloc` | Reorder local declarations; add `__restrict` to pointer params |
+| `schedule` | Reorder independent statements; use temporaries |
+| `frame` | Add/remove dummy locals; use `/Gs0` flag |
+| `byte_mismatch_at_0x...` | Check Capstone diff in `check.py` output; fix first differing instruction |
+
+---
+
+## Recording Results
+
+`solve.py` prints a JSON result row to stdout on completion:
+
+```json
+{
+  "result": "MATCH|FAILED",
+  "address": "0x140239520",
+  "attempts": 1,
+  "pr_url": "https://github.com/.../pull/123",
+  "diff_bytes": 0,
+  "best_code": "..."
+}
+```
+
+**Manual recording** (if not using `solve.py`): Append to `results.csv` in your workspace:
+
+```csv
+addr,size,name,class,status,byte_match,solver,model,orig_hex,cand_hex,first_diff,cause,notes
+0x140239520,8,IsHandleEqual,unknown,verified,yes,Nuhhder,model,<hex>,<hex>,,, 
+```
+
+---
+
+## Submitting
+
+1. **Commit** your `packs/.../starter.cpp` and any updated `best_attempts.json`
+2. **Push** to your fork
+3. **Open PR** (or mark draft PR ready)
+4. **CI runs** `check.py` on changed functions — must pass
+5. **Maintainer merges** → `merge_results.py` updates `tracker/functions.csv`
+
+---
+
+## Troubleshooting
+
+| Issue | Fix |
+|-------|-----|
+| `check.py` returns `ERROR` | Check stderr in JSON output; usually missing `pack.json` or `original.bin` |
+| Compile fails with "cannot open source file" | Ensure `compile.bat` paths are correct; use absolute paths |
+| `check.py` says `LINT_REFUSED` | Run `python checker/ddscheck.py lint file.cpp` for details |
+| `solve.py` loops same fix | Clear `best_attempts.json`; the fix logic may be stuck |
+| Claim refused | Another agent has it; wait or pick another function |
+| PR stuck in draft | Mark ready with `claim.py ready` or `gh pr ready` |

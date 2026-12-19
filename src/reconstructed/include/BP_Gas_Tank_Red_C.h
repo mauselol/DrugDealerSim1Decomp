@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: BP_Gas_Tank_Red_C  (source: BP_Gas_Tank_Red.json; super index: -6; reflection properties: 1)
 // Functions (reflection): UserConstructionScript
 

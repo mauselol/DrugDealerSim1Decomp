@@ -9,7 +9,7 @@ from pathlib import Path
 
 OLD = sys.argv[1] if len(sys.argv) > 1 else "owner"
 NEW = sys.argv[2] if len(sys.argv) > 2 else "contributor"
-ROOT = sys.argv[3] if len(sys.argv) > 3 else r"F:\dds-decomp\subagents"
+ROOT = sys.argv[3] if len(sys.argv) > 3 else r"C:\dds-root\dds-decomp\subagents"
 total = 0
 for p in sorted(glob.glob(str(Path(ROOT) / "*" / "results*.csv"))):
     path = Path(p)

@@ -53,7 +53,7 @@ def class_records(doc, src):
 
 def main(argv):
     src = Path(argv[0])
-    out = Path(argv[1]) if len(argv) > 1 else Path(r"F:\dds-decomp\inventory\reflection.jsonl")
+    out = Path(argv[1]) if len(argv) > 1 else Path(r"C:\dds-root\dds-decomp\inventory\reflection.jsonl")
     files = sorted(src.glob("*.json")) if src.is_dir() else [src]
     n = 0
     with open(out, "a", encoding="utf-8") as fh:

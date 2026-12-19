@@ -13,9 +13,9 @@ Private educational use only; never published.
   game-specific (Byterunners' `/Script/DrugDealerSimulator` module).
 
 ## Evidence available
-- `F:\dds-decomp\inventory\engine-source-paths.csv` - 264 engine source paths
+- `C:\dds-root\dds-decomp\inventory\engine-source-paths.csv` - 264 engine source paths
   extracted from the exe (all present in the tree).
-- `F:\dds-decomp\inventory\engine-functions.csv` - 595 functions with string
+- `C:\dds-root\dds-decomp\inventory\engine-functions.csv` - 595 functions with string
   xrefs to those paths (candidates: cite-first, verify before trusting).
 
 ## Rules

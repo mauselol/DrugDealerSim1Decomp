@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: Default__BP_TDE_Ergolina_C  (source: BP_TDE_Ergolina.json; super index: null; reflection properties: 32)
 
 #include <cstdint>

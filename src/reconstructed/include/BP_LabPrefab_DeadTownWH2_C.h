@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: BP_LabPrefab_DeadTownWH2_C  (source: BP_LabPrefab_DeadTownWH2.json; super index: -1; reflection properties: 67)
 // Functions (reflection): UserConstructionScript
 

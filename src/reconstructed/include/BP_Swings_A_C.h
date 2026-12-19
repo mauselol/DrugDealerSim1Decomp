@@ -1,5 +1,5 @@
 #pragma once
-// src: reflection F:\dds-decomp\inventory\reflection.jsonl
+// src: reflection C:\dds-root\dds-decomp\inventory\reflection.jsonl
 // Class: BP_Swings_A_C  (source: BP_Swings_A.json; super index: -6; reflection properties: 4)
 // Functions (reflection): UserConstructionScript
 

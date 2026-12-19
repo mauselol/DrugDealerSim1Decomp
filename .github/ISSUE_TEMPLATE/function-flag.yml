@@ -1,0 +1,47 @@
+name: "Flag function issue"
+description: "Report an issue with a function pack, size, symbols, or checker"
+title: "[FLAG] 0xADDR: Brief description"
+labels: ["function-flag"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this to report issues with a function's pack, size, missing symbols, checker bugs, or compile flags.
+        **Do not post game bytes, hex dumps, or disassembly.** Describe the difference in words or C++.
+  - type: dropdown
+    id: category
+    attributes:
+      label: Issue category
+      options:
+        - size_wrong
+        - pack_broken
+        - missing_symbol
+        - checker_bug
+        - compile_flags_wrong
+        - other
+    validations:
+      required: true
+  - type: input
+    id: address
+    attributes:
+      label: Function address(es)
+      placeholder: "0x140001000, 0x140002000"
+    validations:
+      required: true
+  - type: textarea
+    id: detail
+    attributes:
+      label: Details
+      description: Describe the issue in words. What is wrong? What did you expect?
+      placeholder: "The pack.json for 0x140001000 has wrong callees..."
+    validations:
+      required: true
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: Confirmation
+      options:
+        - label: I have not posted game bytes, hex dumps, or disassembly
+          required: true
+        - label: I have described the issue in words or C++
+          required: true

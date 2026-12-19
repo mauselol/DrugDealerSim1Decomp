@@ -1,6 +1,6 @@
 import json
 
-d = json.load(open(r"F:\dds-decomp\work\BP_Car.json", encoding="utf-8-sig"))
+d = json.load(open(r"C:\dds-root\dds-decomp\work\BP_Car.json", encoding="utf-8-sig"))
 for e in d["Exports"]:
     p = e.get("Property")
     if p and e.get("ObjectName") in ("ActiveArray", "CarColorPalette"):

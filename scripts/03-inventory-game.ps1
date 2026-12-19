@@ -2,7 +2,7 @@
 .SYNOPSIS
   READ-ONLY inventory of the finished DDS1 install. Refuses to run while Steam
   is still staging the download. Writes JSON+TXT reports to
-  F:\dds-decomp\inventory\ (and echoes a summary). Never copies or modifies
+  C:\dds-root\dds-decomp\inventory\ (and echoes a summary). Never copies or modifies
   game files; exe hashing and pak header/footer reads are read-only streams.
 .EXAMPLE
   powershell -File scripts\03-inventory-game.ps1
@@ -70,7 +70,7 @@ if ($strings) {
   }
 } else { $report.engineStrings = @(@{ note = "strings.exe not on PATH; UE version detection skipped" }) }
 
-$outDir = "F:\dds-decomp\inventory"
+$outDir = "C:\dds-root\dds-decomp\inventory"
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $json = Join-Path $outDir "inventory-$stamp.json"

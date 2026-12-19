@@ -28,7 +28,7 @@ Notes:
   (`mov [rsp+0x10],edx; mov [rsp+8],rcx; mov eax,1; ret`) matches at /Od only with
   plain unused params `(void)Self; (void)Value;` — named local copies add a stack frame.
 
-Slice-9 (all 15 bytes, F:\dds-decomp\subagents\handoff\slice-9\results.csv): unsigned-index
+Slice-9 (all 15 bytes, C:\dds-root\dds-decomp\subagents\handoff\slice-9\results.csv): unsigned-index
 float array setters/getters at +0xd0/+0xc8/+0xc0 byte-MATCH at cl141 /O2 only in plain
 `Self->Field[Index] = Value` / `return Self->Field[Index]` float form (orig
 488b81d00000008bd2f30f111490c3 etc.); `_mm_store_ss(&_mm_set_ss)` spills via stack
@@ -46,7 +46,7 @@ ReturnFalseHome 0x141c9c340 (`mov [rsp+0x18],r8d; mov [rsp+0x10],edx; mov [rsp+8
 17B) matches at /Od with `(Self, int32, int32)` plain unused params returning unsigned char 0.
 GetSubobjectB0 0x141ca3480 (`add rax,0xb0` at /Od, 17B) matches via `&Self->FieldB0` cast form.
 
-Slice-16 (all 17 bytes, F:\dds-decomp\subagents\handoff\slice-16\results.csv): /Od home-store
+Slice-16 (all 17 bytes, C:\dds-root\dds-decomp\subagents\handoff\slice-16\results.csv): /Od home-store
 int getters chain-deref 0x141caf610 (`48894c2408488b442408488b40208b00c3`, `*Self->Field20`),
 0x141cc6bb0/0x141cf8f20/0x141cf8f50/0x141d1b850/0x141d4d180/0x141d52700, subobject
 0x141d401a0 (`48 05 48 01 00 00` imm32 add at /Od for +0x148), high-word 0x141d519c0.
@@ -60,7 +60,7 @@ byte getters 0x141c7c8f0 (+0x26d), 0x141c7d220 (+0x254), 0x141c7d240 (+0x26e),
 0x141c7c050 (+0x258), 0x141c8cbd0 (+0xf0), 0x141c916d0 (+0x148),
 0x141cabc60 (+0x188) — MATCH at cl141 /Od only; /O2 drops home store (8B).
 
-Slice-17 (all 18 bytes, F:\dds-decomp\subagents\handoff\slice-17\results.csv): /Od home-store
+Slice-17 (all 18 bytes, C:\dds-root\dds-decomp\subagents\handoff\slice-17\results.csv): /Od home-store
 getters `mov [rsp+8],rcx; mov rax,[rsp+8]; <op>; ret` — qword getters 0x141c02b80 (+0x150),
 0x141c57b90 (+0xa0), 0x141c724e0 (+0x720), 0x141c72730 (+0xe0), 0x141c7c030 (+0x2d8);
 byte getters 0x141c460c0 (+0x175), 0x141c72950 (+0x148), 0x141c72970 (+0x15d), 0x141c78820 (+0x260);
