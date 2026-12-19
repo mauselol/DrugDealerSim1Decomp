@@ -231,20 +231,38 @@ On success: writes `equivalent/0xADDR.json` + `equivalent.txt` line.
 
 Submissions go through pull requests - never push the tracker directly.
 
-1. Commit the solved source (`src/practice/<addr>_<Name>.cpp`) and the results row
-   (`results.csv`, written by `solve.py`) to your claim branch and push it.
-2. Open (or reuse) the PR. CI (`.github/workflows/verify.yml`) runs
-   `checker/verify_pr.py`, which validates the row (well-formed, consistent hex,
-   no hand-edits of `tracker/`, no game binaries) and lints the changed `.cpp` files.
-3. Review it locally on a machine with the game:
-   `python scripts/review_pr.py <PR#> --repo <clone> [--prove] [--json]`
-   - fetches `refs/pull/<n>/head`, compiles every submitted source against its pack
-     with `check.py`, and compares the outcome (MATCH / semantic proof) with the
-     orig/cand hex the row itself claims.
-4. Mark the PR ready; a maintainer merges it.
-5. On merge the `merge-results` Action runs `checker/merge_results.py --root .` +
-   `checker/leaderboard.py` and commits `tracker/` and `LEADERBOARD.md` - the
-   leaderboard updates itself from there.
+```bash
+# 1. Work on a branch (a claim PR branch is fine as the vehicle)
+git checkout -b solve/0xADDR-Name
+
+# 2. The PR contains exactly: the solved source + the results row
+git add src/practice/0xADDR_Name.cpp results.csv
+git commit -m "solve 0xADDR Name"
+git push -u origin solve/0xADDR-Name
+
+# 3. Open the PR (draft = claim, ready = submitted for merge)
+gh pr create --draft --title "CLAIM: 0xADDR" --body "claim: 0xADDR"
+gh pr ready            # or use github.com if gh is not installed
+```
+
+Hard rules for a submission PR:
+
+- Never edit `tracker/` by hand and never commit packs, game binaries or EXE
+  dumps - `checker/verify_pr.py` refuses those.
+- It must add at least one verified function (byte match or a recorded semantic
+  proof). Notes-only PRs are welcome separately.
+- CI (`.github/workflows/verify.yml`) runs `checker/verify_pr.py` (row schema,
+  consistent hex, no tracker edits, no binaries) and `ddscheck` lint on the
+  changed `.cpp` files.
+- Review it locally on a machine with the game:
+  `python scripts/review_pr.py <PR#> --repo <clone> [--prove] [--json]`
+  - fetches `refs/pull/<n>/head`, compiles every submitted source against its pack
+    with `check.py`, and compares the outcome (MATCH / semantic proof) with the
+    orig/cand hex the row itself claims.
+- Mark the PR ready; a maintainer merges it.
+- On merge the `merge-results` Action runs `checker/merge_results.py --root .` +
+  `checker/leaderboard.py` and commits `tracker/` and `LEADERBOARD.md` - the
+  leaderboard updates itself from there.
 
 ---
 
