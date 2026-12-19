@@ -21,10 +21,10 @@ IMG = 0x140000000
 BUF = 0x200000000
 STACK = 0x300000000
 STACK_SIZE = 0x10000
-SENTINEL = 0xDEADBEEF
+SENTINEL = 0x0F000F00  # emulation stops here (jumped to by the capture stub)
 SENT_PAGE = 0xDEADB000
 BUF_SIZE = 0x1000
-STUB = 0x0F000000      # trampoline: movsd [XMMOUT], xmm0 ; ret   (F2 0F 11 04 25 <abs32> C3)
+STUB = 0x0F000000      # trampoline: movsd [XMMOUT], xmm0 ; jmp SENTINEL
 XMMOUT = 0x10000000    # < 4 GiB so the absolute disp32 addressing works
 
 def map_image(uc, data):
@@ -52,17 +52,20 @@ def run_case(exe, addr, case, bufsize, seed_args=False):
     data = open(exe, "rb").read()
     uc = Uc(UC_ARCH_X86, UC_MODE_64)
     base = map_image(uc, data)
-    uc.mem_map(BUF, BUF_SIZE)
+    buf_span = (bufsize + 0xFFF) & ~0xFFF
+    uc.mem_map(BUF, max(buf_span, 0x1000))
     uc.mem_map(STACK, STACK_SIZE)
-    uc.mem_map(SENT_PAGE, 0x1000)
-    uc.mem_write(SENT_PAGE + (SENTINEL - SENT_PAGE), b"\xcc")
     uc.mem_map(STUB, 0x1000)
     uc.mem_map(XMMOUT, 0x1000)
-    stub_code = b"\xf2\x0f\x11\x04\x25" + struct.pack("<I", XMMOUT) + b"\xc3"
+    # capture xmm0 then jump to SENTINEL (emu_start stops there). A jump - not a
+    # ret - so functions that store to [rsp+8] cannot clobber our control flow.
+    rel = SENTINEL - (STUB + 14)  # E9 rel32 is relative to the end of the jmp
+    stub_code = (b"\xf2\x0f\x11\x04\x25" + struct.pack("<I", XMMOUT)
+                 + b"\xe9" + struct.pack("<i", rel))
     uc.mem_write(STUB, stub_code)
     rsp = STACK + STACK_SIZE // 2
-    # function's `ret` lands in the XMM0 capture stub, whose `ret` lands on the sentinel
-    uc.mem_write(rsp, struct.pack("<QQ", STUB, SENTINEL))
+    # function's `ret` lands in the XMM0 capture stub
+    uc.mem_write(rsp, struct.pack("<Q", STUB))
     if seed_args:
         # every qword points back into the mapped buffer -> safe deref chains
         buf = b"".join(struct.pack("<Q", BUF + ((i * 8) % 0x800))

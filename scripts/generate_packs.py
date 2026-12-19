@@ -27,12 +27,14 @@ from typing import Dict, List, Optional, Tuple, Set
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
+import os
+DDS_ROOT = Path(os.environ.get("DDS_ROOT", r"C:\dds-root\dds-decomp"))
 
 # Input files
-CANDIDATES_CSV = Path(r"C:\dds-root\dds-decomp\inventory\candidates-open.csv")
+CANDIDATES_CSV = DDS_ROOT / "inventory" / "candidates-open.csv"
 TRACKER_CSV = ROOT / "tracker" / "functions.csv"
-EXE_PATH = Path(r"C:\dds-root\dds-decomp\work\exe-copy\DrugDealerSimulator-Win64-Shipping.exe")
-GHIDRA_PROJECT_DIR = Path(r"C:\dds-root\dds-decomp\ghidra-projects\DDS1_21247724")
+EXE_PATH = DDS_ROOT / "work" / "exe-copy" / "DrugDealerSimulator-Win64-Shipping.exe"
+GHIDRA_PROJECT_DIR = DDS_ROOT / "ghidra-projects" / "DDS1_21247724"
 REFLECTION_DIR = ROOT / "src" / "reconstructed" / "include"
 
 # Output
@@ -40,7 +42,7 @@ PACKS_DIR = ROOT / "packs"
 MAIN_DIR = PACKS_DIR / "main"
 
 # Ghidra headless analyzer
-GHIDRA_HEADLESS = r"C:\Ghidra\ghidra_12.2_PUBLIC\support\analyzeHeadless.bat"
+GHIDRA_HEADLESS = str(DDS_ROOT / "tools" / "ghidra-12.2" / "ghidra_12.2_PUBLIC" / "support" / "analyzeHeadless.bat")
 GHIDRA_SCRIPT_DIR = HERE / "ghidra_scripts"
 
 # Default compiler flags
@@ -78,14 +80,46 @@ def is_practice_function(addr: str, tracker: Dict) -> bool:
     return False
 
 
+_EXE_SECTIONS = None
+_EXE_DATA = None
+
+
+def _load_exe_sections():
+    """Parse the PE section table once (read-only)."""
+    global _EXE_SECTIONS, _EXE_DATA
+    if _EXE_SECTIONS is not None:
+        return
+    import struct
+    _EXE_DATA = EXE_PATH.read_bytes()
+    data = _EXE_DATA
+    pe = struct.unpack_from("<I", data, 0x3c)[0]
+    nsec = struct.unpack_from("<H", data, pe + 6)[0]
+    optsz = struct.unpack_from("<H", data, pe + 20)[0]
+    imagebase = struct.unpack_from("<Q", data, pe + 24 + 24)[0]
+    soff = pe + 24 + optsz
+    secs = []
+    for i in range(nsec):
+        o = soff + i * 40
+        vsize, vaddr, rsize, raddr = struct.unpack_from("<IIII", data, o + 8)
+        secs.append((vaddr, vsize, raddr, rsize))
+    _EXE_SECTIONS = (imagebase, secs)
+
+
 def extract_original_bytes(addr: int, size: int, out_path: Path) -> bool:
-    """Extract function bytes from EXE using 12-extract-func-bytes.py."""
+    """Extract function bytes from the EXE (in-process; no subprocess per function)."""
     try:
-        result = subprocess.run([
-            sys.executable, str(HERE / "12-extract-func-bytes.py"),
-            str(EXE_PATH), hex(addr), str(size), str(out_path)
-        ], capture_output=True, text=True, timeout=30)
-        return result.returncode == 0 and out_path.exists()
+        _load_exe_sections()
+        imagebase, secs = _EXE_SECTIONS
+        rva = addr - imagebase
+        for vaddr, vsize, raddr, rsize in secs:
+            if vaddr <= rva < vaddr + max(vsize, rsize):
+                delta = rva - vaddr
+                if delta >= rsize:
+                    return False
+                buf = _EXE_DATA[raddr + delta: raddr + delta + size]
+                out_path.write_bytes(buf)
+                return len(buf) == size
+        return False
     except Exception as e:
         print(f"  [WARN] Failed to extract bytes for 0x{addr:x}: {e}")
         return False
@@ -441,6 +475,11 @@ def main():
             except ValueError:
                 print(f"  [WARN] Invalid address: {a}")
     elif args.all:
+        # Smallest first: small functions are the tractable ones
+        try:
+            candidates.sort(key=lambda c: int(c.get("size", 0) or 0))
+        except ValueError:
+            pass
         for c in candidates:
             try:
                 addr = int(c.get("address", "0"), 0)

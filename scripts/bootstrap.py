@@ -25,10 +25,45 @@ ROOT = HERE.parent
 
 # Required versions
 REQUIRED_PYTHON = (3, 12)
-VCVARS_PATH = r"C:\Program Files (x86)\Microsoft Visual Studio\2017\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
 CL_EXPECTED_VERSION = "19.16.27054"
 GHIDRA_VERSION = "12.2"
 JDK_VERSION = "25"
+
+
+def find_vcvars() -> Optional[str]:
+    """Locate a usable vcvars64.bat (VS2017 first, then newer layouts)."""
+    candidates = [
+        r"C:\Program Files (x86)\Microsoft Visual Studio\2017\BuildTools\VC\Auxiliary\Build\vcvars64.bat",
+        r"C:\Program Files (x86)\Microsoft Visual Studio\2019\BuildTools\VC\Auxiliary\Build\vcvars64.bat",
+        r"C:\Program Files\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat",
+        r"C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat",
+    ]
+    for c in candidates:
+        if Path(c).exists():
+            return c
+    return os.environ.get("VCVARS_BAT")
+
+VCVARS_PATH = find_vcvars()
+
+# Steam: find the install among all library folders
+def find_steam_game() -> Optional[Path]:
+    """Locate the DDS1 install across Steam libraries."""
+    rel = Path("steamapps") / "common" / "DrugDealerSimulator"
+    bases = [Path(r"C:\Program Files (x86)\Steam")]
+    vdf = bases[0] / "steamapps" / "libraryfolders.vdf"
+    if vdf.exists():
+        import re as _re
+        for m in _re.finditer(r'"path"\s+"([^"]+)"', vdf.read_text(encoding="utf-8", errors="ignore")):
+            p = Path(m.group(1).replace("\\\\", "\\"))
+            if p not in bases:
+                bases.append(p)
+    for b in bases:
+        cand = b / rel
+        if cand.exists():
+            return cand
+    return None
+
+STEAM_GAME_DIR = find_steam_game()
 
 # Paths (DDS_ROOT configurable via env var)
 DDS_ROOT = Path(os.environ.get("DDS_ROOT", r"C:\dds-root\dds-decomp"))
@@ -82,9 +117,9 @@ def install_python_deps() -> Tuple[bool, str]:
 
 
 def check_compiler() -> Tuple[bool, str]:
-    """Check VS2017 Build Tools compiler."""
-    if not Path(VCVARS_PATH).exists():
-        return False, f"vcvars64.bat not found at {VCVARS_PATH}"
+    """Check for a working MSVC compiler (VS2017 v141 preferred)."""
+    if not VCVARS_PATH or not Path(VCVARS_PATH).exists():
+        return False, "No vcvars64.bat found (install VS2017 Build Tools or set VCVARS_BAT)"
     
     # Test compiler version using the compile.bat wrapper (works reliably)
     test_source = ROOT / "test_compiler_check.cpp"
@@ -127,7 +162,7 @@ def install_compiler() -> Tuple[bool, str]:
     print("  1. Download from: https://visualstudio.microsoft.com/downloads/")
     print("  2. Select 'Build Tools for Visual Studio 2017'")
     print("  3. Install with 'VC++ 2017 v141 toolset (x86,x64)' workload")
-    print("  4. Ensure install path matches:", VCVARS_PATH)
+    print("  4. Set VCVARS_BAT if it lands outside the standard 2017 path")
     return False, "Manual installation required"
 
 
@@ -139,6 +174,16 @@ def check_ghidra() -> Tuple[bool, str]:
     if ghidra_path1.exists() or ghidra_path2.exists():
         return True, "Ghidra found"
     return False, "Ghidra not found"
+
+
+def _verify_download(path: Path, expected: str) -> Tuple[bool, str]:
+    """Verify a downloaded archive when a real hash is pinned; warn on placeholder."""
+    if not expected or set(expected) == {"0"} or expected == "d41d8cd98f00b204e9800998ecf8427e":
+        return True, "hash not pinned - skipping verification (add the real SHA-256 to bootstrap.py TOOLS)"
+    actual = hashlib.sha256(path.read_bytes()).hexdigest()
+    if actual != expected:
+        return False, f"hash mismatch: got {actual}, expected {expected}"
+    return True, f"hash OK: {actual}"
 
 
 def install_ghidra() -> Tuple[bool, str]:
@@ -153,10 +198,11 @@ def install_ghidra() -> Tuple[bool, str]:
         zip_path = extract_to.parent / "ghidra.zip"
         urllib.request.urlretrieve(tool["url"], zip_path)
         
-        # Verify hash (skip for now since placeholder)
-        # with open(zip_path, "rb") as f:
-        #     if hashlib.sha256(f.read()).hexdigest() != tool["sha256"]:
-        #         return False, "Ghidra hash mismatch"
+        ok, msg = _verify_download(zip_path, tool["sha256"])
+        print(f"  {msg}")
+        if not ok:
+            zip_path.unlink(missing_ok=True)
+            return False, f"Ghidra download rejected: {msg}"
         
         print("  Extracting...")
         shutil.unpack_archive(zip_path, extract_to)
@@ -185,6 +231,11 @@ def install_jdk() -> Tuple[bool, str]:
     try:
         zip_path = extract_to.parent / "jdk.zip"
         urllib.request.urlretrieve(tool["url"], zip_path)
+        ok, msg = _verify_download(zip_path, tool["sha256"])
+        print(f"  {msg}")
+        if not ok:
+            zip_path.unlink(missing_ok=True)
+            return False, f"JDK download rejected: {msg}"
         print("  Extracting...")
         shutil.unpack_archive(zip_path, extract_to)
         zip_path.unlink()
@@ -228,7 +279,11 @@ def verify_exe() -> Tuple[bool, str]:
 
 def run_pak_inventory() -> Tuple[bool, str]:
     """Run pak inventory scripts."""
-    pak_path = Path(r"C:\Program Files (x86)\Steam\steamapps\common\DrugDealerSimulator\DrugDealerSimulator\Content\Paks\DrugDealerSimulator-WindowsNoEditor.pak")
+    if not STEAM_GAME_DIR:
+        return False, "DrugDealerSimulator not found in any Steam library (install the game or edit the path)"
+    pak_path = STEAM_GAME_DIR / "DrugDealerSimulator" / "Content" / "Paks" / "DrugDealerSimulator-WindowsNoEditor.pak"
+    if not pak_path.exists():
+        return False, f"Main pak not found at {pak_path}"
     scripts = [
         "03-inventory-game.ps1",
         ("05-pak-footer.py", [str(pak_path)]),
@@ -248,7 +303,10 @@ def run_pak_inventory() -> Tuple[bool, str]:
 
 
 def run_ghidra_prep() -> Tuple[bool, str]:
-    """Import EXE into Ghidra project."""
+    """Import EXE into Ghidra project - only if no project exists yet."""
+    project = GHIDRA_PROJECT_DIR
+    if project.exists() and (project / "project.prp").exists():
+        return True, f"Ghidra project already exists at {project} - import skipped (never overwritten)"
     script = HERE / "10-ghidra-prep.ps1"
     code, out, err = run_cmd(["powershell", "-File", str(script)], timeout=600)
     if code != 0:
@@ -257,12 +315,23 @@ def run_ghidra_prep() -> Tuple[bool, str]:
 
 
 def run_ghidra_analysis() -> Tuple[bool, str]:
-    """Run Ghidra headless analysis (requires 10G heap)."""
+    """Verify the Ghidra project is analyzed; run full analysis only if it is not."""
+    if not GHIDRA_PROJECT_DIR.exists():
+        return False, "Ghidra project not found - run the prep step first"
+    # Cheap probe: if functions can be listed, analysis is already done
     script = HERE / "11b-ghidra-run-locked.ps1"
-    args = ["AnalyzeHeadless.java"]  # placeholder - actual script name
-    code, out, err = run_cmd(["powershell", "-File", str(script)] + args, timeout=3600)
+    code, out, err = run_cmd(["powershell", "-File", str(script), "ListSmallestFunctions.java"], timeout=600)
+    if code == 0:
+        return True, "Ghidra project already analyzed (probe OK) - analysis skipped"
+    # Not analyzed: run the full auto-analysis on the existing project (long)
+    ghidra = DDS_ROOT / "tools" / "ghidra-12.2" / "ghidra_12.2_PUBLIC" / "support" / "analyzeHeadless.bat"
+    if not ghidra.exists():
+        return False, f"Ghidra not found at {ghidra} - cannot run analysis"
+    code, out, err = run_cmd([
+        "powershell", "-File", str(HERE / "11b-ghidra-run-locked.ps1"),
+    ], timeout=14400)
     if code != 0:
-        return False, f"Ghidra analysis failed: {err}"
+        return False, f"Ghidra analysis failed: {err[-300:]}"
     return True, "Ghidra analysis complete"
 
 

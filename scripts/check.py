@@ -58,14 +58,15 @@ def load_pack(pack_dir: Path) -> Dict:
     pack_file = pack_dir / "pack.json"
     if not pack_file.exists():
         raise FileNotFoundError(f"pack.json not found in {pack_dir}")
-    return json.loads(pack_file.read_text(encoding="utf-8"))
+    # utf-8-sig: tolerate a UTF-8 BOM (PowerShell 5 Set-Content -Encoding utf8 writes one)
+    return json.loads(pack_file.read_text(encoding="utf-8-sig"))
 
 
 def load_best_attempts(pack_dir: Path) -> List[Dict]:
     """Load best_attempts.json (list of prior attempts)."""
     f = pack_dir / "best_attempts.json"
     if f.exists():
-        return json.loads(f.read_text(encoding="utf-8"))
+        return json.loads(f.read_text(encoding="utf-8-sig"))
     return []
 
 
@@ -221,8 +222,8 @@ def main():
     ap.add_argument("--tracker", type=Path, default=None, help="Tracker CSV for lint Q6 (default: none, disables Q6 check)")
     args = ap.parse_args()
 
-    source = args.source
-    pack_dir = args.pack
+    source = args.source.resolve()
+    pack_dir = args.pack.resolve()
 
     if not source.exists():
         result = {"status": "ERROR", "reason": f"Source not found: {source}", "diff_bytes": 0}

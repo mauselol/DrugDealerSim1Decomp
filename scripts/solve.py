@@ -193,7 +193,21 @@ def record_result(addr: str, pack_dir: Path, status: str, source: str, result: D
         "notes": result.get("reason", "") + (f" PR: {pr_url}" if pr_url else ""),
     }
     print(f"RESULT ROW: {json.dumps(row)}")
-    
+
+    # Persist the row so the merge gate can pick it up (results.csv in repo root)
+    results_csv = ROOT / "results.csv"
+    try:
+        import csv as _csv
+        write_header = not results_csv.exists()
+        with open(results_csv, "a", newline="", encoding="utf-8") as fh:
+            w = _csv.DictWriter(fh, fieldnames=list(row.keys()))
+            if write_header:
+                w.writeheader()
+            w.writerow(row)
+        print(f"  Appended row to {results_csv.name} (merge via checker/merge_results.py)")
+    except OSError as e:
+        print(f"  [WARN] could not append to results.csv: {e}")
+
     # Update best_attempts.json
     best_attempts_file = pack_dir / "best_attempts.json"
     attempts = []
@@ -300,22 +314,10 @@ def apply_fix(source: str, reason: str, pack: Dict, attempt: int) -> str:
             lines[i1], lines[i2] = l2, l1
             print(f"  Applied fix: swapped local declarations at lines {i1+1} and {i2+1}")
 
-    # Fix 4: Add dummy local to adjust stack frame (frame)
-    if "frame" in reason_lower and attempt >= 3:
-        in_func = False
-        brace_count = 0
-        for i, line in enumerate(lines):
-            if "{" in line and not in_func:
-                in_func = True
-            if in_func:
-                brace_count += line.count("{")
-                brace_count -= line.count("}")
-                # Insert after opening brace
-                if line.strip() == "{" and brace_count == 1:
-                    indent = len(line) - len(line.lstrip()) + 4
-                    lines.insert(i + 1, " " * indent + "volatile int dummy_stack_adjust = 0;")
-                    print(f"  Applied fix: added dummy local at line {i+2}")
-                    break
+    # Fix 4 (frame): no automatic source change.
+    # Q1 forbids codegen steering (volatile locals, pragmas, barriers), so the
+    # loop only reports frame mismatches for a human/agent to fix by reshaping
+    # the real code (different but equivalent C++ expressions).
 
     # Fix 5: Try different callee names (relocations)
     if "relocation" in reason_lower:
@@ -341,7 +343,7 @@ def apply_fix(source: str, reason: str, pack: Dict, attempt: int) -> str:
     return "\n".join(lines)
 
 
-def solve_auto(addr: str, max_attempts: int = 5, use_pr: bool = False, model: str = "auto", harness: str = "opencode", force: bool = False) -> Dict:
+def solve_auto(addr: str, max_attempts: int = 5, use_pr: bool = False, model: str = "unknown", harness: str = "opencode", force: bool = False) -> Dict:
     """Autonomous solve loop."""
     addr_canon = addr.lower().replace("0x", "")
     full_addr = f"0x{addr_canon}"
@@ -424,18 +426,27 @@ def solve_auto(addr: str, max_attempts: int = 5, use_pr: bool = False, model: st
             }
 
         if status == "EQUIVALENT":
-            print("   [EQUIV] Equivalent (semantic), would run prove.py")
-            # In full implementation, would call prove.py here
-            record_result(full_addr, pack_dir, "verified_semantic", source, result, model, harness, pr_url)
-            if use_pr:
-                ready_claim(full_addr, harness, use_pr)
-            return {
-                "result": "SEMANTIC_VERIFIED",
-                "address": full_addr,
-                "attempts": attempt + 1,
-                "pr_url": pr_url,
-                "diff_bytes": diff_bytes,
-            }
+            # Heuristic equivalence is NOT proof - run the real oracle differential first
+            print("   [EQUIV] Quick-check suggests equivalence - running prove.py...")
+            proof = subprocess.run(
+                [sys.executable, str(HERE / "prove.py"), full_addr, "--pack", str(pack_dir), "--json"],
+                capture_output=True, text=True, timeout=600, cwd=ROOT)
+            if proof.returncode == 0:
+                print("   [OK] prove.py confirmed semantic equivalence")
+                record_result(full_addr, pack_dir, "verified_semantic", source, result, model, harness, pr_url)
+                if use_pr:
+                    ready_claim(full_addr, harness, use_pr)
+                return {
+                    "result": "SEMANTIC_VERIFIED",
+                    "address": full_addr,
+                    "attempts": attempt + 1,
+                    "pr_url": pr_url,
+                    "diff_bytes": diff_bytes,
+                }
+            print(f"   [FIX] prove.py rejected equivalence - treating as DIFFERS")
+            source = apply_fix(source, reason, pack, attempt)
+            save_source(source_path, source)
+            continue
 
         if status in ("COMPILE_ERROR", "LINT_REFUSED"):
             print(f"   [ERR] {status}: {result.get('errors', reason)}")
@@ -484,7 +495,7 @@ def main():
     ap.add_argument("--interactive", action="store_true", help="Interactive mode")
     ap.add_argument("--max-attempts", type=int, default=5, help="Max fix attempts")
     ap.add_argument("--pr", action="store_true", help="Use GitHub Draft PR for claims")
-    ap.add_argument("--model", default="nemotron-3-ultra", help="Model name for claim")
+    ap.add_argument("--model", default="unknown", help="Model name for claim/leaderboard (e.g. 'SubQ Savant 1.4')")
     ap.add_argument("--harness", default="opencode", help="Harness name for claim")
     ap.add_argument("--force", action="store_true", help="Re-solve even if already verified in the tracker")
     ap.add_argument("--json", action="store_true", help="JSON output")

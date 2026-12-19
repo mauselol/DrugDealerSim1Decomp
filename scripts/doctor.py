@@ -190,37 +190,57 @@ def check_packs() -> Tuple[bool, str, Dict]:
 
 
 def check_build_test() -> Tuple[bool, str, Dict]:
-    """Test compile + check on a small solved pack."""
-    # Find the smallest pack with a known-good starter (verified functions)
+    """Test the compiler on a pack. MATCH when a solved starter exists, compile-only otherwise."""
     packs = [p for p in MAIN_DIR.iterdir() if p.is_dir()] if MAIN_DIR.exists() else []
     if not packs:
         return False, "No packs to test", {}
 
-    pack_dir = None
-    for p in sorted(packs, key=lambda d: (d / 'original.bin').stat().st_size if (d / 'original.bin').exists() else 999999):
-        if (p / 'starter.cpp').exists() and (p / 'original.bin').exists() and (p / 'pack.json').exists():
-            pack_dir = p
-            break
-    if pack_dir is None:
+    complete = [p for p in packs
+                if (p / 'starter.cpp').exists() and (p / 'original.bin').exists() and (p / 'pack.json').exists()]
+    if not complete:
         return False, "No complete pack to test", {}
 
-    starter = pack_dir / "starter.cpp"
-    
-    # Run check.py
-    code, out, err = run_cmd([
-        sys.executable, str(HERE / "check.py"),
-        str(starter), "--pack", str(pack_dir), "--json"
-    ], timeout=120)
-    
-    if code == 0:
+    # Prefer a pack whose starter is a real solution (not a TODO stub)
+    solved = []
+    for p in complete:
         try:
-            result = json.loads(out.strip())
-            if result.get("status") == "MATCH":
-                return True, f"Build test OK: {result.get('status')}", {"status": result.get("status")}
-        except:
+            if 'TODO: implement' not in (p / 'starter.cpp').read_text(encoding='utf-8', errors='ignore'):
+                solved.append(p)
+        except OSError:
             pass
-    
-    return False, f"Build test failed (exit {code}): {out[:200]}", {"exit_code": code, "output": out[:200]}
+
+    if solved:
+        pack_dir = min(solved, key=lambda d: (d / 'original.bin').stat().st_size)
+        starter = pack_dir / "starter.cpp"
+        code, out, err = run_cmd([
+            sys.executable, str(HERE / "check.py"),
+            str(starter), "--pack", str(pack_dir), "--json"
+        ], timeout=120)
+        if code == 0:
+            try:
+                result = json.loads(out.strip())
+                if result.get("status") == "MATCH":
+                    return True, f"Build test OK: MATCH ({pack_dir.name})", {"status": "MATCH"}
+            except json.JSONDecodeError:
+                pass
+        return False, f"Build test failed (exit {code}): {out[:200]}", {"exit_code": code, "output": out[:200]}
+
+    # Fresh workspace: every starter is a stub - verify the compiler can build one
+    pack_dir = min(complete, key=lambda d: (d / 'original.bin').stat().st_size)
+    starter = pack_dir / "starter.cpp"
+    obj = pack_dir / "doctor_test.obj"
+    try:
+        code, out, err = run_cmd([
+            str(HERE / "compile.bat"), str(starter), str(obj)
+        ], timeout=120)
+        if code == 0:
+            return True, f"Build test OK: compiler works ({pack_dir.name}, compile-only)", {"status": "COMPILE_OK"}
+        return False, f"Build test failed (exit {code}): {(out + err)[:200]}", {"exit_code": code}
+    finally:
+        try:
+            obj.unlink()
+        except OSError:
+            pass
 
 
 def check_emulator() -> Tuple[bool, str, Dict]:

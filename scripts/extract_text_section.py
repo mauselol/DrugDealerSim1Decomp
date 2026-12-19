@@ -33,40 +33,36 @@ def extract_text_section(obj_path: Path, out_path: Path, section_name: str = Non
         vsize, vaddr, rsize, raddr = struct.unpack_from("<IIII", data, h + 8)
         sections.append((name, vsize, vaddr, rsize, raddr))
 
-    # Find target section
-    target = None
+    # Find target section(s)
+    targets = []
     if section_name:
-        for sec in sections:
-            if sec[0] == section_name:
-                target = sec
-                break
+        targets = [sec for sec in sections if sec[0] == section_name]
     else:
-        # Priority: .text$mn > .text > first .text*
-        for name in (".text$mn", ".text"):
-            for sec in sections:
-                if sec[0] == name:
-                    target = sec
-                    break
-            if target:
-                break
-        if not target:
-            for sec in sections:
-                if sec[0].startswith(".text"):
-                    target = sec
-                    break
+        # Concatenate ALL .text* sections in header order: functions split across
+        # .text$mn / .text$x (EH funclets) must not be truncated.
+        targets = [sec for sec in sections if sec[0].startswith(".text")]
+        # Put .text$mn first if present, then other .text* in order
+        targets.sort(key=lambda s: (s[0] != ".text$mn", sections.index(s)))
 
-    if not target:
+    if not targets:
         print(f"ERROR: no .text* section found in {obj_path}", file=sys.stderr)
         print(f"Available sections: {[s[0] for s in sections]}", file=sys.stderr)
         return False
 
-    name, vsize, vaddr, rsize, raddr = target
-    if rsize == 0:
-        print(f"ERROR: section {name} has no raw data", file=sys.stderr)
+    chunks = []
+    names = []
+    for name, vsize, vaddr, rsize, raddr in targets:
+        if rsize == 0:
+            continue
+        chunks.append(data[raddr:raddr+rsize])
+        names.append(f"{name}:{rsize}")
+
+    if not chunks:
+        print(f"ERROR: .text* sections have no raw data", file=sys.stderr)
         return False
 
-    out_path.write_bytes(data[raddr:raddr+rsize])
-    print(f"extracted {name} ({rsize} bytes) -> {out_path}")
+    out_path.write_bytes(b"".join(chunks))
+    print(f"extracted {', '.join(names)} ({sum(len(c) for c in chunks)} bytes) -> {out_path}")
     return True
 
 
