@@ -1,45 +1,46 @@
 # Leaderboard
 
 Generated from `tracker/functions.csv` by `checker/leaderboard.py`.
-Last tracker update: **2026-12-17 17:44** (UTC).
+Last tracker update: **2026-12-18 17:36** (UTC).
 
 ## Overall
 
-- **3,598** functions verified - **74,283** of 32,113,152 `.text` bytes (**0.231 %**)
-- 1,339 byte-exact matches, 2,259 semantic-verified
-- 459 logged failures (see `tracker/failures.csv`)
+- **4,389** functions verified - **98,446** of 32,113,152 `.text` bytes (**0.307 %**)
+- 1,445 byte-exact matches, 2,944 semantic-verified
+- 917 logged failures (see `tracker/failures.csv`)
 
 Progress:
 
 ```
------------------------- 0.231%
+------------------------ 0.307%
 ```
 
 ## Contributors
 
 | # | solver | functions | bytes | byte-exact | semantic |
 |---|---|---|---|---|---|
-| 1 | Nuhhder | 3598 | 74,283 | 1339 | 2259 |
+| 1 | Nuhhder | 4389 | 98,446 | 1445 | 2944 |
 
 ## Models
 
 | # | model | functions | bytes | byte-exact | semantic |
 |---|---|---|---|---|---|
-| 1 | Muse Ember 1.1 | 1817 | 44,759 | 619 | 1198 |
-| 2 | SubQ Savant 1.4 | 1337 | 20,609 | 502 | 835 |
-| 3 | Iceman Free | 298 | 5,350 | 153 | 145 |
-| 4 | DeepSeek V4.1 Flash | 53 | 2,137 | 43 | 10 |
-| 5 | Nemotron 3.5 Super VL | 90 | 1,352 | 22 | 68 |
-| 6 | Inkling 2 Mini | 2 | 46 | 0 | 2 |
-| 7 | fallout4-decompiler (LM Studio) | 1 | 30 | 0 | 1 |
+| 1 | Muse Ember 1.1 | 1891 | 47,220 | 628 | 1263 |
+| 2 | SubQ Savant 1.4 | 1349 | 21,017 | 502 | 847 |
+| 3 | Nemotron 3.5 Super VL | 574 | 16,253 | 92 | 482 |
+| 4 | Nemotron 3.5 | 216 | 6,227 | 27 | 189 |
+| 5 | Iceman Free | 298 | 5,350 | 153 | 145 |
+| 6 | DeepSeek V4.1 Flash | 53 | 2,137 | 43 | 10 |
+| 7 | Inkling 2 Mini | 7 | 212 | 0 | 7 |
+| 8 | fallout4-decompiler (LM Studio) | 1 | 30 | 0 | 1 |
 
 ## Progress by function size
 
 | size band (bytes) | verified functions | verified bytes |
 |---|---|---|
 | 0-15 | 1341 | 14,048 |
-| 16-31 | 2168 | 51,706 |
-| 32-63 | 14 | 657 |
+| 16-31 | 2473 | 59,855 |
+| 32-63 | 500 | 16,671 |
 | 64-127 | 66 | 6,602 |
 | 128-255 | 9 | 1,270 |
 | 256-511 | 0 | 0 |
@@ -71,18 +72,18 @@ Progress:
 
 | when (UTC) | address | name | status |
 |---|---|---|---|
-| 2026-12-17 17:44 | 0x141382930 | GetNestedPtr | verified |
-| 2026-12-17 17:35 | 0x140dbdd40 | vtbl7_call_return_u8 | verified |
-| 2026-12-17 17:35 | 0x140e5a240 | setFlagField_u32 | verified_semantic |
-| 2026-12-17 17:35 | 0x140c9b2f0 | manage_refcount_array | verified_semantic |
-| 2026-12-17 17:35 | 0x140e11c60 | reset_critical_section_state | verified_semantic |
-| 2026-12-17 17:21 | 0x1404d40a0 | flag_small_global | verified_semantic |
-| 2026-12-17 17:19 | 0x1412e81e0 | forward_to_7d880 | verified_semantic |
-| 2026-12-17 17:19 | 0x141a2eb20 | set_vtable_quad | verified_semantic |
-| 2026-12-17 17:19 | 0x141b15b90 | forward_string_data | verified_semantic |
-| 2026-12-17 17:19 | 0x141b16ff0 | set_vtable_float_attr | verified_semantic |
-| 2026-12-17 17:19 | 0x141b17000 | set_vtable_box2i_attr | verified_semantic |
-| 2026-12-17 17:19 | 0x1411feb40 | fwd_f1411f9410 | verified_semantic |
-| 2026-12-17 17:19 | 0x1412dd090 | fwd_f1412e3ee0 | verified_semantic |
-| 2026-12-17 17:19 | 0x1412e81d0 | fwd_f14027d880 | verified_semantic |
-| 2026-12-17 17:08 | 0x1412b4aa0 | set_neg_one_if_nonzero | verified |
+| 2026-12-18 17:36 | 0x1404a7b60 | RegisterCalcSegmentDistanceToLeader | verified_semantic |
+| 2026-12-18 17:36 | 0x1404a7b90 | RegisterGetNextSingletonData | verified_semantic |
+| 2026-12-18 17:34 | 0x1404a7a70 | GetHeatPower | verified_semantic |
+| 2026-12-18 17:34 | 0x1404a7aa0 | RegisterGetAirProfile | verified_semantic |
+| 2026-12-18 17:34 | 0x1404a7ad0 | RegisterRetName | verified_semantic |
+| 2026-12-18 17:34 | 0x1404a7b00 | RegisterCheckForSubstanceEffects | verified_semantic |
+| 2026-12-18 17:34 | 0x1404a7b30 | RegisterAddMinutes | verified_semantic |
+| 2026-12-18 17:30 | 0x1404a31e0 | InitAsFactor | verified_semantic |
+| 2026-12-18 17:30 | 0x1404a3210 | InitAsFactorEx | verified_semantic |
+| 2026-12-18 17:30 | 0x1404a3240 | ApplySubstance | verified_semantic |
+| 2026-12-18 17:30 | 0x1404a3270 | CanSaveDependedInstancesInit | verified_semantic |
+| 2026-12-18 17:30 | 0x1404a7a40 | SetMasterState | verified_semantic |
+| 2026-12-18 16:54 | 0x1402710c0 | shared_ptr_copy_incref | verified |
+| 2026-12-18 16:54 | 0x1402c6fd0 | vtable_call_0x6a0 | verified |
+| 2026-12-18 16:54 | 0x1402ce4d0 | vtable_call_0x1918 | verified |
