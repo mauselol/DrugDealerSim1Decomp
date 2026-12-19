@@ -19,9 +19,10 @@
 git clone https://github.com/rethiocantalt/DrugDealerSim1Decomp C:\drugdealersimdecomp
 cd C:\drugdealersimdecomp
 
-# 2. Run bootstrap (installs everything, analyzes Ghidra, verifies)
+# 2. Run bootstrap (installs everything, verifies)
 python scripts/bootstrap.py --verify-only  # shows what's missing
-python scripts/bootstrap.py                # does it all
+python scripts/bootstrap.py --skip-ghidra  # solver PC - Ghidra is NOT needed
+python scripts/bootstrap.py                # full setup, incl. Ghidra analysis
 #   minutes without Ghidra (--skip-ghidra);
 #   the first Ghidra analysis takes 2-4 hours (it runs unattended)
 
@@ -100,11 +101,17 @@ Source-only decompilation of **Drug Dealer Simulator 1** (Steam app **682990**, 
 | Compiler | **VS2017 Build Tools** v141 (cl 19.16.27054) |
 | Fallback | VS2022 (cl 14.44) - only when v141 lacks feature; record `cl144` |
 | Engine | UE 4.21.2 source (Epic license, cite only) |
-| Decompiler | Ghidra 12.2+ + JDK 25 |
+| Decompiler (optional) | Ghidra 12.2+ + JDK 25 - only for decompiled-C logs / pack enrichment; never needed to claim, generate a pack, solve or check |
 | Game | Your own DDS1 Steam install |
 
 **EXE:** `DrugDealerSimulator-Win64-Shipping.exe`  
 **SHA-256:** `304a6bcfa9d9cba5ac706618483eeb844fcef5a0fdfe76be91727c58f559ae17` (pin)
+
+> **Ghidra is optional.** Claiming, generating a pack, solving and checking
+> (`claim.py` → `generate_packs.py` → `solve.py` → `check.py`) never use it.
+> You only need Ghidra for decompiled-C listings and Ghidra-based reflection /
+> pack enrichment. On a solver-only PC run `bootstrap.py --skip-ghidra` (or rely
+> on `doctor.py --ci`, which does not check Ghidra).
 
 ---
 

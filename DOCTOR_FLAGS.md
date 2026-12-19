@@ -7,7 +7,7 @@ Full health check for development machines:
 - EXE hash
 - Tracker (functions.csv)
 - Build test (compiles and verifies a known-good function)
-- Ghidra project exists
+- Ghidra project exists (optional - shown as SKIP when missing, never fails the run)
 - Reflection headers exist
 
 **Exit codes:** 0 = all pass, 1 = any fail
@@ -28,7 +28,8 @@ Minimal CI check for GitHub Actions:
 
 **Exit codes:** 0 = all pass, 1 = any fail
 
-## `doctor.py --json`
+The Ghidra project check is informational: a solver-only PC without Ghidra still
+passes (the check shows SKIP instead of PASS/FAIL).
 Machine-readable output:
 ```json
 {

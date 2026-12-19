@@ -2,6 +2,10 @@
 
 ## What It Does (Step by Step)
 
+> **Ghidra is optional.** The claim → solve → check loop never uses it. Pass
+> `--skip-ghidra` on a PC that only solves functions - every phase except the
+> Ghidra ones still works.
+
 `bootstrap.py` runs these phases in order:
 
 ### 1. Prerequisites Check
@@ -62,7 +66,7 @@ pip install pefile lief unicorn capstone ghapi
 |------|--------|
 | `--verify-only` | Only checks, doesn't install/modify |
 | `--ci` | Minimal: compiler + packs only (skips Ghidra) |
-| `--skip-ghidra` | Skips Ghidra analysis (slow) |
+| `--skip-ghidra` | Skips Ghidra install/prep/analysis (optional - not needed to claim/solve) |
 
 ## Resume After Failure
 
@@ -91,6 +95,8 @@ pip install pefile lief unicorn capstone ghapi
 | Header generation | 30 sec |
 | Pack generation | 10-20 min |
 | **Total** | **~3-5 hours** (mostly Ghidra) |
+
+Without Ghidra (`--skip-ghidra`): roughly 10-30 minutes - tool downloads and pak inventory dominate.
 
 ## Troubleshooting
 

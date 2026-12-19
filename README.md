@@ -36,7 +36,7 @@ See [AGENTS.md](AGENTS.md) for complete AI-agent guide.
 - Windows 10/11 x64, PowerShell 7+
 - VS2017 Build Tools (v141, cl 19.16.27054)
 - Python 3.12+ (`pip install pefile lief unicorn capstone ghapi`)
-- Ghidra 12.2+ + JDK 25 (only for generating new packs)
+- Ghidra 12.2+ + JDK 25 (**optional** - only for decompiled-C logs and pack enrichment; never needed to claim or solve a function)
 - UE 4.21.2 source (Epic license)
 - Own copy of DDS1 on Steam (build 21247724)
 

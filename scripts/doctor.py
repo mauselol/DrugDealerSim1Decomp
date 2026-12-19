@@ -278,16 +278,18 @@ def main():
     ap.add_argument("--workspace", type=Path, help="Workspace directory (for subagent checks)")
     args = ap.parse_args()
 
+    # (name, check_fn, optional) - optional checks never fail the run.
+    # Ghidra is only needed for decompiled-C logs / pack enrichment.
     checks = [
-        ("Python", check_python),
-        ("Compiler", check_compiler),
-        ("EXE Hash", check_exe),
-        ("Ghidra Project", check_ghidra),
-        ("Tracker", check_tracker),
-        ("Packs", check_packs),
-        ("Build Test", check_build_test),
-        ("Unicorn Emulator", check_emulator),
-        ("Git", check_git),
+        ("Python", check_python, False),
+        ("Compiler", check_compiler, False),
+        ("EXE Hash", check_exe, False),
+        ("Ghidra Project", check_ghidra, True),
+        ("Tracker", check_tracker, False),
+        ("Packs", check_packs, False),
+        ("Build Test", check_build_test, False),
+        ("Unicorn Emulator", check_emulator, False),
+        ("Git", check_git, False),
     ]
 
     if args.ci:
@@ -297,11 +299,16 @@ def main():
     results = []
     all_ok = True
     
-    for name, check_fn in checks:
+    for name, check_fn, optional in checks:
         try:
             ok, msg, details = check_fn()
-            status = "PASS" if ok else "FAIL"
-            if not ok:
+            if ok:
+                status = "PASS"
+            elif optional:
+                status = "SKIP"
+                msg = f"optional, not configured: {msg}"
+            else:
+                status = "FAIL"
                 all_ok = False
             results.append({
                 "check": name,
@@ -309,17 +316,18 @@ def main():
                 "message": msg,
                 "details": details
             })
-            prefix = "[OK]" if ok else "[FAIL]"
+            prefix = {"PASS": "[OK]", "SKIP": "[--]", "FAIL": "[FAIL]"}[status]
             print(f"  {prefix} {name}: {msg}")
         except Exception as e:
-            all_ok = False
+            if not optional:
+                all_ok = False
             results.append({
                 "check": name,
-                "status": "ERROR",
+                "status": "SKIP" if optional else "ERROR",
                 "message": f"Check crashed: {e}",
                 "details": {"error": str(e)}
             })
-            print(f"  [FAIL] {name}: CRASHED - {e}")
+            print(f"  [{'--' if optional else 'FAIL'}] {name}: CRASHED - {e}")
 
     summary = "ALL CHECKS PASSED" if all_ok else "SOME CHECKS FAILED"
     print(f"\n{summary}")

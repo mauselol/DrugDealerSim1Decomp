@@ -370,29 +370,36 @@ def main():
     ap = argparse.ArgumentParser(description="One-command full environment setup for DDS1 decompilation")
     ap.add_argument("--verify-only", action="store_true", help="Only check what's missing, don't install")
     ap.add_argument("--ci", action="store_true", help="Minimal CI setup (compiler + packs only)")
-    ap.add_argument("--skip-ghidra", action="store_true", help="Skip Ghidra analysis (slow)")
+    ap.add_argument("--skip-ghidra", action="store_true", help="Skip all Ghidra phases (optional - not needed to claim/solve)")
     args = ap.parse_args()
 
     print("=== DDS1 Decompilation Bootstrap ===\n")
 
     checks = [
-        ("Python version", check_python),
-        ("Compiler", check_compiler),
-        ("Ghidra", check_ghidra),
-        ("JDK", check_jdk),
-        ("EXE hash", verify_exe),
-        ("Directories", lambda: (True, "OK")),  # Always pass, create dirs later
+        ("Python version", check_python, False),
+        ("Compiler", check_compiler, False),
+        # Ghidra/JDK are only needed for decompiled-C logs and pack enrichment;
+        # claiming and solving work without them.
+        ("Ghidra (optional)", check_ghidra, True),
+        ("JDK (optional)", check_jdk, True),
+        ("EXE hash", verify_exe, False),
+        ("Directories", lambda: (True, "OK"), False),  # Always pass, create dirs later
     ]
 
     if args.verify_only:
         print("--- Verification Only ---")
         all_ok = True
-        for name, check_fn in checks:
+        for name, check_fn, optional in checks:
             ok, msg = check_fn()
-            status = "[OK]" if ok else "[FAIL]"
-            print(f"  {status} {name}: {msg}")
-            if not ok:
+            if ok:
+                status = "[OK]"
+            elif optional:
+                status = "[SKIP]"
+                msg += " (optional - not needed to claim/solve)"
+            else:
+                status = "[FAIL]"
                 all_ok = False
+            print(f"  {status} {name}: {msg}")
         
         # Check Python deps
         for dep in PYTHON_DEPS:
@@ -425,13 +432,16 @@ def main():
     else:
         print(f"  [OK] {msg}")
 
-    print("\n--- Installing Ghidra ---")
-    ok, msg = install_ghidra()
-    print(f"  {msg}")
+    if not args.skip_ghidra:
+        print("\n--- Installing Ghidra ---")
+        ok, msg = install_ghidra()
+        print(f"  {msg}")
 
-    print("\n--- Installing JDK ---")
-    ok, msg = install_jdk()
-    print(f"  {msg}")
+        print("\n--- Installing JDK ---")
+        ok, msg = install_jdk()
+        print(f"  {msg}")
+    else:
+        print("\n--- Skipping Ghidra/JDK install (--skip-ghidra) ---")
 
     print("\n--- Verifying EXE ---")
     ok, msg = verify_exe()
@@ -456,20 +466,20 @@ def main():
     if not ok:
         return 1
 
-    print("\n--- Ghidra prep ---")
-    ok, msg = run_ghidra_prep()
-    print(f"  {msg}")
-    if not ok:
-        return 1
-
     if not args.skip_ghidra:
+        print("\n--- Ghidra prep ---")
+        ok, msg = run_ghidra_prep()
+        print(f"  {msg}")
+        if not ok:
+            return 1
+
         print("\n--- Running Ghidra analysis (this takes a while) ---")
         ok, msg = run_ghidra_analysis()
         print(f"  {msg}")
         if not ok:
             return 1
     else:
-        print("\n--- Skipping Ghidra analysis (--skip-ghidra) ---")
+        print("\n--- Skipping Ghidra prep/analysis (--skip-ghidra) ---")
 
     print("\n--- Generating reflection headers ---")
     ok, msg = generate_reflection_headers()
