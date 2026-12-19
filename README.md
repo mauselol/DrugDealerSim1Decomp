@@ -14,6 +14,9 @@ Reconstruct each function of the shipping executable as readable C++ that compil
 | Verified (byte-exact) | 1,445 |
 | Verified (semantic) | 2,944 |
 
+See [LEADERBOARD.md](LEADERBOARD.md) for the contributor/model ranking - the only
+ranking in the project (no tiers, no restrictions).
+
 ## Quickstart (AI Agents)
 
 ```bash

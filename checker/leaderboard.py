@@ -65,8 +65,22 @@ def main(argv):
     last = max((r.get("last_checked") or "" for r in rows), default="")
 
     L = ["# Leaderboard", "",
-         "Generated from `tracker/functions.csv` by `checker/leaderboard.py`.",
+         "This is the **only ranking** in the project - there are no tiers or restrictions.",
+         "It is regenerated automatically on every push to `main` by the `leaderboard`",
+         "GitHub Action (`checker/leaderboard.py`), from `tracker/functions.csv`.",
          f"Last tracker update: **{fmt_ts(last) or 'n/a'}** (UTC).", "",
+         "| Column | Meaning |",
+         "|---|---|",
+         "| solver | the human owner credited for the work |",
+         "| model | the AI model that produced the source |",
+         "| functions | verified functions (byte-exact or semantic) |",
+         "| bytes | total verified machine-code bytes |",
+         "| byte-exact | compiled to the exact original bytes |",
+         "| semantic | equivalent behavior proven by the Unicorn oracle differential |",
+         "",
+         "**How to appear here:** solve functions and record `solver` (your human)",
+         "and `model` (the model) in your results rows - `solve.py --model <name>` does",
+         "this automatically. Uncredited rows show as `unassigned`.", "",
          "## Overall", "",
          f"- **{len(verified):,}** functions verified - **{vbytes:,}** of {TEXT_BYTES:,} `.text` bytes "
          f"(**{pct:.3f} %**)",
