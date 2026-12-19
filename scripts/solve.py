@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-solve.py - Autonomous function solving loop for DDS1 decompilation.
+solve.py - Heuristic auto-fix loop for DDS1 decompilation (not a solver:
+it claims, checks, applies pattern fixes and records - expect to iterate by hand).
 Combines: claim -> load pack -> iterate (edit -> check.py -> fix) -> record -> submit.
 
 Usage:
@@ -491,7 +492,7 @@ def solve_interactive(addr: str, model: str = "auto", harness: str = "opencode")
 def main():
     ap = argparse.ArgumentParser(description="Autonomous function solving loop")
     ap.add_argument("address", help="Function address (e.g., 0x140239520)")
-    ap.add_argument("--auto", action="store_true", help="Fully autonomous mode")
+    ap.add_argument("--auto", action="store_true", help="Auto-fix loop (heuristic)")
     ap.add_argument("--interactive", action="store_true", help="Interactive mode")
     ap.add_argument("--max-attempts", type=int, default=5, help="Max fix attempts")
     ap.add_argument("--pr", action="store_true", help="Use GitHub Draft PR for claims")

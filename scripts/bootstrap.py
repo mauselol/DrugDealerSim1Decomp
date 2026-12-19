@@ -75,11 +75,13 @@ GHIDRA_PROJECT_DIR = DDS_ROOT / "ghidra-projects" / "DDS1_21247724"
 TOOLS = {
     "ghidra": {
         "url": "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.2_build/ghidra_12.2_PUBLIC_20261016.zip",
-        "sha256": "d41d8cd98f00b204e9800998ecf8427e",  # placeholder - update with real hash
+        "sha256": "2c2cd776db3c1f6a097ba418922378ac3649cadd5e844a6f5f088ae628a7be67",
         "extract_to": DDS_ROOT / "tools" / "ghidra",
     },
     "jdk": {
         "url": "https://download.oracle.com/java/25/latest/jdk-25_windows-x64_bin.zip",
+        # No pin: the URL serves the current JDK 25 build, so any hash would go stale.
+        # _verify_download() warns and skips verification while this stays a placeholder.
         "sha256": "d41d8cd98f00b204e9800998ecf8427e",  # placeholder
         "extract_to": DDS_ROOT / "tools" / "jdk",
     },

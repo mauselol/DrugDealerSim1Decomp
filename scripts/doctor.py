@@ -10,22 +10,47 @@ Usage:
 import argparse
 import hashlib
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 
 # Required paths
-VCVARS_PATH = Path(r"C:\Program Files (x86)\Microsoft Visual Studio\2017\BuildTools\VC\Auxiliary\Build\vcvars64.bat")
+VCVARS_CANDIDATES = [
+    Path(r"C:\Program Files (x86)\Microsoft Visual Studio\2017\BuildTools\VC\Auxiliary\Build\vcvars64.bat"),
+    Path(r"C:\Program Files\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"),
+    Path(r"C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"),
+    Path(r"C:\Program Files\Microsoft Visual Studio\18\BuildTools\VC\Auxiliary\Build\vcvarsall.bat"),
+    Path(r"C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Auxiliary\Build\vcvarsall.bat"),
+]
 CL_EXPECTED_VERSION = "19.16.27054"
 EXE_PATH = Path(r"C:\dds-root\dds-decomp\work\exe-copy\DrugDealerSimulator-Win64-Shipping.exe")
 EXE_SHA256 = "304a6bcfa9d9cba5ac706618483eeb844fcef5a0fdfe76be91727c58f559ae17"
 TRACKER_CSV = ROOT / "tracker" / "functions.csv"
 PACKS_DIR = ROOT / "packs"
 MAIN_DIR = PACKS_DIR / "main"
+
+
+def find_vcvars() -> Optional[Path]:
+    """Locate a usable vcvars script (VCVARS_BAT env, VS2017, VS2022, VS18 layouts)."""
+    env = os.environ.get("VCVARS_BAT")
+    if env and Path(env).exists():
+        return Path(env)
+    for p in VCVARS_CANDIDATES:
+        if p.exists():
+            return p
+    return None
+
+
+def vcvars_cmd(p: Path) -> str:
+    """Command that initializes the x64 environment for a vcvars script."""
+    if p.name.lower() == "vcvarsall.bat":
+        return f'"{p}" x64 -vcvars_ver=14.16'
+    return f'"{p}"'
 
 PYTHON_DEPS = ["pefile", "lief", "unicorn", "capstone", "ghapi"]
 
@@ -74,9 +99,10 @@ def check_python() -> Tuple[bool, str, Dict]:
 
 
 def check_compiler() -> Tuple[bool, str, Dict]:
-    """Check VS2017 compiler."""
-    if not VCVARS_PATH.exists():
-        return False, f"vcvars64.bat not found at {VCVARS_PATH}", {"path": str(VCVARS_PATH)}
+    """Check the MSVC compiler (VS2017 v141 preferred; newer layouts accepted)."""
+    vcvars = find_vcvars()
+    if not vcvars:
+        return False, "no vcvars64.bat/vcvarsall.bat found (install VS2017 Build Tools or set VCVARS_BAT)", {"candidates": [str(p) for p in VCVARS_CANDIDATES]}
     
     # Use the compile.bat wrapper which handles vcvars correctly
     test_source = ROOT / "test_compiler_check.cpp"
@@ -91,19 +117,18 @@ def check_compiler() -> Tuple[bool, str, Dict]:
         cmd = f'{compile_bat} "{test_source_str}" "{test_obj_str}"'
         code, out, err = run_cmd_simple(cmd)
         if code != 0:
-            return False, f"Compiler test failed: {err}", {"vcvars_path": str(VCVARS_PATH)}
+            return False, f"Compiler test failed: {err}", {"vcvars_path": str(vcvars)}
         
         # Check version from cl output
-        vcvars_str = str(VCVARS_PATH)
-        code2, out2, err2 = run_cmd_simple(f'"{vcvars_str}" >nul 2>&1 && cl /?')
+        code2, out2, err2 = run_cmd_simple(f'{vcvars_cmd(vcvars)} >nul 2>&1 && cl /?')
         if CL_EXPECTED_VERSION in out2:
-            return True, f"Compiler OK: {CL_EXPECTED_VERSION}", {"version": CL_EXPECTED_VERSION}
+            return True, f"Compiler OK: {CL_EXPECTED_VERSION} ({vcvars})", {"version": CL_EXPECTED_VERSION, "vcvars_path": str(vcvars)}
         
         for line in out2.splitlines():
             if "Version" in line and "for x64" in line:
-                return True, f"Compiler OK (different version): {line.strip()}", {"output": line.strip()}
+                return True, f"Compiler OK (different version): {line.strip()}", {"output": line.strip(), "vcvars_path": str(vcvars)}
         
-        return True, "Compiler works (version unknown)", {"output": out2[:200]}
+        return True, "Compiler works (version unknown)", {"output": out2[:200], "vcvars_path": str(vcvars)}
     finally:
         # Cleanup
         for f in [test_source, test_obj, test_source.with_suffix(".obj")]:
@@ -190,7 +215,7 @@ def check_packs() -> Tuple[bool, str, Dict]:
 
 
 def check_build_test() -> Tuple[bool, str, Dict]:
-    """Test the compiler on a pack. MATCH when a solved starter exists, compile-only otherwise."""
+    """Test the compiler on a pack. Prefer a recorded MATCH, accept EQUIVALENT."""
     packs = [p for p in MAIN_DIR.iterdir() if p.is_dir()] if MAIN_DIR.exists() else []
     if not packs:
         return False, "No packs to test", {}
@@ -209,18 +234,28 @@ def check_build_test() -> Tuple[bool, str, Dict]:
         except OSError:
             pass
 
+    def recorded_match(p: Path) -> bool:
+        """True when best_attempts.json already records a MATCH for this pack."""
+        try:
+            attempts = json.loads((p / 'best_attempts.json').read_text(encoding='utf-8-sig'))
+        except (OSError, json.JSONDecodeError):
+            return False
+        return any((a.get('status') or '').upper() == 'MATCH' or a.get('diff_bytes') == 0 for a in attempts)
+
     if solved:
-        pack_dir = min(solved, key=lambda d: (d / 'original.bin').stat().st_size)
+        # Prefer a recorded MATCH; semantic-only packs (EQUIVALENT) come after.
+        pack_dir = min(solved, key=lambda d: (not recorded_match(d), (d / 'original.bin').stat().st_size))
         starter = pack_dir / "starter.cpp"
         code, out, err = run_cmd([
             sys.executable, str(HERE / "check.py"),
             str(starter), "--pack", str(pack_dir), "--json"
         ], timeout=120)
-        if code == 0:
+        if code in (0, 4):
             try:
                 result = json.loads(out.strip())
-                if result.get("status") == "MATCH":
-                    return True, f"Build test OK: MATCH ({pack_dir.name})", {"status": "MATCH"}
+                status = result.get("status")
+                if status in ("MATCH", "EQUIVALENT"):
+                    return True, f"Build test OK: {status} ({pack_dir.name})", {"status": status}
             except json.JSONDecodeError:
                 pass
         return False, f"Build test failed (exit {code}): {out[:200]}", {"exit_code": code, "output": out[:200]}

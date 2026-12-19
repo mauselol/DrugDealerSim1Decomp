@@ -19,6 +19,7 @@ if not defined VCVARS if exist "C:\Program Files (x86)\Microsoft Visual Studio\2
 :: 3) Newer "VS18"-style layout (BuildTools root with vcvarsall.bat), select v141 if present
 set "VCVARSALL="
 if not defined VCVARS if exist "C:\Program Files\Microsoft Visual Studio\18\BuildTools\VC\Auxiliary\Build\vcvarsall.bat" set "VCVARSALL=C:\Program Files\Microsoft Visual Studio\18\BuildTools\VC\Auxiliary\Build\vcvarsall.bat"
+if not defined VCVARS if exist "C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Auxiliary\Build\vcvarsall.bat" set "VCVARSALL=C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Auxiliary\Build\vcvarsall.bat"
 
 if "%~1"=="" goto :usage
 

@@ -36,7 +36,7 @@ python scripts/doctor.py
 # 1. Pick a function (smallest first; jq optional - any JSON reader works)
 python scripts/task.py --list --max-size 50 --count 1 --json
 
-# 2. Claim + solve (one command, fully automated)
+# 2. Claim + solve (one command, heuristic auto-fix loop)
 python scripts/solve.py 0x141a1c1ad --auto --max-attempts 5
 #    ^ use any address printed by step 1; a verified address is refused unless --force
 
@@ -291,7 +291,7 @@ source and results row, so a claim turns into a submission without a new branch.
 - **Honest records only.** `verified` requires an observed exact byte match (or a
   recorded SEMANTIC proof). Never write a match you did not observe - failed rows go
   to `tracker/failures.csv` with the real category, first diff and suspected cause.
-- **Max ~5 attempts per function**, then record the best attempt in
+- **Max ~6-8 attempts per function**, then record the best attempt in
   `best_attempts.json` and move on.
 - **Never edit `tracker/functions.csv` by hand.** Only `checker/merge_results.py`
   updates it, from `results*.csv` rows.
