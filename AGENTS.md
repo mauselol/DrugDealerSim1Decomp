@@ -154,18 +154,19 @@ C:\drugdealersimdecomp\                 # Repo (committed)
 ```bash
 python scripts/task.py --list --max-size 50 --json
 ```
-Shows functions sorted by **fewest attempts first, then smallest size**. Each entry includes pack path, attempt history, and best prior attempt.
+Lists functions from the **open pool** (`candidates-open.csv`), excluding anything already verified in `tracker/functions.csv`. Sorted by **fewest attempts first, then smallest size**. Each entry includes pack path (if a pack exists), attempt history, and best prior attempt.
 
 ### 4.2 Claim the Function
 ```bash
 python scripts/solve.py 0xADDR --auto --max-attempts 5
 ```
 This single command:
-1. **Claims** via GitHub Draft PR (`CLAIM: 0xADDR`) or local CSV (expires after 2 hours)
-2. **Loads pack** (`pack.json`, `starter.cpp`, `original.bin`, `best_attempts.json`)
-3. **Iterates**: edit → `check.py` → parse JSON → fix first diff → repeat
-4. **On MATCH**: records result, marks PR ready, releases claim
-5. **On failure**: records best attempt, updates `best_attempts.json`
+1. **Refuses already-verified functions** (tracker is the shared record across machines - `git pull` first; `--force` to redo)
+2. **Claims** via GitHub Draft PR (`CLAIM: 0xADDR`) or local CSV (expires after 2 hours)
+3. **Loads pack** (`pack.json`, `starter.cpp`, `original.bin`, `best_attempts.json`), generating it on demand if missing
+4. **Iterates**: edit → `check.py` → parse JSON → fix first diff → repeat
+5. **On MATCH**: records result, marks PR ready, releases claim
+6. **On failure**: records best attempt, updates `best_attempts.json`
 
 ### 4.3 Function Pack Structure
 ```

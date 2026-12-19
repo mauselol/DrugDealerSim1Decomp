@@ -341,12 +341,22 @@ def apply_fix(source: str, reason: str, pack: Dict, attempt: int) -> str:
     return "\n".join(lines)
 
 
-def solve_auto(addr: str, max_attempts: int = 5, use_pr: bool = False, model: str = "auto", harness: str = "opencode") -> Dict:
+def solve_auto(addr: str, max_attempts: int = 5, use_pr: bool = False, model: str = "auto", harness: str = "opencode", force: bool = False) -> Dict:
     """Autonomous solve loop."""
     addr_canon = addr.lower().replace("0x", "")
     full_addr = f"0x{addr_canon}"
 
     print(f"=== Solving {full_addr} ===")
+
+    # 0. Refuse already-verified functions (tracker is the shared record across machines)
+    tracker_csv = ROOT / "tracker" / "functions.csv"
+    if tracker_csv.exists() and not force:
+        import csv as _csv
+        with open(tracker_csv, encoding="utf-8") as f:
+            for row in _csv.DictReader(f):
+                if row.get("address", "").lower() == full_addr and row.get("status", "") in ("verified", "verified_semantic"):
+                    print(f"   [SKIP] {full_addr} is already {row['status']} in the tracker (pull first; --force to redo)")
+                    return {"result": "ALREADY_VERIFIED", "address": full_addr, "status": row["status"]}
 
     # 1. Claim
     print("1. Claiming function...")
@@ -364,7 +374,9 @@ def solve_auto(addr: str, max_attempts: int = 5, use_pr: bool = False, model: st
             capture_output=True, text=True, timeout=600, cwd=ROOT)
         if gen.returncode != 0 or not pack_dir.exists():
             release_claim(full_addr, harness, use_pr)
-            return {"result": "NO_PACK", "message": f"Pack generation failed for {full_addr}: {gen.stderr[-300:]}", "address": full_addr}
+            detail = (gen.stdout or gen.stderr or "").strip().splitlines()
+            detail = detail[-2] if len(detail) >= 2 else (detail[0] if detail else "no output")
+            return {"result": "NO_PACK", "message": f"Pack generation failed for {full_addr}: {detail}", "address": full_addr}
         print("   Pack generated.")
 
     pack = load_pack(pack_dir)
@@ -474,11 +486,12 @@ def main():
     ap.add_argument("--pr", action="store_true", help="Use GitHub Draft PR for claims")
     ap.add_argument("--model", default="nemotron-3-ultra", help="Model name for claim")
     ap.add_argument("--harness", default="opencode", help="Harness name for claim")
+    ap.add_argument("--force", action="store_true", help="Re-solve even if already verified in the tracker")
     ap.add_argument("--json", action="store_true", help="JSON output")
     args = ap.parse_args()
 
     if args.auto:
-        result = solve_auto(args.address, args.max_attempts, args.pr, args.model, args.harness)
+        result = solve_auto(args.address, args.max_attempts, args.pr, args.model, args.harness, args.force)
     elif args.interactive:
         result = solve_interactive(args.address, args.model, args.harness)
     else:
@@ -497,6 +510,7 @@ def main():
     exit_codes = {
         "MATCH": 0,
         "SEMANTIC_VERIFIED": 0,
+        "ALREADY_VERIFIED": 0,
         "FAILED": 1,
         "CLAIM_FAILED": 2,
         "NO_PACK": 3,
