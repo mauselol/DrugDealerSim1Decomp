@@ -8,7 +8,7 @@
 ## 🤖 AI AGENT QUICKSTART (Read This First)
 
 ### Prerequisites
-- Windows 10/11 x64 with PowerShell 7+
+- Windows 10/11 x64 with PowerShell 5.1+ (7+ recommended)
 - Admin rights (for VS2017 Build Tools install)
 - Steam copy of Drug Dealer Simulator 1 (build 21247724)
 - Epic Games account with UE 4.21.2 source access
@@ -21,7 +21,9 @@ cd C:\drugdealersimdecomp
 
 # 2. Run bootstrap (installs everything, analyzes Ghidra, verifies)
 python scripts/bootstrap.py --verify-only  # shows what's missing
-python scripts/bootstrap.py                # does it all (15-30 min)
+python scripts/bootstrap.py                # does it all
+#   minutes without Ghidra (--skip-ghidra);
+#   the first Ghidra analysis takes 2-4 hours (it runs unattended)
 
 # 3. Verify environment
 python scripts/doctor.py
@@ -30,8 +32,8 @@ python scripts/doctor.py
 
 ### Solve Functions (Autonomous Loop)
 ```powershell
-# 1. Pick a function (smallest first)
-python scripts/task.py --list --max-size 50 --json | jq '.functions[0].addr'
+# 1. Pick a function (smallest first; jq optional - any JSON reader works)
+python scripts/task.py --list --max-size 50 --count 1 --json
 
 # 2. Claim + solve (one command, fully automated)
 python scripts/solve.py 0x140239520 --auto --max-attempts 5
@@ -88,7 +90,7 @@ Source-only decompilation of **Drug Dealer Simulator 1** (Steam app **682990**, 
 | Need | Specification |
 |------|---------------|
 | OS | Windows 10/11 x64 |
-| Shell | PowerShell 7+ |
+| Shell | PowerShell 5.1+ (7+ recommended) |
 | Python | 3.12+ (`pip install pefile lief unicorn capstone ghapi`) |
 | Compiler | **VS2017 Build Tools** v141 (cl 19.16.27054) |
 | Fallback | VS2022 (cl 14.44) - only when v141 lacks feature; record `cl144` |
@@ -131,8 +133,9 @@ C:\drugdealersimdecomp\                 # Repo (committed)
 ├── tracker/
 │   ├── functions.csv      # Official record (never edit directly)
 │   └── failures.csv       # Append-only log
-├── packs/                 # Function packs (all functions; bulk in Release)
-│   └── main/              # 26k+ packs (downloaded from Release)
+├── packs/                 # Function packs (bulk in Release)
+│   └── main/              # packs for all tracked functions; bulk downloaded
+│                          #   from the Release, more generated from the pool
 ├── src/                   # Reconstructed sources
 │   ├── practice/          # Solved function sources
 │   ├── game/              # Phase 2 cleanup target
@@ -193,7 +196,7 @@ the tree is regenerated in bulk and may contain incomplete entries - re-run
 
 ### 4.4 `check.py` — Single-Command Verifier
 ```bash
-python scripts/check.py packs/0xADDR/starter.cpp --pack packs/0xADDR --json
+python scripts/check.py packs/main/0xADDR/starter.cpp --pack packs/main/0xADDR --json
 ```
 **Pipeline:** lint → compile (vcvars+cl) → extract `.text$mn` → compare → quick-check (heuristic + Unicorn 8-case)  
 **Output:** `MATCH` / `DIFFERS: reason` / `EQUIVALENT: regalloc` / `COMPILE_ERROR` / `LINT_REFUSED`  
@@ -240,7 +243,33 @@ the stale-claims Action after 7 days without commits).
 
 ---
 
-## 6. Message Board (GitHub Issues)
+## 7. Solver Discipline (every agent follows this)
+
+- **One function at a time.** Claim it (`claim.py claim ...`), do the work, release it
+  (`claim.py release ...`). Claims expire after 2 hours; a crashed agent never blocks
+  a function forever.
+- **`git pull` before you start.** The tracker is the only shared record between
+  machines. Never work from a stale checkout.
+- **Honest records only.** `verified` requires an observed exact byte match (or a
+  recorded SEMANTIC proof). Never write a match you did not observe - failed rows go
+  to `tracker/failures.csv` with the real category, first diff and suspected cause.
+- **Max ~5 attempts per function**, then record the best attempt in
+  `best_attempts.json` and move on.
+- **Never edit `tracker/functions.csv` by hand.** Only `checker/merge_results.py`
+  updates it, from `results*.csv` rows.
+- **The tracker only holds verified rows.** In-progress and failed work lives in
+  `tracker/failures.csv` and each pack's `best_attempts.json` - the status ladder
+  (identified → decompiled → reconstructed) is a naming convention, not tracker rows.
+- **Credit accurately.** `solver` = the human who owns the work, `model` = the model
+  that did it. The leaderboard is the only ranking.
+- **Search `library/` before solving** and add a short factual note when you learn
+  something reusable.
+- **Fresh session per task.** Close finished sessions; a session with no workspace
+  writes for 15 minutes is considered stuck.
+
+---
+
+## 8. Message Board (GitHub Issues)
 
 Use issue templates for coordination:
 - **Function flag** — size wrong, pack broken, missing symbol, checker bug, compile flags
@@ -251,7 +280,7 @@ AI files issue → maintainer replies → AI reads reply. No Discord/server need
 
 ---
 
-## 7. Phase 2: Readability Cleanup
+## 9. Phase 2: Readability Cleanup
 
 ```bash
 # List files by machine-code-ness
@@ -269,7 +298,7 @@ python checker/readability.py origin/main HEAD
 
 ---
 
-## 8. Compiler Flags
+## 10. Compiler Flags
 
 | Shape | Flags | Notes |
 |-------|-------|-------|
@@ -285,7 +314,7 @@ python checker/readability.py origin/main HEAD
 
 ---
 
-## 9. Standards (Q1-Q14)
+## 11. Standards (Q1-Q14)
 
 Enforced by `ddscheck.py lint` — **every rule has a fix suggestion**:
 
@@ -305,7 +334,7 @@ Enforced by `ddscheck.py lint` — **every rule has a fix suggestion**:
 
 ---
 
-## 10. Known Failure Classes (Record Honestly)
+## 12. Known Failure Classes (Record Honestly)
 
 - **Relocation-only** — raw .obj never matches; use relocated-match + semantic
 - **Linker stubs / unwind / CRT glue** — filtered by `skip-addresses.txt`
@@ -316,7 +345,7 @@ Enforced by `ddscheck.py lint` — **every rule has a fix suggestion**:
 
 ---
 
-## 11. Troubleshooting
+## 13. Troubleshooting
 
 | Problem | Fix |
 |---------|-----|
@@ -329,7 +358,7 @@ Enforced by `ddscheck.py lint` — **every rule has a fix suggestion**:
 
 ---
 
-## 12. Reference Documents
+## 14. Reference Documents
 
 - `SOLVE_PROTOCOL.md` — Per-function workflow detail
 - `SEMANTIC_PROTOCOL.md` — Oracle differential protocol
@@ -340,22 +369,20 @@ Enforced by `ddscheck.py lint` — **every rule has a fix suggestion**:
 
 ---
 
-## 13. Web Search / Browsing Rule (automatic default)
+## 15. Web Search / Browsing Rule
 
-When a user asks to search the web, look something up, browse a page, or fetch online information, agents MUST automatically use the local **fetch reader MCP server** first — not the built-in OpenCode browser tool (which consumes credits), not Playwright, and not by asking the user which tool to use.
+When a user asks to search the web, look something up, browse a page, or fetch online information:
 
-**Automatic default behavior:**
-- Tool: `fetch` MCP server — `fetch_reader`, `fetch_html_to_text`, `fetch_html_to_markdown`, `http_get`
-- Use for reading article content, docs, and pages by URL
-- No browser window, no CAPTCHA, near-zero RAM, no credits consumed
-- You do not need to say "use fetch" — it is the default for every web/search/browse request
+**If the environment has a `fetch` MCP server** (tools like `fetch_reader`, `fetch_html_to_text`, `http_get`), use it first - it is the cheapest option (no browser window, no credits).
+
+**Otherwise use the built-in `webfetch` tool** (this is the default in most OpenCode installs) - not Playwright, and not by asking the user which tool to use.
 
 **Playwright browser (JavaScript rendering / interaction only):**
-- Tool: `playwright` MCP server — headless Chrome
 - Use ONLY when a page requires JavaScript rendering, clicking, forms, or search engine interaction
-- Search engines (DuckDuckGo, Google, Bing) will show CAPTCHAs to automation — agents should NOT use Playwright for search; use direct URLs via fetch_reader instead
+- Search engines (DuckDuckGo, Google, Bing) will show CAPTCHAs to automation - agents should NOT use Playwright for search; use direct URLs instead
 
 **Rule priority (agents must follow this order):**
-1. `fetch_reader` / `fetch_html_to_text` / `http_get` — default for all web lookups
-2. Playwright — only if fetch fails because the page requires JavaScript
+1. `fetch` MCP server tools (if available)
+2. built-in `webfetch`
+3. Playwright - only if the page requires JavaScript
 
