@@ -154,9 +154,15 @@ C:\drugdealersimdecomp\                 # Repo (committed)
 
 ### 4.1 Pick a Function
 ```bash
+git pull                                   # keep tracker + pool current (multi-PC)
 python scripts/task.py --list --max-size 50 --json
 ```
 Lists functions from the **open pool** (`candidates-open.csv`), excluding anything already verified in `tracker/functions.csv`. Sorted by **fewest attempts first, then smallest size**. Each entry includes pack path (if a pack exists), attempt history, and best prior attempt.
+
+> **Multi-machine caveat:** the tracker in this repo is the only shared record between PCs.
+> Always `git pull` before listing, generating or solving - otherwise you may work on a
+> function another machine already solved. (Even then, `solve.py` and
+> `generate_packs.py` refuse verified addresses unless `--force`.)
 
 ### 4.2 Claim the Function
 ```bash
