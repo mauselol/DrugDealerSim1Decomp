@@ -2,25 +2,40 @@
 *.pak
 *.uasset
 *.uexp
+*.ubulk
 *.exe
 *.dll
 *.rar
 *.zip
 inventory/
 tools/*.exe
-F:/dds-decomp/
 *.sav
-# Local-only secrets (AES key etc.) - keep out of any repo/backup share
+
+# Bulk data root (never committed) - see AGENTS.md
+C:/dds-root/
+F:/dds-decomp/
+dds-root/
+
+# Unreal Engine source (Epic license - cite only, never commit)
+UnrealEngine-4.21.2-release/
+
+# Main function packs live in the GitHub Release
+packs/main/
+packs-main.tar.gz
+
+# Build artifacts
+*.obj
+obj/
+__pycache__/
+*.pyc
+
+# Local-only secrets - keep out of any repo/backup share
 inventory-secrets/
 *.key
 aes*.txt
-
-# Repo housekeeping
-__pycache__/
-*.pyc
-dashboard.html
-obj/
-sandbox/
-handoff/
-public-repo/
+github_token.txt
 claims/
+
+# Local scratch / logs
+*.log
+dashboard.html
