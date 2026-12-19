@@ -84,9 +84,11 @@ def main(argv):
         except Exception as e:
             problems.append(f"{p}: unreadable ({e})")
             continue
-        if rows and list(rows[0].keys()) != COLS:
-            problems.append(f"{p}: columns {list(rows[0].keys())} != expected {COLS}")
-            continue
+        if rows:
+            missing = [c for c in COLS if c not in rows[0]]
+            if missing:
+                problems.append(f"{p}: missing columns {missing} (have {list(rows[0].keys())})")
+                continue
         for i, r in enumerate(rows, 2):
             n_rows += 1
             where = f"{p}:{i}"

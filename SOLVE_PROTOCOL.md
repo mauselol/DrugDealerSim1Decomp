@@ -135,13 +135,14 @@ addr,size,name,class,status,byte_match,solver,model,orig_hex,cand_hex,first_diff
 
 ---
 
-## Submitting
+## Submitting (PR)
 
-1. **Commit** your `packs/.../starter.cpp` and any updated `best_attempts.json`
-2. **Push** to your fork
-3. **Open PR** (or mark draft PR ready)
-4. **CI runs** `check.py` on changed functions — must pass
-5. **Maintainer merges** → `merge_results.py` updates `tracker/functions.csv`
+1. **Commit** the solved source to `src/practice/<addr>_<Name>.cpp` and the results row (`results.csv`)
+2. **Push** your claim branch
+3. **Open the PR** (or reuse the claim draft PR) and mark it ready
+4. **CI** (`.github/workflows/verify.yml`) runs `checker/verify_pr.py` (row validation, no tracker hand-edits, no binaries) + lint of changed `.cpp`
+5. **Review locally** on a machine with the game: `python scripts/review_pr.py <PR#> --repo <clone> [--prove]`
+6. **Maintainer merges** → the `merge-results` Action updates `tracker/functions.csv` and `LEADERBOARD.md`
 
 ---
 

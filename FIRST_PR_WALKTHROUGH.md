@@ -71,16 +71,38 @@ python scripts/solve.py 0x14091f350 --auto --max-attempts 10 --pr --model "nemot
 # Or check PR on GitHub for updates
 ```
 
-## Step 5: PR Ready → CI → Merge
+## Step 5: Commit the Result to the PR
+
+The solved source and the results row are what reviewers see:
+
+```bash
+git add src/practice/14091f350_*.cpp results.csv
+git commit -m "solve 0x14091f350"
+git push
+```
+
+## Step 6: Local Review (On a Machine With the Game)
+
+```bash
+python scripts/review_pr.py 123 --repo C:\drugdealersimdecomp\public-repo --prove
+```
+
+- Fetches `refs/pull/123/head` (or use `--branch <name>`)
+- Compiles every submitted source against its pack with `check.py`
+- Cross-checks the row's `orig_hex`/`cand_hex` against the real bytes
+- `--prove` runs `prove.py` for semantic rows
+- Exit code 0 = every row is consistent; `--json` for machine output
+
+## Step 7: PR Ready → CI → Merge
 
 1. **solve.py** runs `claim.py ready 0x14091f350 --pr` → marks Draft PR as "Ready for Review"
-2. **GitHub Actions** (`check.yml`) triggers:
-   - Runs `doctor.py --ci`
-   - Runs `verify_pr.py --json` (verifies solve, standards, tracker)
+2. **GitHub Actions** (`verify.yml`) triggers on the PR:
+   - Runs `checker/verify_pr.py` (row validation, tracker untouched, no binaries)
+   - Lints the changed `.cpp` files
 3. **On CI pass**: Maintainer merges PR
-4. **On merge**: `merge_results.py` updates `tracker/functions.csv` with verified status
+4. **On merge**: the `merge-results` Action updates `tracker/functions.csv` and regenerates `LEADERBOARD.md`
 
-## Step 6: Tracker Updated
+## Step 8: Tracker Updated
 
 After merge, the tracker row for `0x14091f350` shows:
 ```csv

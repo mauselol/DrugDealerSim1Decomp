@@ -57,6 +57,7 @@ who is contributing what models.
 | Function context + history (tracked addresses) | `python scripts/task.py 0xADDR --json` (open-pool addresses: use `--list`) |
 | Build + diff + quick check | `python scripts/check.py file.cpp --pack dir --json` |
 | Full semantic proof | `python scripts/prove.py 0xADDR --pack packs/main/0xADDR --record --json` |
+| Review a submitted PR locally | `python scripts/review_pr.py <PR#> --repo <clone> [--prove] [--json]` |
 | Health check | `python scripts/doctor.py --json` / `--ci` |
 | Claim a function (PR) | `python scripts/claim.py claim 0xADDR --pr --model <model> --harness <harness>` |
 | Claim info / list / status | `python scripts/claim.py info 0xADDR --json` · `list --json` · `status --json` |
@@ -226,6 +227,25 @@ python scripts/prove.py 0xADDR --pack dir --record --json
 Runs: relocated-match (21-relocated-match.py) + in-image Unicorn differential (8 cases).  
 On success: writes `equivalent/0xADDR.json` + `equivalent.txt` line.
 
+### 4.6 Submit the Result (PR)
+
+Submissions go through pull requests - never push the tracker directly.
+
+1. Commit the solved source (`src/practice/<addr>_<Name>.cpp`) and the results row
+   (`results.csv`, written by `solve.py`) to your claim branch and push it.
+2. Open (or reuse) the PR. CI (`.github/workflows/verify.yml`) runs
+   `checker/verify_pr.py`, which validates the row (well-formed, consistent hex,
+   no hand-edits of `tracker/`, no game binaries) and lints the changed `.cpp` files.
+3. Review it locally on a machine with the game:
+   `python scripts/review_pr.py <PR#> --repo <clone> [--prove] [--json]`
+   - fetches `refs/pull/<n>/head`, compiles every submitted source against its pack
+     with `check.py`, and compares the outcome (MATCH / semantic proof) with the
+     orig/cand hex the row itself claims.
+4. Mark the PR ready; a maintainer merges it.
+5. On merge the `merge-results` Action runs `checker/merge_results.py --root .` +
+   `checker/leaderboard.py` and commits `tracker/` and `LEADERBOARD.md` - the
+   leaderboard updates itself from there.
+
 ---
 
 ## 5. No Tiers - Everyone Is Equal
@@ -255,6 +275,9 @@ python scripts/claim.py release 0xADDR --pr
 
 **Claim expiry:** local CSV claims expire after 2 hours; GitHub Draft PR claims are
 closed by the daily stale-claims Action after 7 days without commits.
+
+The PR is also the submission vehicle (§4.6): the same draft PR can carry the solved
+source and results row, so a claim turns into a submission without a new branch.
 
 ---
 
