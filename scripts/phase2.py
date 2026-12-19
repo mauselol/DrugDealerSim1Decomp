@@ -51,14 +51,19 @@ MACHINE_PATTERNS = [
 
 def scan_file(filepath: Path) -> Dict:
     """Scan a single .cpp/.h file for machine-code patterns."""
+    filepath = filepath.resolve()
     try:
         content = filepath.read_text(encoding="utf-8", errors="ignore")
     except Exception:
         return {"file": str(filepath), "error": "read failed"}
 
     lines = content.splitlines()
+    try:
+        rel = str(filepath.relative_to(ROOT.resolve()))
+    except ValueError:
+        rel = str(filepath)
     results = {
-        "file": str(filepath.relative_to(ROOT)),
+        "file": rel,
         "total_lines": len(lines),
         "counts": {},
         "functions": [],

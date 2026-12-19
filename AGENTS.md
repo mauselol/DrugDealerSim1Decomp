@@ -36,15 +36,16 @@ python scripts/doctor.py
 python scripts/task.py --list --max-size 50 --count 1 --json
 
 # 2. Claim + solve (one command, fully automated)
-python scripts/solve.py 0x140239520 --auto --max-attempts 5
+python scripts/solve.py 0x141a1c1ad --auto --max-attempts 5
+#    ^ use any address printed by step 1; a verified address is refused unless --force
 
 # 3. Any other function:
 python scripts/solve.py 0xADDR --auto
 ```
 
-No tiers, no restrictions - everyone is equal. Claims expire after 2 hours.
-The leaderboard (`checker/leaderboard.py` → `LEADERBOARD.md`) shows who is
-contributing what models.
+No tiers, no restrictions - everyone is equal. Claims expire after 2 hours (local)
+or 7 days (PR). The leaderboard (`checker/leaderboard.py` → `LEADERBOARD.md`) shows
+who is contributing what models.
 
 ### Key Commands Reference
 | Task | Command |
@@ -52,14 +53,18 @@ contributing what models.
 | List available functions | `python scripts/task.py --list --max-size 128 --json` |
 | List by exact size (e.g. 32 B) | `python scripts/task.py --list --min-size 32 --max-size 32 --json` |
 | List by size band, fewest attempts first | `python scripts/task.py --list --min-size 16 --max-size 64 --by attempts --count 10 --json` |
-| Function context + history | `python scripts/task.py 0xADDR --json` |
+| Function context + history (tracked addresses) | `python scripts/task.py 0xADDR --json` (open-pool addresses: use `--list`) |
 | Build + diff + quick check | `python scripts/check.py file.cpp --pack dir --json` |
-| Full semantic proof | `python scripts/prove.py 0xADDR --pack dir --record --json` |
+| Full semantic proof | `python scripts/prove.py 0xADDR --pack packs/main/0xADDR --record --json` |
 | Health check | `python scripts/doctor.py --json` / `--ci` |
-| Claim management | `python scripts/claim.py claim/release/list/info --pr --json` |
+| Claim a function (PR) | `python scripts/claim.py claim 0xADDR --pr --model <model> --harness <harness>` |
+| Claim info / list / status | `python scripts/claim.py info 0xADDR --json` · `list --json` · `status --json` |
+| Release a claim | `python scripts/claim.py release 0xADDR --pr` |
 | Leaderboard | `python checker/leaderboard.py` → `LEADERBOARD.md` |
 
-All commands support `--json` for machine parsing.
+Most Python commands support `--json` (task.py, check.py, prove.py, solve.py, doctor.py,
+phase2.py, claim.py list/info/status, readability.py); bootstrap.py, generate_packs.py
+and claim.py claim/release do not.
 
 ### Documentation Index
 | Doc | Purpose |
@@ -107,7 +112,9 @@ Source-only decompilation of **Drug Dealer Simulator 1** (Steam app **682990**, 
 
 ```
 C:\drugdealersimdecomp\                 # Repo (committed)
-├── AGENTS.md  SOLVE_PROTOCOL.md  SEMANTIC_PROTOCOL.md  README.md
+├── AGENTS.md  README.md  BOOTSTRAP.md  DOCTOR_FLAGS.md  RELEASE_USAGE.md
+├── MAIN_PACK_EXAMPLE.md  FIRST_PR_WALKTHROUGH.md  SOLVE_PROTOCOL.md  SEMANTIC_PROTOCOL.md
+├── equivalent.txt  LEADERBOARD.md (generated)  claims/ (local, gitignored)
 ├── scripts/                            # All tooling
 │   ├── bootstrap.py       # One-command setup
 │   ├── doctor.py          # Health check
@@ -116,10 +123,11 @@ C:\drugdealersimdecomp\                 # Repo (committed)
 │   ├── solve.py           # Autonomous solve loop
 │   ├── claim.py           # GitHub Draft PR claims (no tiers, 2h TTL)
 │   ├── prove.py           # Full semantic proof
-│   ├── generate_packs.py  # One-time pack generator
-│   ├── phase2.py          # Cleanup tooling
-│   ├── compile.bat        # vcvars + cl wrapper
-│   └── ...                # Legacy scripts (00-26)
+│   ├── generate_packs.py  # Pack generator (per address; --all for everything)
+│   ├── enrich_packs_asm.py  # Regenerate pack original.asm
+│   ├── verify_pr.py         # Local PR verification
+│   ├── uasset_to_json.py     # UAsset → JSON inventory
+│   └── ...                  # + legacy numbered scripts (00-26)
 ├── checker/
 │   ├── ddscheck.py        # Standards lint + Capstone diff
 │   ├── merge_results.py   # Tracker gate
@@ -134,11 +142,11 @@ C:\drugdealersimdecomp\                 # Repo (committed)
 │   ├── functions.csv      # Official record (never edit directly)
 │   └── failures.csv       # Append-only log
 ├── packs/                 # Function packs (bulk in Release)
-│   └── main/              # packs for all tracked functions; bulk downloaded
-│                          #   from the Release, more generated from the pool
+│   └── main/              # 26.5k packs from the Release tarball; other packs are
+│                          #   generated on demand (generate_packs.py / solve.py)
 ├── src/                   # Reconstructed sources
 │   ├── practice/          # Solved function sources
-│   ├── game/              # Phase 2 cleanup target
+│   ├── game/              # Phase 2 cleanup target (created during Phase 2 - not present yet)
 │   └── reconstructed/     # Reflection headers
 ├── .github/
 │   ├── workflows/         # CI + stale claim cleanup
@@ -146,7 +154,7 @@ C:\drugdealersimdecomp\                 # Repo (committed)
 └── equivalent/            # Semantic proof artifacts
 ```
 
-**Bulk data (never committed):** `C:\dds-root\dds-decomp\`
+**Bulk data (never committed):** `C:\dds-root\dds-decomp\` (`DDS_ROOT` overrides it for bootstrap/task/generate_packs; most other tools assume the default)
 - `work/exe-copy/` — hash-pinned EXE
 - `ghidra-projects/` — analyzed Ghidra project
 - `subagents/` — solver workspaces
@@ -157,10 +165,10 @@ C:\drugdealersimdecomp\                 # Repo (committed)
 
 ### 4.1 Pick a Function
 ```bash
-git pull                                   # keep tracker + pool current (multi-PC)
+git pull   # keep tracker + pool current (multi-PC; skip if this workspace has no git history)
 python scripts/task.py --list --max-size 50 --json
 ```
-Lists functions from the **open pool** (`candidates-open.csv`), excluding anything already verified in `tracker/functions.csv`. Sorted by **fewest attempts first, then smallest size**. Each entry includes pack path (if a pack exists), attempt history, and best prior attempt.
+Lists functions from the **open pool** (`candidates-open.csv`), excluding anything already verified in `tracker/functions.csv`. Sorted by **fewest attempts first, then smallest size**. Each entry includes the pack path (if one exists), attempt count, last note, and best prior diff/status.
 
 > **Multi-machine caveat:** the tracker in this repo is the only shared record between PCs.
 > Always `git pull` before listing, generating or solving - otherwise you may work on a
@@ -171,6 +179,8 @@ Lists functions from the **open pool** (`candidates-open.csv`), excluding anythi
 ```bash
 python scripts/solve.py 0xADDR --auto --max-attempts 5
 ```
+`--pr` claims via a GitHub Draft PR (otherwise a local CSV claim); `--model`/`--harness` tag the claim.
+
 This single command:
 1. **Refuses already-verified functions** (tracker is the shared record across machines - `git pull` first; `--force` to redo)
 2. **Claims** via GitHub Draft PR (`CLAIM: 0xADDR`) or local CSV (expires after 2 hours)
@@ -182,7 +192,7 @@ This single command:
 ### 4.3 Function Pack Structure
 ```
 packs/main/0x14091f350/
-├── pack.json              # Metadata: address, size, flags, accept_also, signature, provenance
+├── pack.json              # Metadata: address, size, flags, accept_also, signature, provenance, globals, standards_checklist, kit_version
 ├── starter.cpp            # Source (edited in place)
 ├── original.bin           # Original function bytes from EXE
 ├── original.asm           # Real disassembly of original.bin (Capstone)
@@ -236,10 +246,8 @@ python scripts/claim.py sync-github
 python scripts/claim.py release 0xADDR --pr
 ```
 
-**Claims expire after 2 hours** (local CSV TTL; GitHub Draft PRs are closed by
-the stale-claims Action after 7 days without commits).
-
-**Stale detection:** GitHub Action runs daily, closes draft PRs with no commits in 7 days.
+**Claim expiry:** local CSV claims expire after 2 hours; GitHub Draft PR claims are
+closed by the daily stale-claims Action after 7 days without commits.
 
 ---
 
@@ -283,14 +291,14 @@ AI files issue → maintainer replies → AI reads reply. No Discord/server need
 ## 9. Phase 2: Readability Cleanup
 
 ```bash
-# List files by machine-code-ness
+# Rank files by machine-code-ness (src/game, src/reconstructed, match/slices)
 python scripts/phase2.py --list --json
 
-# Rank functions in a file
-python scripts/phase2.py src/game/Foo.cpp --json
+# Single file: pass an ABSOLUTE path until phase2.py resolves relative paths
+python scripts/phase2.py C:\drugdealersimdecomp\src\reconstructed\include\BP_Car_C.h --json
 
-# Verify cleanup PR
-python checker/readability.py origin/main HEAD
+# Verify cleanup PR (needs git history; analyzes changed C++ files only)
+python checker/readability.py origin/main HEAD --json
 # Passes if score decreases (or stays same) + no regression
 ```
 
@@ -337,7 +345,7 @@ Enforced by `ddscheck.py lint` — **every rule has a fix suggestion**:
 ## 12. Known Failure Classes (Record Honestly)
 
 - **Relocation-only** — raw .obj never matches; use relocated-match + semantic
-- **Linker stubs / unwind / CRT glue** — filtered by `skip-addresses.txt`
+- **Linker stubs / unwind / CRT glue** - filtered by `C:\dds-root\dds-decomp\inventory\skip-addresses.txt` (used by `14-next-slice.ps1`)
 - **Entry fragments** — Ghidra fragment; real body elsewhere
 - **Codegen differences** — older MSVC/LTCG emitted something v141 can't
 - **Custom ABI / hand asm** (AES-NI, PhysX) — cite engine source instead
@@ -360,12 +368,7 @@ Enforced by `ddscheck.py lint` — **every rule has a fix suggestion**:
 
 ## 14. Reference Documents
 
-- `SOLVE_PROTOCOL.md` — Per-function workflow detail
-- `SEMANTIC_PROTOCOL.md` — Oracle differential protocol
-- `checker/STANDARDS.md` — Q1-Q14, status ladder, do-not-use list
-- `library/codegen.md` — Diff pattern → source lever cheat sheet
-- `library/README.md` — Vault index
-- `README.md` — Repository contents
+See the Documentation Index at the top of this file.
 
 ---
 

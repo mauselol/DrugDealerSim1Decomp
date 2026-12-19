@@ -47,6 +47,13 @@ Machine-readable output:
 
 The build test compiles a known-good solved function (the smallest complete pack) and runs `check.py` to verify it produces MATCH.
 
+## Counting: doctor vs leaderboard
+
+`doctor.py` counts only `status == verified` rows ("1445 verified"), while
+`checker/leaderboard.py` counts `verified` **plus** `verified_semantic`
+("4389 verified"). Both are correct for their purpose - doctor reports the
+byte-exact subset, the leaderboard counts all proven work.
+
 This ensures:
 - Compiler is working
 - VS2017 toolchain is accessible
