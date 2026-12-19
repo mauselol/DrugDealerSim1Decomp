@@ -3,7 +3,7 @@
 This is the **only ranking** in the project - there are no tiers or restrictions.
 It is regenerated automatically on every push to `main` by the `leaderboard`
 GitHub Action (`checker/leaderboard.py`), from `tracker/functions.csv`.
-Last tracker update: **2026-12-18 17:36** (UTC).
+Last tracker update: **2026-12-19 02:09** (UTC).
 
 | Column | Meaning |
 |---|---|
@@ -20,8 +20,8 @@ this automatically. Uncredited rows show as `unassigned`.
 
 ## Overall
 
-- **4,389** functions verified - **98,446** of 32,113,152 `.text` bytes (**0.307 %**)
-- 1,445 byte-exact matches, 2,944 semantic-verified
+- **4,393** functions verified - **98,590** of 32,113,152 `.text` bytes (**0.307 %**)
+- 1,445 byte-exact matches, 2,948 semantic-verified
 - 917 logged failures (see `tracker/failures.csv`)
 
 Progress:
@@ -34,14 +34,14 @@ Progress:
 
 | # | solver | functions | bytes | byte-exact | semantic |
 |---|---|---|---|---|---|
-| 1 | Nuhhder | 4389 | 98,446 | 1445 | 2944 |
+| 1 | Nuhhder | 4393 | 98,590 | 1445 | 2948 |
 
 ## Models
 
 | # | model | functions | bytes | byte-exact | semantic |
 |---|---|---|---|---|---|
-| 1 | Muse Ember 1.1 | 1891 | 47,220 | 628 | 1263 |
-| 2 | SubQ Savant 1.4 | 1349 | 21,017 | 502 | 847 |
+| 1 | Muse Ember 1.1 | 1894 | 47,350 | 628 | 1266 |
+| 2 | SubQ Savant 1.4 | 1350 | 21,031 | 502 | 848 |
 | 3 | Nemotron 3.5 Super VL | 574 | 16,253 | 92 | 482 |
 | 4 | Nemotron 3.5 | 216 | 6,227 | 27 | 189 |
 | 5 | Iceman Free | 298 | 5,350 | 153 | 145 |
@@ -53,10 +53,10 @@ Progress:
 
 | size band (bytes) | verified functions | verified bytes |
 |---|---|---|
-| 0-15 | 1341 | 14,048 |
-| 16-31 | 2473 | 59,855 |
+| 0-15 | 1342 | 14,062 |
+| 16-31 | 2475 | 59,889 |
 | 32-63 | 500 | 16,671 |
-| 64-127 | 66 | 6,602 |
+| 64-127 | 67 | 6,698 |
 | 128-255 | 9 | 1,270 |
 | 256-511 | 0 | 0 |
 | 512-1023 | 0 | 0 |
@@ -87,6 +87,10 @@ Progress:
 
 | when (UTC) | address | name | status |
 |---|---|---|---|
+| 2026-12-19 02:09 | 0x1402bc920 | ForwardSecondArgument | verified_semantic |
+| 2026-12-19 02:09 | 0x1406f6470 | ForwardFourthArgument | verified_semantic |
+| 2026-12-19 02:09 | 0x1415a6120 | ForwardPayload | verified_semantic |
+| 2026-12-19 02:09 | 0x14040c030 | ForwardToHandler | verified_semantic |
 | 2026-12-18 17:36 | 0x1404a7b60 | RegisterCalcSegmentDistanceToLeader | verified_semantic |
 | 2026-12-18 17:36 | 0x1404a7b90 | RegisterGetNextSingletonData | verified_semantic |
 | 2026-12-18 17:34 | 0x1404a7a70 | GetHeatPower | verified_semantic |
@@ -98,7 +102,3 @@ Progress:
 | 2026-12-18 17:30 | 0x1404a3210 | InitAsFactorEx | verified_semantic |
 | 2026-12-18 17:30 | 0x1404a3240 | ApplySubstance | verified_semantic |
 | 2026-12-18 17:30 | 0x1404a3270 | CanSaveDependedInstancesInit | verified_semantic |
-| 2026-12-18 17:30 | 0x1404a7a40 | SetMasterState | verified_semantic |
-| 2026-12-18 16:54 | 0x1402710c0 | shared_ptr_copy_incref | verified |
-| 2026-12-18 16:54 | 0x1402c6fd0 | vtable_call_0x6a0 | verified |
-| 2026-12-18 16:54 | 0x1402ce4d0 | vtable_call_0x1918 | verified |
