@@ -48,6 +48,8 @@ contributing what models.
 | Task | Command |
 |------|---------|
 | List available functions | `python scripts/task.py --list --max-size 128 --json` |
+| List by exact size (e.g. 32 B) | `python scripts/task.py --list --min-size 32 --max-size 32 --json` |
+| List by size band, fewest attempts first | `python scripts/task.py --list --min-size 16 --max-size 64 --by attempts --count 10 --json` |
 | Function context + history | `python scripts/task.py 0xADDR --json` |
 | Build + diff + quick check | `python scripts/check.py file.cpp --pack dir --json` |
 | Full semantic proof | `python scripts/prove.py 0xADDR --pack dir --record --json` |
