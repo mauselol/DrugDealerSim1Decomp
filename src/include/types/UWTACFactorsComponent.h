@@ -8,7 +8,8 @@ public:
     TArray<float> factorFloats;                                 // 0x0f0
     int32 saveT1;                                               // 0x100
     int32 serializedFloatsObjects;                              // 0x104
-    uint8 unknown_108[0x20];
+    int32 targetFloatsCount;                                    // 0x108
+    uint8 unknown_10c[0x1c];
     uint32 allocated;                                           // 0x128
     uint8 unknown_12c[0x20];
     float atmosphereSunReflections;                             // 0x14c
@@ -29,6 +30,7 @@ public:
 static_assert(offsetof(UWTACFactorsComponent, factorFloats) == 0xf0, "layout");
 static_assert(offsetof(UWTACFactorsComponent, saveT1) == 0x100, "layout");
 static_assert(offsetof(UWTACFactorsComponent, serializedFloatsObjects) == 0x104, "layout");
+static_assert(offsetof(UWTACFactorsComponent, targetFloatsCount) == 0x108, "layout");
 static_assert(offsetof(UWTACFactorsComponent, allocated) == 0x128, "layout");
 static_assert(offsetof(UWTACFactorsComponent, atmosphereSunReflections) == 0x14c, "layout");
 static_assert(offsetof(UWTACFactorsComponent, sunPower) == 0x150, "layout");

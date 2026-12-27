@@ -7,3 +7,4 @@
     void SetRainValue(float value);
     void SetCloudsLevel(float value);
     void SetSunRaysAngle(float value);
+    void Reinitialize();
