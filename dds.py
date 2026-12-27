@@ -7,6 +7,7 @@
   python dds.py new ADDR         create the source file to edit
   python dds.py check ADDR       compile it and compare it with the game
   python dds.py class NAME       list the functions of a class
+  python dds.py field OFFSET     which classes have a known field there
   python dds.py verify           re-check every solved function
   python dds.py verify --ci      the same without the game (checks code bytes only)
 """
@@ -152,7 +153,9 @@ def masked_hash(code, fields):
     return hashlib.sha256(b).hexdigest()
 
 
-def describe(game, funcs, va):
+def describe(game, funcs, va, ours=None):
+    if ours and va in ours:
+        return f"{ours[va]} (our name, not the game's)"
     if va in funcs:
         return funcs[va]["name"] or f"sub_{va:x}"
     raw = game.read(va, 160)
@@ -183,14 +186,14 @@ def constants(game, code, va, fields):
             if ins.address - va <= off < ins.address - va + ins.size for c in [constant(game, ins, target)] if c}
 
 
-def show_lines(game, funcs, code, va, fields=None):
+def show_lines(game, funcs, code, va, fields=None, ours=None):
     fields = address_fields(code, va) if fields is None else fields
     lines = []
     for ins in disasm(code, va):
         note = ""
         for off, target in fields.items():
             if ins.address - va <= off < ins.address - va + ins.size:
-                note = f"   ; 0x{target:x} {constant(game, ins, target) or describe(game, funcs, target)}"
+                note = f"   ; 0x{target:x} {constant(game, ins, target) or describe(game, funcs, target, ours)}"
         lines.append(f"  +{ins.address - va:03x}  {ins.mnemonic:8}{ins.op_str}{note}")
     return lines
 
@@ -546,6 +549,33 @@ def twins(funcs, va):
                   and (f["kind"], f["sha256"], f["size"]) == ("game", r["sha256"], r["size"]))
 
 
+def chosen_names(funcs):
+    """{address: name} that solved files give to what functions.csv has no name for."""
+    out = {}
+    for p in solved_files():
+        try:
+            va, name, uses = header(p.read_text("utf-8-sig"))
+        except (SystemExit, UnicodeDecodeError):
+            continue  # 'verify' reports it
+        for label, addr in [(name, va), *uses.items()]:
+            if not funcs.get(addr, {}).get("name"):
+                out.setdefault(addr, label)
+    return out
+
+
+def callers(game, funcs, targets):
+    """{target: the listed functions that refer to it}."""
+    near = {t - n for t in targets for n in (0, 1, 2, 4)}  # up to 4 bytes of the instruction can follow the address
+    found = {t: [] for t in targets}
+    for va, f in funcs.items():
+        code = game.read(va, int(f["size"]))
+        # Disassembling everything takes over a second: first see whether any four bytes lead to a target.
+        if any(va + i + 4 + int.from_bytes(code[i:i + 4], "little", signed=True) in near for i in range(len(code) - 3)):
+            for t in found.keys() & address_fields(code, va).values():
+                found[t].append(va)
+    return found
+
+
 def print_twins(funcs, va):
     t = twins(funcs, va)
     if t:
@@ -655,17 +685,33 @@ def worked_out_size(code, va):
     return None
 
 
+def first_piece(game, start, unwind):
+    """A long function has several entries in the exe's table; the later ones lead back to the first."""
+    while True:
+        info = game.read(BASE + unwind, 4)
+        if not info[0] >> 3 & 4:  # not chained
+            return start
+        start, _, unwind = struct.unpack("<III", game.read(BASE + unwind + 4 + 2 * (info[2] + 1 & ~1), 12))
+        start += BASE
+
+
 def outside(game, funcs, va):
     """A function that is not on our list, such as engine code."""
     rva, size = game.pdata
-    table = [(BASE + s, BASE + e) for s, e, _ in struct.iter_unpack("<III", game.read(BASE + rva, size - size % 12))]
-    known = table + [(v, v + int(r["size"])) for v, r in funcs.items()]
+    table = [(BASE + s, BASE + e, u) for s, e, u in struct.iter_unpack("<III", game.read(BASE + rva, size - size % 12))]
+    known = [(s, e) for s, e, _ in table] + [(v, v + int(r["size"])) for v, r in funcs.items()]
     for start, end in known:
         if start < va < end:
             die(f"0x{va:x} is in the middle of the function at 0x{start:x}; show that one")
-    for start, end in table:
+    for i, (start, end, unwind) in enumerate(table):
         if start == va:
-            return {"size": end - start, "name": "(not on our list; its start only, if it is a long function)"}
+            first = first_piece(game, start, unwind)
+            for s, e, u in table[i + 1:]:
+                if s != end or first_piece(game, s, u) != first:
+                    break
+                end = e
+            what = "size from the exe's table" if first == va else f"a piece of the function at 0x{first:x}"
+            return {"size": end - start, "name": f"(not on our list; {what})"}
     vsize, start, raw, _ = game.secs[0]  # the code
     if not BASE + start <= va < BASE + start + min(vsize, raw):
         return None
@@ -679,17 +725,20 @@ def outside(game, funcs, va):
 
 def cmd_show(a):
     funcs, game = functions(), load_game()
-    r = funcs.get(a.addr) or outside(game, funcs, a.addr)
-    if not r:
-        die("no function known at that address")
-    print(f"0x{a.addr:x}  {r['size']} bytes  {r['name'] or '(no name known)'}")
-    print("\n".join(show_lines(game, funcs, game.read(a.addr, int(r["size"])), a.addr)))
-    print_twins(funcs, a.addr)
-    if a.callers:
-        print("used by:")
-        for va, f in funcs.items():
-            if a.addr in address_fields(game.read(va, int(f["size"])), va).values():
-                print(f"  0x{va:x} {f['name']}")
+    ours = chosen_names(funcs)
+    rows = {va: funcs.get(va) or outside(game, funcs, va) or die(f"no function known at 0x{va:x}") for va in a.addr}
+    used = callers(game, funcs, rows) if a.callers else {}
+    for i, (va, r) in enumerate(rows.items()):
+        name = r["name"] or "(no name known)"
+        if va in ours:
+            name += "  " + describe(game, funcs, va, ours)
+        print(("\n" if i else "") + f"0x{va:x}  {r['size']} bytes  {name}")
+        print("\n".join(show_lines(game, funcs, game.read(va, int(r["size"])), va, ours=ours)))
+        print_twins(funcs, va)
+        if a.callers:
+            print("used by:")
+            for v in used[va]:
+                print(f"  0x{v:x} {funcs[v]['name']}")
 
 
 def cmd_new(a):
@@ -705,11 +754,13 @@ def cmd_new(a):
     fields = address_fields(code, a.addr)
     values = {fields[o] for o in constants(game, code, a.addr, fields)}
     targets = sorted(set(fields.values()) - values)
-    notes = "".join(f"// target 0x{t:x} {describe(game, funcs, t)}\n" for t in targets)
-    name = r["name"] or "RenameMe"
+    ours = chosen_names(funcs)
+    notes = "".join(f"// target 0x{t:x} {describe(game, funcs, t, ours)}\n" for t in targets)
+    name = r["name"] or ours.get(a.addr) or "RenameMe"
+    own = "// The name is ours, from another solved file, not the game's.\n" if a.addr in ours else ""
     cls = name.rpartition("::")[0]
     include = f"types/{cls}.h" if (SRC / "include" / "types" / f"{cls}.h").exists() else "core.h"
-    path.write_text(f"// address: 0x{a.addr:x}\n// name: {name}\n"
+    path.write_text(f"// address: 0x{a.addr:x}\n// name: {name}\n{own}"
                     + (f"//\n// Things this function touches. Turn each one you declare yourself into a line like\n"
                        f"//   uses: TheName = 0x...\n// and delete the rest.\n{notes}" if notes else "")
                     + f"#include \"{include}\"\n\nvoid {name}()\n{{\n}}\n", "utf-8", newline="\n")
@@ -798,6 +849,22 @@ def cmd_class(a):
           + (f"; {left} generated ones left out" if left else ""))
 
 
+def cmd_field(a):
+    fields, blank = [], []
+    for p in sorted((SRC / "include" / "types").glob("*.h")):
+        text = p.read_text("utf-8-sig")
+        # shortcut: only a field that starts there; finding a member inside one (a TArray's Num) needs field sizes.
+        fields += [f"{p.stem}  {m[1]}  {m[2].rstrip(', ')}".rstrip()
+                   for m in re.finditer(r"^ +(?!uint8 unknown_)([^;\n]+;) *// *(.*?)0x([0-9a-f]+) *$", text, re.M)
+                   if int(m[3], 16) == a.offset]
+        if any(0 <= a.offset - int(start, 16) < int(size, 16)
+               for start, size in re.findall(r"unknown_([0-9a-f]+)\[0x([0-9a-f]+)\]", text)):
+            blank.append(p.stem)
+    print("\n".join(fields) or f"no known field starts at 0x{a.offset:x}")
+    if blank:
+        print("only unknown_ bytes there: " + (", ".join(blank) if len(blank) <= 8 else f"{len(blank)} classes"))
+
+
 def main():
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")
@@ -808,12 +875,13 @@ def main():
     s = sub.add_parser("next"); s.set_defaults(fn=cmd_next)
     s.add_argument("--count", type=int, default=8)
     s.add_argument("--min", type=int, default=0); s.add_argument("--max", type=int, default=1 << 30)
-    s = sub.add_parser("show"); s.add_argument("addr", **addr)
+    s = sub.add_parser("show"); s.add_argument("addr", nargs="+", **addr)
     s.add_argument("--callers", action="store_true"); s.set_defaults(fn=cmd_show)
     s = sub.add_parser("new"); s.add_argument("addr", **addr); s.set_defaults(fn=cmd_new)
     s = sub.add_parser("check"); s.add_argument("addr", **addr); s.set_defaults(fn=cmd_check)
     s = sub.add_parser("verify"); s.add_argument("--ci", action="store_true"); s.set_defaults(fn=cmd_verify)
     s = sub.add_parser("class"); s.add_argument("name"); s.set_defaults(fn=cmd_class)
+    s = sub.add_parser("field"); s.add_argument("offset", **addr); s.set_defaults(fn=cmd_field)
     a = p.parse_args()
     return a.fn(a) or 0
 

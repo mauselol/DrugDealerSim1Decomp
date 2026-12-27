@@ -413,7 +413,7 @@ class Checker(unittest.TestCase):
                 mock.patch.object(dds, "show_lines", return_value=["  +000  ret"]), \
                 mock.patch.object(dds, "solved_files", return_value=[]), \
                 redirect_stdout(out):
-            dds.cmd_show(mock.Mock(addr=0x100, callers=False))
+            dds.cmd_show(mock.Mock(addr=[0x100], callers=False))
         text = out.getvalue()
         self.assertIn("twins with no file yet:", text)
         self.assertIn("0x200", text)
@@ -432,10 +432,10 @@ class Checker(unittest.TestCase):
     def test_show_small_engine_function(self):
         out = io.StringIO()
         with redirect_stdout(out):
-            dds.cmd_show(mock.Mock(addr=0x140748810, callers=False))
+            dds.cmd_show(mock.Mock(addr=[0x140748810], callers=False))
         self.assertIn("worked out", out.getvalue())
         with self.assertRaisesRegex(SystemExit, "middle of the function at 0x14047b0d0"):
-            dds.cmd_show(mock.Mock(addr=0x14047b0d1, callers=False))
+            dds.cmd_show(mock.Mock(addr=[0x14047b0d1], callers=False))
 
     @unittest.skipUnless(GAME, "needs the game")
     def test_instructions_are_counted(self):
@@ -687,6 +687,123 @@ class Checker(unittest.TestCase):
         for va, r in dds.functions().items():
             code = GAME.read(va, int(r["size"]))
             self.assertEqual(dds.masked_hash(code, dds.address_fields(code, va)), r["sha256"], hex(va))
+
+    def test_range_for_over_tarray(self):
+        """'for (const T& x : list)' compiles, and leaves nothing that 'check' would refuse."""
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "a.cpp"
+            f.write_text('#include "core.h"\n'
+                         "int32 T(TArray<int32>& a, const TArray<int32>& b)\n"
+                         "{\n    int32 n = 0;\n    for (const int32& x : a) n += x;\n"
+                         "    for (const int32& x : b) n ^= x;\n    return n;\n}\n", "utf-8")
+            ok, out = dds.compile_file(f, Path(tmp) / "a.obj")
+            self.assertTrue(ok, out)
+            syms = dds.Obj(Path(tmp) / "a.obj").syms.values()
+        self.assertEqual([dds.plain(s[0]) for s in syms if s[2] > 0 and s[3] == 0x20 and s[4] == 2], ["T"])
+
+    def test_long_engine_function_is_shown_whole(self):
+        plain = bytes([1, 0, 0, 0])
+
+        def chained(begin, end, unwind):  # one unwind code, so two bytes of padding before the parent's entry
+            return bytes([0x21, 0, 1, 0, 0, 0, 0, 0]) + dds.struct.pack("<III", begin, end, unwind)
+
+        rows = [(0x2000, 0x2010, 0x3000), (0x2010, 0x2030, 0x3100), (0x2030, 0x2040, 0x3200), (0x2040, 0x2050, 0x3000)]
+        memory = {0x1000: b"".join(dds.struct.pack("<III", *r) for r in rows), 0x3000: plain,
+                  0x3100: chained(*rows[0]), 0x3200: chained(*rows[1])}
+
+        class Fake:
+            pdata = (0x1000, 12 * len(rows))
+
+            def read(self, at, size):
+                for start, b in memory.items():
+                    if start <= at - dds.BASE < start + len(b):
+                        return b[at - dds.BASE - start:][:size]
+
+        size = lambda va: dds.outside(Fake(), {}, dds.BASE + va)
+        self.assertEqual(size(0x2000)["size"], 0x40)
+        self.assertEqual(size(0x2040)["size"], 0x10)
+        self.assertEqual(size(0x2010)["size"], 0x30)
+        self.assertIn("a piece of the function at 0x140002000", size(0x2010)["name"])
+        with self.assertRaisesRegex(SystemExit, "middle of the function at 0x140002000"):
+            size(0x2004)
+
+    def memory(self, blocks):
+        """A game holding the given bytes."""
+        game = mock.Mock(secs=[(0, 0, 0, 0), (0, 0, 0, 0)])
+        game.read.side_effect = lambda at, size: next(
+            (b[at - va:at - va + size] for va, b in blocks.items() if va <= at < va + len(b)), bytes(size))
+        return game
+
+    def test_callers_of_several_addresses_in_one_scan(self):
+        target, engine = 0x140009000, 0x14000a000
+
+        def code(va, before, after, to):
+            return before + (to - (va + len(before) + 4 + len(after))).to_bytes(4, "little", signed=True) + after
+
+        blocks = {va: code(va, bytes.fromhex(before), bytes.fromhex(after), to) for va, before, after, to in (
+            (0x140001000, "e8", "", target),                # call
+            (0x140002000, "833d", "01", target),            # cmp dword [rip], imm8
+            (0x140003000, "f605", "01", target),            # test byte [rip], imm8
+            (0x140004000, "c705", "01000000", target),      # mov dword [rip], imm32
+            (0x140005000, "e8", "", engine),
+            (0x140006000, "b8", "", target))}               # mov eax, number: the bytes fit but it is no reference
+        funcs = {va: {"address": hex(va), "size": str(len(b)), "name": f"f{va:x}", "kind": "glue"}
+                 for va, b in blocks.items()}
+        game = self.memory(blocks)
+        self.assertEqual(dds.callers(game, funcs, [target, engine]),
+                         {target: [0x140001000, 0x140002000, 0x140003000, 0x140004000], engine: [0x140005000]})
+
+        out = io.StringIO()
+        with mock.patch.object(dds, "functions", return_value=funcs), mock.patch.object(dds, "load_game", return_value=game), \
+                mock.patch.object(dds, "solved_files", return_value=[]), \
+                mock.patch.object(dds, "callers", wraps=dds.callers) as scan, redirect_stdout(out):
+            dds.cmd_show(mock.Mock(addr=[0x140001000, 0x140005000], callers=True))
+        self.assertEqual(scan.call_count, 1)
+        self.assertEqual(out.getvalue().count("used by:"), 2)
+        self.assertIn("0x140005000  5 bytes  f140005000", out.getvalue())
+
+    def test_names_we_chose_are_shown_as_ours(self):
+        here, there, known = 0x140001000, 0x140002000, 0x140003000
+        call = b"\xe8" + (there - (here + 5)).to_bytes(4, "little", signed=True)
+        funcs = {va: {"address": hex(va), "size": "5", "name": name, "kind": "glue"}
+                 for va, name in ((here, ""), (there, ""), (known, "A::f"))}
+        game = self.memory({here: call, there: call})
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "src"
+            (src / "game").mkdir(parents=True)
+            (src / "game" / "1.cpp").write_text(
+                "// address: 0x1\n// name: Mine\n// uses: Say = 0x140002000\n// uses: A::f = 0x140003000\n", "utf-8")
+            with mock.patch.object(dds, "SRC", src), mock.patch.object(dds, "ROOT", Path(tmp)), \
+                    mock.patch.object(dds, "functions", return_value=funcs), \
+                    mock.patch.object(dds, "load_game", return_value=game), redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(dds.chosen_names(funcs), {1: "Mine", there: "Say"})
+                dds.cmd_show(mock.Mock(addr=[here], callers=False))
+                dds.cmd_new(mock.Mock(addr=here))
+                dds.cmd_new(mock.Mock(addr=there))
+            caller = (src / "game" / f"{here:x}.cpp").read_text("utf-8")
+            own = (src / "game" / f"{there:x}.cpp").read_text("utf-8")
+        self.assertIn("; 0x140002000 Say (our name, not the game's)", out.getvalue())
+        self.assertIn("// target 0x140002000 Say (our name, not the game's)\n", caller)
+        self.assertIn("// name: Say\n// The name is ours", own)
+        self.assertEqual(dds.header(own)[:2], (there, "Say"))
+
+    def test_field_finds_known_fields_by_offset(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            types = Path(tmp) / "include" / "types"
+            types.mkdir(parents=True)
+            (types / "AOne.h").write_text("class AOne {\n    uint8 unknown_000[0x654];\n"
+                                          "    int32 counter;    // 0x654\n};\n", "utf-8")
+            (types / "ATwo.h").write_text("class ATwo {\n    uint8 unknown_000[0x700];\n"
+                                          "    uint8 set_raw[0x50];  // TSet<int>, 0x700\n};\n", "utf-8")
+            with mock.patch.object(dds, "SRC", Path(tmp)):
+                def field(offset):
+                    with redirect_stdout(io.StringIO()) as out:
+                        dds.cmd_field(mock.Mock(offset=offset))
+                    return out.getvalue().splitlines()
+
+                self.assertEqual(field(0x654), ["AOne  int32 counter;", "only unknown_ bytes there: ATwo"])
+                self.assertEqual(field(0x700), ["ATwo  uint8 set_raw[0x50];  TSet<int>"])
+                self.assertEqual(field(0x800), ["no known field starts at 0x800"])
 
 
 if __name__ == "__main__":

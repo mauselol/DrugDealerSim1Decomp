@@ -20,11 +20,12 @@ Windows only. Run them in the project folder. Addresses look like `0x14047d610`.
 |---|---|
 | `python dds.py setup` | Once per PC: finds the game, downloads the compiler, tests both |
 | `python dds.py next --min 30 --max 90` | Suggests functions of that size in bytes that have no file yet |
-| `python dds.py show ADDR` | The game's code for a function, also for engine functions it calls |
+| `python dds.py show ADDR` | The game's code for a function, also for engine functions it calls; takes several |
 | `python dds.py show ADDR --callers` | The same, plus the listed functions that refer to it |
 | `python dds.py new ADDR` | Creates `src/game/<address>.cpp` |
 | `python dds.py check ADDR` | Compiles your file and compares it with the game |
 | `python dds.py class NAME` | Lists the functions of that class, without the generated ones |
+| `python dds.py field OFFSET` | Which classes have a known field at that offset |
 | `python dds.py verify` | Checks every file in `src/game`, the shared headers, and that names agree |
 
 If the game is not set up, run `setup`. If it cannot find the game, ask the user where the exe is
@@ -43,7 +44,8 @@ If the game is not set up, run `setup`. If it cannot find the game, ask the user
    declarations of the same class. Before you write code, say in one sentence what the function does.
 4. **Create the file** with `new`. It is only a skeleton: fix the return type and arguments, replace `RenameMe` if it is
    there, and turn the `// target` notes you need into `// uses:` lines. Delete the other notes.
-5. **Declare it.** A method goes in `src/include/methods/<Class>.h` with the right return type, arguments and `static`.
+5. **Declare it.** A method goes in `src/include/methods/<Class>.h`, indented by four spaces, with the right return type,
+   arguments and `static`.
    A function that belongs to no class is declared in your `.cpp`. If the class's header in `types/` does not include a
    methods file, ask the user.
 6. **Write normal C++**, using the field names in `src/include/types/<Class>.h`.
