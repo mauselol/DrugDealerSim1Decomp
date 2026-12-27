@@ -1,8 +1,9 @@
 // address: 0x1404754c0
-// name: Unknown_1404754c0
-#include "core.h"
+// name: AHumanoidActor::GetTestInt
+#include "types/AHumanoidActor.h"
 
-int32 Unknown_1404754c0(const uint8* self)
+// The linker shares this code between several getters (GetTestInt, getCount, GetActorIndex).
+int32 AHumanoidActor::GetTestInt()
 {
-    return *(const int32*)(self + 0x328);
+    return testInt;
 }
