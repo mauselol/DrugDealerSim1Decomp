@@ -2,3 +2,5 @@
     void PureEffectInit();
     void ValidatePTRS();
     void OnPureEffectInit();
+    float GetCurrentDayTime();
+    void EffectTick(float deltaTime);

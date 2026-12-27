@@ -4,7 +4,9 @@
 
 class UAbsorbedSubstanceComp {
 public:
-    uint8 unknown_000[0xf0];
+    uint8 unknown_000[0x20];
+    void* outerPrivate;                                         // 0x020
+    uint8 unknown_028[0xc8];
     float takenTime;                                            // 0x0f0
     float tempCheckTime;                                        // 0x0f4
     float takenMass;                                            // 0x0f8
@@ -35,6 +37,7 @@ public:
 #include "methods/UAbsorbedSubstanceComp.h"
 };
 
+static_assert(offsetof(UAbsorbedSubstanceComp, outerPrivate) == 0x20, "layout");
 static_assert(offsetof(UAbsorbedSubstanceComp, takenTime) == 0xf0, "layout");
 static_assert(offsetof(UAbsorbedSubstanceComp, tempCheckTime) == 0xf4, "layout");
 static_assert(offsetof(UAbsorbedSubstanceComp, takenMass) == 0xf8, "layout");

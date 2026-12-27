@@ -11,16 +11,24 @@ public:
     int32 targetFloatsCount;                                    // 0x108
     uint8 unknown_10c[0x1c];
     uint32 allocated;                                           // 0x128
-    uint8 unknown_12c[0x20];
+    uint8 unknown_12c[0x4];
+    float sunOrbitAngle;                                        // 0x130
+    float sunOrbitDistance;                                     // 0x134
+    float sunLumens;                                            // 0x138
+    float brightnessLevel;                                      // 0x13c
+    float moonOrbit;                                            // 0x140
+    uint8 unknown_144[0x4];
+    float orbitPhase;                                           // 0x148
     float atmosphereSunReflections;                             // 0x14c
     float sunPower;                                             // 0x150
     float starsIntensity;                                       // 0x154
     float rainValue;                                            // 0x158
     float cloudsLevel;                                          // 0x15c
     float sunRaysAngle;                                         // 0x160
-    uint8 unknown_164[0x1];
+    bool isRaining;                                             // 0x164
     bool fogState;                                              // 0x165
-    uint8 unknown_166[0x6];
+    uint8 unknown_166[0x2];
+    float fogLevel;                                             // 0x168
     bool sunVisibility;                                         // 0x16c
     uint8 unknown_16d[0x3];
 
@@ -32,12 +40,20 @@ static_assert(offsetof(UWTACFactorsComponent, saveT1) == 0x100, "layout");
 static_assert(offsetof(UWTACFactorsComponent, serializedFloatsObjects) == 0x104, "layout");
 static_assert(offsetof(UWTACFactorsComponent, targetFloatsCount) == 0x108, "layout");
 static_assert(offsetof(UWTACFactorsComponent, allocated) == 0x128, "layout");
+static_assert(offsetof(UWTACFactorsComponent, sunOrbitAngle) == 0x130, "layout");
+static_assert(offsetof(UWTACFactorsComponent, sunOrbitDistance) == 0x134, "layout");
+static_assert(offsetof(UWTACFactorsComponent, sunLumens) == 0x138, "layout");
+static_assert(offsetof(UWTACFactorsComponent, brightnessLevel) == 0x13c, "layout");
+static_assert(offsetof(UWTACFactorsComponent, moonOrbit) == 0x140, "layout");
+static_assert(offsetof(UWTACFactorsComponent, orbitPhase) == 0x148, "layout");
 static_assert(offsetof(UWTACFactorsComponent, atmosphereSunReflections) == 0x14c, "layout");
 static_assert(offsetof(UWTACFactorsComponent, sunPower) == 0x150, "layout");
 static_assert(offsetof(UWTACFactorsComponent, starsIntensity) == 0x154, "layout");
 static_assert(offsetof(UWTACFactorsComponent, rainValue) == 0x158, "layout");
 static_assert(offsetof(UWTACFactorsComponent, cloudsLevel) == 0x15c, "layout");
 static_assert(offsetof(UWTACFactorsComponent, sunRaysAngle) == 0x160, "layout");
+static_assert(offsetof(UWTACFactorsComponent, isRaining) == 0x164, "layout");
 static_assert(offsetof(UWTACFactorsComponent, fogState) == 0x165, "layout");
+static_assert(offsetof(UWTACFactorsComponent, fogLevel) == 0x168, "layout");
 static_assert(offsetof(UWTACFactorsComponent, sunVisibility) == 0x16c, "layout");
 static_assert(sizeof(UWTACFactorsComponent) == 0x170, "layout");

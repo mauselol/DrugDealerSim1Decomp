@@ -64,7 +64,8 @@ public:
     float LastDugDistance;                                      // 0x604
     float LastMoneyAmount;                                      // 0x608
     float LastEndRaidTime;                                      // 0x60c
-    uint8 unknown_610[0x20];
+    TArray<float> dugReportSteps;                               // 0x610
+    TArray<float> raidReportSteps;                              // 0x620
     int32 LastRaidConnectionLoss;                               // 0x630
     int32 LastRaidEntrancesLoss;                                // 0x634
     int32 LastRaidUpgradeLoss;                                  // 0x638
@@ -131,6 +132,8 @@ static_assert(offsetof(ATS_Manager, LastMoneyTake) == 0x600, "layout");
 static_assert(offsetof(ATS_Manager, LastDugDistance) == 0x604, "layout");
 static_assert(offsetof(ATS_Manager, LastMoneyAmount) == 0x608, "layout");
 static_assert(offsetof(ATS_Manager, LastEndRaidTime) == 0x60c, "layout");
+static_assert(offsetof(ATS_Manager, dugReportSteps) == 0x610, "layout");
+static_assert(offsetof(ATS_Manager, raidReportSteps) == 0x620, "layout");
 static_assert(offsetof(ATS_Manager, LastRaidConnectionLoss) == 0x630, "layout");
 static_assert(offsetof(ATS_Manager, LastRaidEntrancesLoss) == 0x634, "layout");
 static_assert(offsetof(ATS_Manager, LastRaidUpgradeLoss) == 0x638, "layout");
