@@ -10,3 +10,6 @@ __pycache__/
 *.uexp
 *.ubulk
 *.sav
+
+# The built leaderboard page (tools/make_leaderboard.py public)
+/public/

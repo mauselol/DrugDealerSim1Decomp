@@ -61,6 +61,9 @@ when the project moves to another game version. `python tools/make_headers.py "p
 adds the class headers that are missing under `src/include/` from a UE4SS header dump; run it when a new dump has
 new classes, and run `make_functions.py` again if it added any. Neither touches `core.h` or existing headers.
 
+The leaderboard page is built from `main` with `python tools/make_leaderboard.py public`: it writes
+`public/index.html`. It needs only Python and git, so a web host can run it on each push.
+
 ## Rules
 
 No game files, disassembly dumps or leaked source in the repository. You need your own copy of the game.
