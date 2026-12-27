@@ -6,6 +6,7 @@
   python dds.py show ADDR        read a function (add --callers to see who uses it)
   python dds.py new ADDR         create the source file to edit
   python dds.py check ADDR       compile it and compare it with the game
+  python dds.py save ADDR        keep an unfinished file in attempts/ for the next solver
   python dds.py class NAME       list the functions of a class
   python dds.py field OFFSET     which classes have a known field there
   python dds.py verify           re-check every solved function
@@ -315,8 +316,8 @@ def strip(text, strings=False):
     return text.replace("%:", "#")
 
 
-def tricks(text):
-    """What is refused in solved files and shared headers alike."""
+def tricks(text, missing_ok=False):
+    """What is refused in solved files, attempts and shared headers alike."""
     no_comments, bare = strip(text), strip(text, strings=True)
     bad = [f"{why}: '{m[0].strip()}'" for pat, why in BANNED for m in [re.search(pat, no_comments)] if m]
     # Without macros, a forbidden word cannot be hidden or assembled.
@@ -325,7 +326,7 @@ def tricks(text):
         bad.append(f"only #include and #pragma once/pack are allowed: '{m[0]}'")
     for name in re.findall(r"#\s*include\b[ \t]*([^\n]*)", no_comments):
         m = re.fullmatch(r'<intrin\.h>|"(core\.h|(?:types|methods)/\w+\.h)"', name.strip())
-        if not m or (m[1] and not (SRC / "include" / m[1]).is_file()):
+        if not m or (m[1] and not missing_ok and not (SRC / "include" / m[1]).is_file()):
             bad.append(f'only "core.h", "types/...", "methods/..." from src/include, or <intrin.h>: {name.strip()}')
     if re.search(r"\\[ \t\f\v]*$", text, re.M):
         bad.append("lines continued with a backslash")
@@ -399,6 +400,36 @@ def lint_headers():
     return out
 
 
+def attempts_dir():
+    return SRC.parent / "attempts"  # beside src, so nothing in src can include it
+
+
+def lint_attempts():
+    """attempts/ is not compiled into anything, but it is published like a solved file."""
+    out, funcs, folder = [], functions(), attempts_dir()
+    for f in sorted(folder.rglob("*")):
+        if f.is_dir():
+            continue
+        path = "attempts/" + f.relative_to(folder).as_posix()
+        if not re.fullmatch(r"attempts/[0-9a-f]+\.cpp", path):
+            out.append(f"{path}: REFUSED not expected here")
+            continue
+        try:
+            text = f.read_text("utf-8-sig")
+            va = header(text)[0]
+        except UnicodeDecodeError:
+            out.append(f"{path}: BAD FILE not UTF-8")
+            continue
+        except SystemExit as e:
+            out.append(f"{path}: BAD FILE {e}")
+            continue
+        if va not in funcs or f.stem != f"{va:x}":
+            out.append(f"{path}: BAD FILE the file must be called after its address, which is in functions.csv")
+        # A header that is gone only makes an attempt stale.
+        out += [f"{path}: REFUSED {b}" for b in tricks(text, missing_ok=True)]
+    return out
+
+
 def check_types():
     """All the class headers together must compile, also the ones no solved file uses yet."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -426,6 +457,8 @@ class Result:
     def __init__(self, status, detail="", lines=(), uses=None):
         self.status, self.detail, self.lines, self.uses = status, detail, list(lines), uses or {}
         self.warnings = []
+        # Only for a file that compiles but does not match, checked with the game: the higher 'score', the closer.
+        self.score, self.summary = None, ""
 
     @property
     def ok(self):
@@ -595,10 +628,19 @@ def compare(src, funcs, game, warnings):
         if got_rva != want_val:
             problems.append(f"+{off:x}: jump table reference points somewhere unexpected")
         struct.pack_into("<I", cand, off, want_val)
-    if bytes(cand) == want:
-        return Result("WRONG TARGET", "; ".join(problems)) if problems else Result("MATCH", uses=uses)
+    if bytes(cand) == want and not problems:
+        return Result("MATCH", uses=uses)
 
     a = show_lines(game, funcs, want, va, want_fields)
+
+    def scored(result, matching):
+        same = sum(x == y for x, y in zip(cand, want))
+        result.score = (matching, same, -abs(len(cand) - size), -len(problems))
+        result.summary = f"{same} of {size} bytes right, {matching} of {len(a)} instructions match"
+        return result
+
+    if bytes(cand) == want:
+        return scored(Result("WRONG TARGET", "; ".join(problems)), len(a))
     b = show_lines(game, funcs, bytes(cand), va, {o: want_fields[o] for o, _, _ in relocs if o in want_fields})
     bare = [re.sub(r"^  \+\w+", "", x) for x in a], [re.sub(r"^  \+\w+", "", x) for x in b]
     lines, matching = [], 0
@@ -609,9 +651,9 @@ def compare(src, funcs, game, warnings):
         else:
             lines += ["GAME  " + x for x in a[i1:i2]] + ["YOURS " + x for x in b[j1:j2]]
     same = sum(x == y for x, y in zip(cand, want))
-    return Result("DIFFERENT", f"{len(cand)} bytes, the game has {size}; {same} bytes in the right place, "
-                  f"{matching} of {len(a)} instructions match"
-                  + ("".join("\n  " + p for p in problems)), lines)
+    return scored(Result("DIFFERENT", f"{len(cand)} bytes, the game has {size}; {same} bytes in the right place, "
+                         f"{matching} of {len(a)} instructions match"
+                         + ("".join("\n  " + p for p in problems)), lines), matching)
 
 
 def undeclared(obj, relocs, uses):
@@ -642,6 +684,32 @@ def solved_files():
 
 def find_source(addr):
     return next((p for p in solved_files() if p.stem.lower() == f"{addr:x}"), None)
+
+
+def attempt_files():
+    return sorted(p for p in attempts_dir().glob("*.cpp") if re.fullmatch(r"[0-9a-f]+", p.stem))
+
+
+def find_attempt(addr):
+    return next((p for p in attempt_files() if p.stem == f"{addr:x}"), None)
+
+
+SCORE_LINE = re.compile(r"^// attempt:.*\n", re.M)
+
+
+def attempt_note(va, funcs, game):
+    """What 'show' says about a saved attempt. The score is measured now, not read from the file."""
+    p = find_attempt(va)
+    if not p:
+        return None
+    if lint_headers() or lint_attempts():  # nothing is compiled then
+        score = "not measured: run 'python dds.py verify'"
+    else:
+        r = check_file(p, funcs, game)
+        score = r.summary or ("matches" if r.ok else f"stale: {r.status}")
+        if r.status == "WRONG TARGET":
+            score += ", but a call, global, constant or name is wrong"
+    return f"attempt saved: attempts/{p.name} ({score}); 'new' starts from it"
 
 
 def twins(funcs, va):
@@ -770,7 +838,8 @@ def cmd_next(a):
     # A random pick from the easy end, so two people rarely start on the same one.
     pick = sorted(random.sample(todo[:max(60, a.count)], min(a.count, len(todo))), key=lambda r: int(r["size"]))
     for r in pick:
-        print(f"{r['address']}  {r['size']:>5} bytes  {r['name'] or '(no name known)'}")
+        mark = "  (attempt saved)" if find_attempt(int(r["address"], 16)) else ""
+        print(f"{r['address']}  {r['size']:>5} bytes  {r['name'] or '(no name known)'}{mark}")
     have = len(done & set(game))
     if skipped:
         print(f"\n{skipped} skipped because they are in open pull requests")
@@ -849,6 +918,9 @@ def cmd_show(a):
             name += "  " + describe(game, funcs, va, ours)
         print(("\n" if i else "") + f"0x{va:x}  {r['size']} bytes  {name}")
         print("\n".join(show_lines(game, funcs, game.read(va, int(r["size"])), va, ours=ours)))
+        note = attempt_note(va, funcs, game)
+        if note:
+            print(note)
         print_twins(funcs, va)
         if a.callers:
             print("used by:")
@@ -865,6 +937,11 @@ def cmd_new(a):
     r = funcs[a.addr]
     path = SRC / "game" / f"{a.addr:x}.cpp"
     path.parent.mkdir(parents=True, exist_ok=True)
+    kept = find_attempt(a.addr)
+    if kept:
+        path.write_text(SCORE_LINE.sub("", kept.read_text("utf-8-sig")), "utf-8", newline="\n")
+        print(f"created {path.relative_to(ROOT)} from the saved attempt attempts/{kept.name}")
+        return
     code = game.read(a.addr, int(r["size"]))
     fields = address_fields(code, a.addr)
     values = {fields[o] for o in constants(game, code, a.addr, fields)}
@@ -886,7 +963,7 @@ def cmd_new(a):
 
 def cmd_check(a):
     src = find_source(a.addr) or die("no source file yet. Run: python dds.py new ADDR")
-    headers = lint_headers()
+    headers = lint_headers() + lint_attempts()
     if headers:  # nothing is compiled: an error message could show what a bad header pulls in
         print("\n".join(headers))
         return 1
@@ -902,13 +979,45 @@ def cmd_check(a):
     return 0 if r.ok else 1
 
 
+def cmd_save(a):
+    src = find_source(a.addr) or die(f"no src/game/{a.addr:x}.cpp to save")
+    problems = lint_headers() + lint_attempts()
+    if problems:
+        print("\n".join(problems))
+        return 1
+    funcs, game = functions(), load_game()
+    r = check_file(src, funcs, game)
+    if r.ok:
+        die("not saved: it matches, so the function is solved. Keep the file in src/game")
+    if not r.score:
+        die(f"not saved: {r.status}: {r.detail}")
+    kept = attempts_dir() / f"{a.addr:x}.cpp"
+    name = f"attempts/{kept.name}"
+    if kept.exists():
+        old = check_file(kept, funcs, game)
+        if old.ok:
+            die(f"not saved: {name} already matches. Copy it to src/game and check it")
+        if old.score and r.score <= old.score:
+            print(f"kept the old attempt ({old.summary}): yours is not better ({r.summary}).\n"
+                  f"Your file is still src/game/{src.name}; delete it.")
+            return 1
+        print(f"yours is better ({r.summary}) than the old attempt "
+              f"({old.summary or 'stale: ' + old.status}); replacing it")
+    text = SCORE_LINE.sub("", src.read_text("utf-8-sig"))
+    text = re.sub(r"^// name:.*$", lambda m: f"{m[0]}\n// attempt: {r.summary}", text, count=1, flags=re.M)
+    kept.parent.mkdir(exist_ok=True)
+    kept.write_text(text, "utf-8", newline="\n")
+    src.unlink()
+    print(f"saved {name}: {r.summary}")
+
+
 def cmd_verify(a):
     funcs = functions()
     game = None if a.ci else load_game()
-    headers = lint_headers()
+    headers = lint_headers() + lint_attempts()
     if headers:
         print("\n".join(headers))
-        print(f"{len(headers)} problems in src; nothing was compiled")
+        print(f"{len(headers)} problems in src or attempts; nothing was compiled")
         return 1
     broken = check_types()
     files = solved_files()
@@ -934,6 +1043,17 @@ def cmd_verify(a):
     if len(set(good)) != len(good):
         bad.append(None)
         print("two files solve the same function")
+    # Attempts are only reported: they never count, and a header change may leave one behind.
+    for p in attempt_files():
+        if int(p.stem, 16) in good:
+            print(f"attempts/{p.name}: this function is solved now; delete the attempt")
+            continue
+        r = check_file(p, funcs, game)
+        if r.ok:
+            print(f"attempts/{p.name}: " + ("the code bytes match; check it with the game" if a.ci else
+                                            "it matches; move it to src/game"))
+        elif r.status not in ("DIFFERENT", "WRONG TARGET"):
+            print(f"attempts/{p.name}: stale, it no longer checks ({r.status}); not counted as a problem")
     listed = {va: r for va, r in funcs.items() if r["kind"] == "game"}
     good = [v for v in good if v in listed]
     size = sum(int(funcs[v]["size"]) for v in good)
@@ -994,6 +1114,7 @@ def main():
     s.add_argument("--callers", action="store_true"); s.set_defaults(fn=cmd_show)
     s = sub.add_parser("new"); s.add_argument("addr", **addr); s.set_defaults(fn=cmd_new)
     s = sub.add_parser("check"); s.add_argument("addr", **addr); s.set_defaults(fn=cmd_check)
+    s = sub.add_parser("save"); s.add_argument("addr", **addr); s.set_defaults(fn=cmd_save)
     s = sub.add_parser("verify"); s.add_argument("--ci", action="store_true"); s.set_defaults(fn=cmd_verify)
     s = sub.add_parser("class"); s.add_argument("name"); s.set_defaults(fn=cmd_class)
     s = sub.add_parser("field"); s.add_argument("offset", **addr); s.set_defaults(fn=cmd_field)

@@ -29,6 +29,7 @@ one yourself, type `/solve 0x14047d620`. Other agents that read `AGENTS.md` work
     python dds.py show ADDR         read the function
     python dds.py new ADDR          create the file to edit
     python dds.py check ADDR        compare it with the game
+    python dds.py save ADDR         not finished? keep it for the next solver
     python dds.py class NAME        list the functions of a class
     python dds.py field OFFSET      find known fields at an offset
 
@@ -52,6 +53,7 @@ The few functions already in `src/game` are there as examples, and the checker's
 |---|---|
 | `functions.csv` | every function we are after: address, size, fingerprint, name |
 | `src/game/<address>.cpp` | one solved function per file |
+| `attempts/<address>.cpp` | unfinished but close, to start from; not counted |
 | `src/include/types/` | the game's classes with real field names; you may name unknown parts |
 | `src/include/methods/` | method declarations, added as people solve them |
 | `dds.py` | the tool |
