@@ -93,10 +93,14 @@ void ABU_UpgradeLineActor::RefreshDetails()
 - Do not define globals in the file: declare them `extern`.
 - Names from `functions.csv` and `show` must be used exactly. If there is none, pick a name that says what the function
   does, or `Unknown_<address>` if you cannot tell.
-- Include only headers from `src/include`, or `<intrin.h>`.
+- Include only `"core.h"`, `"types/<Class>.h"`, `"methods/<Class>.h"`, or `<intrin.h>`.
 - The only other directives allowed are `#pragma once` and `#pragma pack`: no `#define`, no `#if`. Also refused:
-  lines continued with a backslash, raw strings, `_CRT_` macros, and `__declspec` other than `align`, `dllimport`,
-  `noalias`, `noinline`, `noreturn`, `nothrow`, `novtable` and `restrict`.
+  lines continued with a backslash, digraphs, trigraphs, raw strings, `_CRT_` macros, and `__declspec` other than
+  `align`, `dllimport`, `noalias`, `noinline`, `noreturn`, `nothrow`, `novtable` and `restrict`. Shared headers follow
+  the same rules.
+- A helper in your file must be `static inline` and really be inlined.
+- A float or double constant the game reads must be written as a value, not as an `extern` name.
+- Do not leave a `// uses:` line that the code does not use. One address has one name.
 
 ## Names and types: a match does not prove them
 
@@ -120,7 +124,8 @@ void ABU_UpgradeLineActor::RefreshDetails()
 | `src/include/core.h` | Only if a function really needs a missing Unreal type. Tell the user, because it affects every file |
 | `dds.py`, `tools/`, `tests/`, `functions.csv`, `.github/` | Never while solving. If the checker seems wrong, tell the user |
 
-Shared headers may not contain `#define` or `#undef` (only `core.h` may), and only `.h` files belong there.
+Shared headers may not contain `#define` or `#undef` (`core.h` keeps its one), and only `.h` files belong there.
+No other files belong anywhere under `src/`.
 
 ## Never
 
@@ -138,8 +143,8 @@ Follow *Submit* in `.agents/skills/solve/SKILL.md`. In short: `verify` shows 0 p
 `mauselol/DrugDealerSim1Decomp` with the addresses in the title. Keep pull requests small, and do not merge your own.
 Fill in the checklist in `.github/pull_request_template.md` only with what you really checked.
 
-GitHub's automatic check has no copy of the game: it compares code bytes, not constants or call targets. A green check
-there is not a full `MATCH`, so always run `verify` with the game first.
+GitHub's automatic check has no copy of the game: it compares code bytes, not constants, strings or call targets. A
+green check there is not a full `MATCH`, so always run `verify` with the game first.
 
 ## Reviewing pull requests (only when the project's owner asks)
 

@@ -47,11 +47,13 @@ void ABU_UpgradeLineActor::RefreshDetails()
 ```
 
 Every function or global you declare but don't define needs a `// uses:` line with its address in the game.
-The checker compares it with where the game really points. Constants and strings need no line; they are compared directly.
+The checker compares it with where the game really points. Constants and strings need no line; write their values in the
+code, and they are compared directly. GitHub's check has no game, so it compares no constants, strings or call targets.
 
 Known names, from `functions.csv` or `show`, must be used exactly. If a function has no known name, give it one that says what it does. If you can't tell, use `Unknown_<address>`.
 
-A small `static inline` helper in the same file is fine when the game's code was clearly built from one.
+A small `static inline` helper in the same file is fine when the game's code was clearly built from one. It must really be
+inlined.
 Globals are never defined in the file: declare them `extern` and add a `// uses:` line.
 `TArray` has only `.Data`, `.Num` and `.Max`; write `list.Data[i]`.
 

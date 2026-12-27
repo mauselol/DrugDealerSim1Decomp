@@ -16,6 +16,7 @@ and Drug Dealer Simulator (the first game) from Steam, build 21247724. No admin 
    25 MB, which means accepting the
    [Build Tools licence](https://visualstudio.microsoft.com/license-terms/vs2022-ga-diagnosticbuildtools/))
    and checks that everything works. Your game files are only read.
+   This needs Microsoft to keep offering compiler version 14.38 for download.
 
 ### With Antigravity or another AI agent
 
@@ -37,8 +38,8 @@ this for you: ask it to "submit it". On your first one, the automatic check wait
 Small pull requests are best. Look through the open ones first, so you don't solve the
 same function twice. For a big function, open an issue to say you are working on it.
 
-GitHub checks the code bytes by itself. It has no copy of the game, so it can't check constants and
-call targets. Before merging, a maintainer runs `python tools/review_pr.py NUMBER`, which checks everything, and reads the code.
+GitHub checks the code bytes by itself. It has no copy of the game, so it can't check constants,
+strings or call targets. Before merging, a maintainer runs `python tools/review_pr.py NUMBER`, which checks everything, and reads the code.
 
 The few functions already in `src/game` are there as examples, and the checker's own tests use them.
 

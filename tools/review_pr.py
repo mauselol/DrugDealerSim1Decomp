@@ -53,8 +53,13 @@ def main(what):
                 print(action, path)
                 if not ALLOWED.fullmatch(path) or mode != "100644":
                     problems.append(f"{path}: not a normal solved-function change, needs a careful look by hand")
-            for line in git("diff", "--cached", "-U0", base, "--", "src/include", cwd=tree).splitlines():
-                if re.match(r"-(?!--)\s*\S", line) and not re.match(r"-\s*uint8 unknown_\w+\[", line):
+                elif path.startswith("src/game/") and action != "A":
+                    problems.append(f"{path}: changes a solved file, needs a careful look by hand")
+            # --text: a NUL byte must not hide lines as "binary", whatever a .gitattributes says.
+            for line in git("diff", "--cached", "--text", "--no-ext-diff", "--no-textconv", "-U0", base, "--",
+                            "src/include", cwd=tree).splitlines():
+                if re.match(r"-(?!--)\s*\S", line) and not re.fullmatch(
+                        r"-\s*uint8 unknown_\w+\[\w+\];\s*(//.*)?", line):
                     problems.append(f"changes something already known: {line[1:].strip()}")
             if not problems:
                 dds.SRC = tree / "src"
