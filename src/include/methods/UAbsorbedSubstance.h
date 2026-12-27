@@ -8,3 +8,4 @@
     void DeepCopyPhysical(class UEB_Physical* source);
     void DeepCopyHealth(class UEB_BodyHealth* source);
     void DeepCopySpirit(class UEB_Spirit* source);
+    float GetPurityFactor();

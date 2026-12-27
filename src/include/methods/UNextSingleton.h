@@ -9,3 +9,4 @@
     void NoticeLoadRequest();
     void ReInitWTAC();
     void WTACStoreInSaveSpace();
+    bool ValidateWorld();

@@ -6,3 +6,7 @@
     static void CheckPrice(float offeredPrice, float basePrice, float factor, bool useBonus, bool& outAccepted,
                            bool& outFullAccept, float markup, float factorScale, float bonus);
     static float extrapolateTest(float unusedA, float unusedB, float value);
+    static class UNextSingleton* GetSingleton();
+    static class ASubstancesAndEffects* GetSAE();
+    static class AWorldTimeAndConditions* GetWTAC();
+    static bool CanSaveDependedInstancesInit();
