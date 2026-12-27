@@ -7,3 +7,4 @@
     void SetValueByIndex(int32 index, float value);
     float GetValueByHour(float hour, bool interpolate);
     void ClassInit();
+    int32 GetNextIndex(int32 index, int32 step);
