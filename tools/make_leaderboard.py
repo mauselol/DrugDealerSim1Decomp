@@ -263,10 +263,10 @@ def page(functions, total, total_bytes, all_sizes):
     number = ' class="n"'
     progress = (bar("Functions", len(functions), total)
                 + bar("Bytes", sum(f["size"] for f in functions), total_bytes))
-    sizes = table([("Size", ""), ("Solved", number), ("%", number)],
+    sizes = table([("Size in bytes", ""), ("Solved", number), ("%", number)],
                   [(label, f"{done:,} of {n:,}",
                     f'{done / n:.1%}'
-                    f'<div class="bar" role="progressbar" aria-label="{html.escape(label)} bytes solved" '
+                    f'<div class="bar" role="progressbar" aria-label="{html.escape(label)} bytes: functions solved" '
                     f'aria-valuemin="0" aria-valuemax="{n}" aria-valuenow="{done}">'
                     f'<i style="width:{done / n:.2%}"></i></div>')
                    for label, done, n in size_rows(functions, all_sizes)],
