@@ -242,6 +242,21 @@ def lint(text):
     return bad
 
 
+def lint_headers():
+    out = []
+    for f in sorted((SRC / "include").rglob("*")):
+        if f.is_dir():
+            continue
+        text = re.sub(r"//[^\n]*|/\*.*?\*/", " ", f.read_text("utf-8"), flags=re.S)
+        bad = [why for pat, why in BANNED if re.search(pat, text)]
+        if f.name != "core.h" and re.search(r"#\s*(define|undef)\b", text):
+            bad.append("macros in shared headers")
+        if f.suffix != ".h":
+            bad.append("only .h files belong here")
+        out += [f"{f.relative_to(SRC).as_posix()}: REFUSED {b}" for b in bad]
+    return out
+
+
 def compile_file(src, obj):
     sys.path.insert(0, str(ROOT / "tools"))
     import get_compiler
@@ -481,7 +496,10 @@ def cmd_verify(a):
         results = list(ex.map(lambda p: check_file(p, funcs, game), files))
     bad = [(p, r) for p, r in zip(files, results) if not r.ok]
     for p, r in bad:
-        print(f"{p.relative_to(ROOT).as_posix()}: {r.status} {r.detail}")
+        print(f"{p.relative_to(SRC).as_posix()}: {r.status} {r.detail}")
+    for line in lint_headers():
+        bad.append(None)
+        print(line)
     names = {}
     for p, r in zip(files, results):
         own = {header(p.read_text("utf-8"))[1]: int(p.stem, 16)} if r.ok else {}
