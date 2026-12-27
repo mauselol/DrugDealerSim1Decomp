@@ -11,3 +11,4 @@
     void WTACStoreInSaveSpace();
     bool ValidateWorld();
     void WTACRecover();
+    void TestCallFunction();

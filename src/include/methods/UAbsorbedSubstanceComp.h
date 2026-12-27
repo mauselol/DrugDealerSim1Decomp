@@ -11,3 +11,5 @@
     void MergeSpiritImpact(class UEB_Spirit* source, class ASubstancesAndEffects* sae, float factor);
     float GetPurityFactor();
     bool SubstanceHaveExcreted(float currentTime);
+    void MergePhysicalImpact(class UEB_Physical* source, class ASubstancesAndEffects* sae, float factor);
+    void MergePerceptionImpact(class UEB_Perception* source, class ASubstancesAndEffects* sae, float factor);

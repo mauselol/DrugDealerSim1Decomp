@@ -11,3 +11,5 @@
     int32 GetEntrenceInnerIndexByActor(class ATS_TunnelEntrence* const& entranceActor);
     void LogRaidAction(float timestamp, int32 typeIndex, int32 indexA, int32 indexB, float adtValue);
     int32 ReserveAndGetNextActorIndex();
+    void GlobalRaidStart(int32 entranceIndex, int32 raidLevel, float raidTime);
+    void StartDEARaid(int32 entranceIndex, int32 seekDeep, float raidTime);

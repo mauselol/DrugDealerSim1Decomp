@@ -8,3 +8,4 @@
     void ResetPuzzle(bool generateNew);
     float GetDifficultyMeta(int32 metaIndex);
     bool IsScrewDriverInUnlockZone();
+    void PushMouseInput(float delta);
