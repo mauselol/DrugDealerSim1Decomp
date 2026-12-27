@@ -1,1 +1,2 @@
 // Methods of ASeasonAstralProfile, declared here as people solve them. Included inside the class.
+    float GetSunriseTime();

@@ -10,3 +10,4 @@
     void ReInitWTAC();
     void WTACStoreInSaveSpace();
     bool ValidateWorld();
+    void WTACRecover();

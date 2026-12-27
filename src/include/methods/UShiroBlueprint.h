@@ -10,3 +10,4 @@
     static class ASubstancesAndEffects* GetSAE();
     static class AWorldTimeAndConditions* GetWTAC();
     static bool CanSaveDependedInstancesInit();
+    static void testReferences(float& a, float& b, float& c, float& d);
