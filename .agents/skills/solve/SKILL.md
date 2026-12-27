@@ -7,8 +7,9 @@ description: Solve and submit functions of the Drug Dealer Simulator decompilati
 
 1. If `.local/config.json` is missing, run `python dds.py setup`. If there is no unfinished work, start from the
    latest version: `git switch main`, then `git pull https://github.com/mauselol/DrugDealerSim1Decomp.git main`.
-2. No address given? Run `python dds.py next` and take one. Prefer a named one. Skip any address in the title of an
-   open pull request at https://github.com/mauselol/DrugDealerSim1Decomp/pulls.
+2. No address given? Run `python dds.py next` and take one. Prefer a named one. `next` skips functions that are
+   already in an open pull request, but if it says it could not check them (or not all), check
+   https://github.com/mauselol/DrugDealerSim1Decomp/pulls yourself.
    `--min 30 --max 90` picks by size in bytes.
 3. `python dds.py show ADDR --callers`. Also `show` the small functions it calls.
 4. `python dds.py new ADDR` creates `src/game/<address>.cpp`.
