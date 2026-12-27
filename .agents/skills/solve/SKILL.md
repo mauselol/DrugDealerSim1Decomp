@@ -93,7 +93,8 @@ there. Use a bare offset only if no class fits, and say why in a comment.
 - Swapped blocks, `je` where the game has `jne`: turn the `if` around or return early the other way.
 - `jae` where the game has `jbe`: swap the sides of the comparison (`a >= b` becomes `b <= a`) or test the opposite.
 - Different registers or order: change the order of operands or statements, or add or remove a local variable.
-- `if (!(a >= b))` and `if (a < b)` compile differently for floats. Try both.
+- Floats are compiled with `/fp:fast`, like the game. `a < b`, `b > a` and `!(a >= b)` can compile differently: try all
+  three. A sum in the wrong order: build it up in a local with `+=`, one line per part.
 - Your loop became vector code but the game's did not: use `for (const T& x : list)`, not an index. If the game also
   tests `Num` before reading it again (`cmp [..], 1` / `jl`, then `movsxd`), put `if (list.Num < 1) return ...;`
   before the loop.

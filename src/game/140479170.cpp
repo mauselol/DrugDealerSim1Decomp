@@ -5,13 +5,16 @@
 
 float Lerp(float a, float b, float alpha);
 
+static inline float InverseLerpUnclamped(float from, float to, float value)
+{
+    if (from > to)
+        return 1.0f - (value - to) / (from - to);
+    return (value - from) / (to - from);
+}
+
 float AActiveSubstance::GetPurityFactorIn(float purity)
 {
-    float alpha;
-    if (goodPurityPoint < neutralPurityPoint)
-        alpha = 1.0f - (purity - goodPurityPoint) / (neutralPurityPoint - goodPurityPoint);
-    else
-        alpha = (purity - neutralPurityPoint) / (goodPurityPoint - neutralPurityPoint);
+    float alpha = InverseLerpUnclamped(neutralPurityPoint, goodPurityPoint, purity);
 
     pruityDebug = Lerp(1.0f, 2.0f, alpha);
     return pruityDebug;
