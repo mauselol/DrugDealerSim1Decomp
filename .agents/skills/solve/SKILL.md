@@ -81,7 +81,7 @@ field or `static_assert` that is already there.
 ## Getting from close to MATCH
 
 - Swapped blocks, `je` where the game has `jne`: turn the `if` around or return early the other way.
-- `jae` where the game has `jbe`: write the comparison the other way (`a >= b` or `b <= a`).
+- `jae` where the game has `jbe`: swap the sides of the comparison (`a >= b` becomes `b <= a`) or test the opposite.
 - Different registers or order: change the order of operands or statements, or add or remove a local variable.
 - `if (!(a >= b))` and `if (a < b)` compile differently for floats. Try both.
 - Your loop became vector code but the game's did not: loop with a pointer from `Data` to `Data + Num`.

@@ -37,9 +37,9 @@ BANNED = [
     (r"\b_{1,2}asm\b", "assembly is not C++"),
     (r"\b_{1,2}emit\b|\.byte\b", "raw bytes are not C++"),
     (r"#\s*pragma\s+(?!once\b|pack\b)|__pragma", "pragmas that steer the compiler"),
-    (r"\b(allocate|code_seg|naked)\b", "placing bytes by hand"),
+    (r"\b__declspec\s*\(\s*(allocate|code_seg|naked)\b", "placing bytes by hand"),
     (r"\b_(Read|Write|ReadWrite)Barrier\b", "barriers used to steer the compiler"),
-    (r"\b(undefined[1248]|[ui]Var\d+|p[a-z]?Var\d+|param_\d+|local_[0-9a-f]+|FUN_[0-9a-f]+)\b",
+    (r"\b(undefined[1248]|[ui]Var\d+|p[a-z]?Var\d+|param_\d+|local_[0-9a-f]*\d[0-9a-f]*|FUN_[0-9a-f]+)\b",
      "decompiler leftovers; give it a real name"),
     (r"#\s*include\s*[<\"](?!intrin\.h>|[\w/]+\.h\")",
      "only headers from src/include, or <intrin.h>"),
@@ -237,7 +237,7 @@ def lint(text):
     for m in re.finditer(r"\b(?:class|struct)\s+(\w+)\s*(?::[^{;]*)?\{", no_comments):
         if (SRC / "include" / "types" / f"{m[1]}.h").exists():
             bad.append(f"{m[1]} already exists: use #include \"types/{m[1]}.h\"")
-    if re.search(r"[A-Za-z]:[\\/]|[\w.]+@[\w.]+\.\w", text):
+    if re.search(r"\b[A-Za-z]:[\\/]|[\w.]+@[\w.]+\.\w", text):
         bad.append("remove local paths and e-mail addresses")
     return bad
 
@@ -438,11 +438,20 @@ def cmd_next(a):
     print(f"\n{len(done & set(game))} solved, {len(game) - len(done & set(game))} left. Read one with: python dds.py show ADDR")
 
 
+def outside(game, va):
+    """A function that is not on our list, such as engine code, from the exe's own table of functions."""
+    rva, size = game.pdata
+    for start, end, _ in struct.iter_unpack("<III", game.read(BASE + rva, size - size % 12)):
+        if BASE + start == va:
+            return {"size": end - start, "name": "(not on our list; its start only, if it is a long function)"}
+    return None
+
+
 def cmd_show(a):
     funcs, game = functions(), load_game()
-    if a.addr not in funcs:
-        die("that address is not in functions.csv")
-    r = funcs[a.addr]
+    r = funcs.get(a.addr) or outside(game, a.addr)
+    if not r:
+        die("no function known at that address")
     print(f"0x{a.addr:x}  {r['size']} bytes  {r['name'] or '(no name known)'}")
     print("\n".join(show_lines(game, funcs, game.read(a.addr, int(r["size"])), a.addr)))
     if a.callers:

@@ -24,7 +24,7 @@ one yourself, type `/solve 0x14047d620`. Other agents that read `AGENTS.md` work
 
 ### By hand
 
-    python dds.py next              suggestions, easiest first
+    python dds.py next              a few suggestions, small ones first
     python dds.py show ADDR         read the function
     python dds.py new ADDR          create the file to edit
     python dds.py check ADDR        compare it with the game
