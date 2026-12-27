@@ -2,10 +2,14 @@
 
   python -m unittest discover -s tests
 """
+import io
+import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -120,10 +124,309 @@ class Checker(unittest.TestCase):
             finally:
                 dds.SRC = old
 
+    def test_known_fields_cannot_be_hidden_in_comments(self):
+        sys.path.insert(0, str(ROOT / "tools"))
+        import review_pr
+        old = (dds.SRC / "include/types/ATimeProfile.h").read_text("utf-8")
+        field = next(x for x in old.splitlines() if "int32 iDay;" in x)
+        gap = next(x for x in old.splitlines() if "uint8 unknown_340[0x18];" in x)
+        good = old.replace(gap, "    int32 extraDays;  // 0x340\n    uint8 unknown_344[0x14];")
+        self.assertEqual(review_pr.lost_lines(old, good), [])
+        for new in (old.replace(field, "/*\n" + field + "\n*/\n    float iDay;"), old.replace(field, ""),
+                    old.replace(field, "//" + field)):
+            self.assertTrue(review_pr.lost_lines(old, new))
+
     def test_refused_tricks(self):
         for trick in ("__asm { ret }", "#pragma optimize(\"\", off)", "int uVar1;", "#include \"C:/x/y.h\"",
                       "class UDayConditionsLogger_UE { int x; };", "__declspec(allocate(\".text\")) int x;"):
             self.assertEqual(self.check(SIMPLE, ("int32 U", trick + "\nint32 U"), ci=True), "REFUSED", trick)
+
+    def test_tricks_in_every_spelling(self):
+        for trick in ('__declspec(noalias, allocate("x")) int x;', '__declspec( naked ) void f();',
+                      '__declspec\n(\n/* a */ naked\n) void f();', '_declspec(code_seg(".x")) void f();',
+                      '__declspec(/*)*/ allocate("x")) int x;', '__decl\\\nspec(naked) void f();',
+                      '%:pragma optimize("", on)', '#prag\\\nma optimize("", on)', '# /* a */ pragma optimize("", on)',
+                      '_Pragma("optimize(\\"\\", on)")', '__pragma(optimize("", on))',
+                      '#define P __prag##ma\nP(optimize("", on))', '%:define A 1', '#undef A',
+                      '__declspec(_CRT_CONCATENATE(na, ked)) void f();',
+                      'int a = 1\'000; __declspec(naked) void f(); char b = \'b\';',
+                      'const char* a = "/*";\n#pragma optimize("", on)\nconst char* b = "*/";',
+                      'const char* a = "//"; __pragma(optimize("", on))',
+                      'const char* a = R"(")"; __pragma(optimize("", on))'):
+            self.assertTrue(dds.lint(trick), trick)
+
+    def test_ordinary_code_is_not_refused(self):
+        for fine in ("int allocate; int naked; int local_a; int code_seg;", 'const char* u = "http://a/b";',
+                     "// see https://example.com/a", "__declspec(align(16)) int x;", "#pragma pack(push, 1)",
+                     "#pragma  once", "int a = 1'000'000; char c = '\"';", 'const char* s = "#define (";'):
+            self.assertEqual(dds.lint(fine), [], fine)
+
+    def test_warnings_are_kept_and_do_not_fail(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / f"{SIMPLE}.cpp"
+            f.write_text((dds.SRC / "game" / f"{SIMPLE}.cpp").read_text("utf-8")
+                         + "\nstatic inline int unused_warning(double d) { return d; }\n", "utf-8")
+            r = dds.check_file(f, dds.functions())
+        self.assertEqual(r.status, "MATCH")
+        self.assertIn("warning C4244", " ".join(r.warnings))
+        out = io.StringIO()
+        with mock.patch.object(dds, "find_source", return_value=f), mock.patch.object(dds, "load_game"), \
+                mock.patch.object(dds, "check_file", return_value=r), redirect_stdout(out):
+            self.assertEqual(dds.cmd_check(mock.Mock()), 0)
+        self.assertEqual(out.getvalue().splitlines(), ["MATCH", *r.warnings])
+
+    def test_next_does_not_claim_solved(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            dds.cmd_next(mock.Mock(min=0, max=1 << 30, count=1))
+        self.assertIn("5 have a file", out.getvalue())
+        self.assertNotIn("solved", out.getvalue())
+
+    def test_worked_out_size(self):
+        size = lambda hexes: dds.worked_out_size(bytes.fromhex(hexes), 0x1000)
+        self.assertEqual(size("31c0 c3 cccc"), 3)
+        self.assertEqual(size("85c9 7401 c3 31c0 c3 cc"), 8)          # a ret that a branch goes past
+        self.assertEqual(size("ffe0 cccc"), 2)                        # indirect tail call
+        self.assertEqual(size("e900100000 cccc"), 5)                  # tail call far away
+        self.assertEqual(size("eb02 ffc0 85c0 75fa c3 cc"), 9)        # loop entered in the middle
+        self.assertIsNone(size("9090"))
+        self.assertIsNone(size("cccc"))
+
+    @unittest.skipUnless(GAME, "needs the game")
+    def test_show_small_engine_function(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            dds.cmd_show(mock.Mock(addr=0x140748810, callers=False))
+        self.assertIn("worked out", out.getvalue())
+        with self.assertRaisesRegex(SystemExit, "middle of the function at 0x14047b0d0"):
+            dds.cmd_show(mock.Mock(addr=0x14047b0d1, callers=False))
+
+    @unittest.skipUnless(GAME, "needs the game")
+    def test_instructions_are_counted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / f"{SIMPLE}.cpp"
+            f.write_text((dds.SRC / "game" / f"{SIMPLE}.cpp").read_text("utf-8").replace(" * ", " + "), "utf-8")
+            r = dds.check_file(f, dds.functions(), GAME)
+        self.assertRegex(r.detail, r"\d+ of \d+ instructions match")
+
+    def test_more_hidden_directives(self):
+        for trick in ('%:pragma optimize("", on)', '??=pragma optimize("", on)', 'int a<:2:>;', 'int x = 1 ## 2;',
+                      '#define DestroyAllUpgrades(x) ProcessForLevel(x)', '#define BODY "body.inc"\n#include BODY',
+                      '#if 0\n#endif', '#include "body.inc"', '#include "C:/x.h"', '#include "../core.h"',
+                      '#include "stdio.h"', '#include <windows.h>', '#include "types/Nothing.h"',
+                      'int a; // x \\\nint b;', 'int a;\0', 'int x = ___MKID(na, ked);', 'int x = __MKID(na, ked);',
+                      'const char* a = R"(x)";'):
+            self.assertTrue(dds.lint(trick), repr(trick))
+        for fine in ('#include <intrin.h>', '#include "core.h"', '#include "types/ATimeProfile.h" // note',
+                     '#include "methods/ATimeProfile.h"', "template<class T> void f(TArray<::FName> a);"):
+            self.assertEqual(dds.lint(fine), [], fine)
+
+    def test_type_redefinition_in_disguise(self):
+        for trick in ("class __declspec(align(4)) UDayConditionsLogger_UE {", "class UDayConditionsLogger_UE final {",
+                      "struct alignas(8) UDayConditionsLogger_UE : public Base {", "union UDayConditionsLogger_UE {",
+                      "using UDayConditionsLogger_UE = Other;", "typedef Other UDayConditionsLogger_UE;"):
+            self.assertTrue(dds.lint(trick), trick)
+        self.assertEqual(dds.lint("void f(class UDayConditionsLogger_UE* p) { }\nclass UDayConditionsLogger_UE;"), [])
+
+    def test_shared_headers_get_the_same_rules(self):
+        old = dds.SRC
+        with tempfile.TemporaryDirectory() as tmp:
+            dds.SRC = Path(tmp)
+            try:
+                for path, content in (("include/methods/A.h", b"int a;\0"), ("include/methods/A.h", b"// a@b.com"),
+                                      ("include/methods/A.h", b"// C:\\x"), ("include/methods/A.h", b"\xff"),
+                                      ("include/methods/A.h", b'#include "C:/secret.txt"'),
+                                      ("include/core.h", dds.CORE_DEFINE.encode() + b"\n#define float double"),
+                                      ("include/types/core.h", dds.CORE_DEFINE.encode()),
+                                      ("include/intrin.h", b""), ("game/sub/x.cpp", b""), ("x.cpp", b""),
+                                      ("game/x.cpp", b"")):
+                    f = dds.SRC / path
+                    f.parent.mkdir(parents=True, exist_ok=True)
+                    f.write_bytes(content)
+                    self.assertTrue(dds.lint_headers(), (path, content))
+                    f.unlink()
+                (dds.SRC / "include" / "core.h").write_bytes(b"\xef\xbb\xbf" + dds.CORE_DEFINE.encode())
+                self.assertEqual(dds.lint_headers(), [])
+            finally:
+                dds.SRC = old
+
+    def simple(self):
+        return (dds.SRC / "game" / f"{SIMPLE}.cpp").read_text("utf-8")
+
+    def test_bom_is_fine_and_other_encodings_are_not(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / f"{SIMPLE}.cpp"
+            for content, status in ((b"\xef\xbb\xbf" + self.simple().encode(), "MATCH"),
+                                    (self.simple().encode("utf-16"), "BAD FILE"),
+                                    (self.simple().encode() + b"// \xff", "BAD FILE")):
+                f.write_bytes(content)
+                self.assertEqual(dds.check_file(f, dds.functions()).status, status)
+
+    def test_no_other_files_beside_the_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "core.h").write_text("#error beside", "utf-8")
+            (Path(tmp) / "types").mkdir()
+            (Path(tmp) / "types" / "UDayConditionsLogger_UE.h").write_text("#error beside", "utf-8")
+            f = Path(tmp) / f"{SIMPLE}.cpp"
+            f.write_text(self.simple(), "utf-8")
+            self.assertEqual(dds.check_file(f, dds.functions()).status, "MATCH")
+
+    def test_intrinsics_compile(self):
+        self.assertEqual(self.check(SIMPLE, ('#include "types/', '#include <intrin.h>\n#include "types/'), ci=True),
+                         "MATCH")
+
+    def test_other_functions_must_be_static_inline(self):
+        for extra in ("int Unrelated(int a) { return a; }", "inline int H(int a) { return a; }"):
+            text = self.simple() + "\n" + extra + "\nint keep = H(1);\n" * extra.startswith("inline")
+            self.assertEqual(self.source(SIMPLE, text + "\n", ci=True), "REFUSED", extra)
+
+    def test_helper_that_is_not_inlined(self):
+        text = (dds.SRC / "game" / f"{CALLS}.cpp").read_text("utf-8")
+        text = text.replace("// uses:", "// note:").replace(
+            "    ProcessForLevel(CurrentLevel);", "    Helper(this, CurrentLevel);").replace(
+            "\nvoid ABU", "\nstatic __declspec(noinline) void Helper(ABU_UpgradeLineActor*, int) "
+            "{ volatile int x = 0; }\nvoid ABU")
+        self.assertEqual(self.source(CALLS, text, ci=True), "WRONG TARGET")
+        if GAME:
+            self.assertEqual(self.source(CALLS, text), "WRONG TARGET")
+        ok = text.replace("__declspec(noinline) void", "inline void").replace("volatile int x = 0;", "").replace(
+            "    Helper(this, CurrentLevel);", "    Helper(this, CurrentLevel);\n    this->ProcessForLevel(CurrentLevel);"
+        ).replace("// note:", "// uses:")
+        self.assertEqual(self.source(CALLS, ok, ci=True), "MATCH")
+
+    def test_uses_lines(self):
+        line = "// uses: ABU_UpgradeLineActor::ProcessForLevel = 0x1404848c0"
+        self.assertEqual(self.check(CALLS, (line, "//   uses :   ABU_UpgradeLineActor::ProcessForLevel=0x1404848c0  "),
+                                    ci=True), "MATCH")
+        self.assertEqual(self.check(CALLS, (line, line + "\n" + line[:-1] + "1"), ci=True), "BAD FILE")
+        self.assertEqual(self.check(CALLS, (line, line + "\n// uses: Unused = 0x140000000"), ci=True), "WRONG TARGET")
+
+    def test_verify_refuses_two_names_for_one_address(self):
+        results = [dds.Result("MATCH", uses={"A": 1}), dds.Result("MATCH", uses={"B": 1})]
+        files = [dds.SRC / "game" / f"{a}.cpp" for a in (SIMPLE, CALLS)]
+        out = io.StringIO()
+        with mock.patch.object(dds, "solved_files", return_value=files), redirect_stdout(out), \
+                mock.patch.object(dds, "check_file", side_effect=lambda p, *_: results[files.index(p)]):
+            self.assertEqual(dds.cmd_verify(mock.Mock(ci=True)), 1)
+        self.assertIn("0x1 is B here but A elsewhere", out.getvalue())
+
+    def test_verify_compiles_every_type_header(self):
+        old = dds.SRC
+        with tempfile.TemporaryDirectory() as tmp:
+            dds.SRC = Path(tmp)
+            try:
+                (dds.SRC / "include" / "types").mkdir(parents=True)
+                (dds.SRC / "include" / "types" / "Nobody.h").write_text('static_assert(false, "layout");', "utf-8")
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    self.assertEqual(dds.cmd_verify(mock.Mock(ci=True)), 1)
+                self.assertIn("DOES NOT COMPILE", out.getvalue())
+            finally:
+                dds.SRC = old
+
+    def test_setup_tests_a_fixed_example(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = Path(tmp) / "game.exe"
+            exe.write_bytes(b"x")
+            with mock.patch.object(dds, "LOCAL", Path(tmp)), mock.patch.object(dds, "load_game"), \
+                    mock.patch.object(dds, "EXE_SHA", dds.hashlib.sha256(b"x").hexdigest()), \
+                    mock.patch.object(dds.subprocess, "run"), mock.patch.dict(sys.modules, get_compiler=mock.Mock()), \
+                    mock.patch.object(dds, "solved_files", return_value=[Path("0.cpp")]), \
+                    mock.patch.object(dds, "check_file") as check, redirect_stdout(io.StringIO()):
+                dds.cmd_setup(mock.Mock(exe=str(exe)))
+        self.assertEqual(check.call_args[0][0].name, f"{CONSTANT}.cpp")
+
+    @unittest.skipUnless(GAME, "needs the game")
+    def test_constant_behind_a_name_is_refused(self):
+        va = int(CONSTANT, 16)
+        code = GAME.read(va, int(dds.functions()[va]["size"]))
+        fields = dds.address_fields(code, va)
+        offset, value = next((o, c) for o, c in dds.constants(GAME, code, va, fields).items() if c.endswith("f"))
+        text = (dds.SRC / "game" / f"{CONSTANT}.cpp").read_text("utf-8")
+        self.assertIn("1.0f / 60.0f", text)
+        text = text.replace("1.0f / 60.0f", "PlayerHealth").replace(
+            "#include", f"// uses: PlayerHealth = 0x{fields[offset]:x}\n#include", 1).replace(
+            '"types/AWorldTimeAndConditions.h"\n', '"types/AWorldTimeAndConditions.h"\nextern const float PlayerHealth;\n')
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / f"{CONSTANT}.cpp"
+            f.write_text(text, "utf-8")
+            r = dds.check_file(f, dds.functions(), GAME)
+        self.assertEqual(r.status, "WRONG TARGET", r.detail)
+        self.assertIn("write the value", r.detail)
+
+    def fake_game(self, va, code, data):
+        """A game of one function and the memory it points at."""
+        class Fake:
+            secs = [(0, 0, 0, 0), (0x1000, 0x200000, 0x1000, 0)]
+
+            def read(self, at, size):
+                for start, b in ((va, code), *data):
+                    if start <= at and at + size <= start + len(b):
+                        return b[at - start:at - start + size]
+                return bytes(size)
+        return Fake()
+
+    def texts(self, body, at_target):
+        """check_file on a function that passes one text to another, against a game holding 'at_target'."""
+        va, target, callee = 0x140001000, 0x140002000, 0x140003000
+        source = (f"// address: 0x{va:x}\n// name: T\n// uses: Say = 0x{callee:x}\n#include \"core.h\"\n"
+                  + body)
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / f"{va:x}.cpp"
+            f.write_text(source, "utf-8")
+            ok, out = dds.compile_file(f, Path(tmp) / "a.obj")
+            self.assertTrue(ok, out)
+            obj = dds.Obj(Path(tmp) / "a.obj")
+            _, start, sec, _, _ = next(s for s in obj.syms.values() if dds.plain(s[0]) == "T" and s[2] > 0)
+            code = bytearray(obj.data(sec)[start:])
+            for off, sym, typ in obj.secs[sec - 1][3]:
+                to = callee if obj.syms[sym][2] == 0 else target
+                code[off:off + 4] = (to - (va + off + typ)).to_bytes(4, "little", signed=True)
+            row = {va: {"size": str(len(code)), "name": "", "sha256": ""}}
+            game = self.fake_game(va, bytes(code), [(target, at_target)])
+            return dds.check_file(f, row, game).status
+
+    def test_texts_must_be_whole(self):
+        wide = "extern void Say(const wchar_t*);\nvoid T() { Say(L\"Se\"); }\n"
+        narrow = "extern void Say(const char*);\nvoid T() { Say(\"S\"); }\n"
+        own = "extern void Say(const wchar_t*);\nstatic const wchar_t t[2] = {L'S', L'e'};\nvoid T() { Say(t); }\n"
+        longer = "Second\0".encode("utf-16-le")
+        self.assertEqual(self.texts(wide, "Se\0".encode("utf-16-le")), "MATCH")
+        self.assertEqual(self.texts(wide, longer), "WRONG TARGET")
+        self.assertEqual(self.texts(narrow, b"S\0\0\0\0\0\0\0"), "MATCH")
+        self.assertEqual(self.texts(narrow, longer), "WRONG TARGET")
+        self.assertEqual(self.texts(own, longer), "WRONG TARGET")
+
+    def test_review_of_a_pull_request(self):
+        sys.path.insert(0, str(ROOT / "tools"))
+        import review_pr
+
+        def git(*args):
+            subprocess.run(["git", "-C", tmp, "-c", "user.name=t", "-c", "user.email=t@localhost", *args],
+                           check=True, capture_output=True)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            header = Path(tmp) / "src" / "include" / "types" / "A.h"
+            solved = Path(tmp) / "src" / "game" / "1.cpp"
+            header.parent.mkdir(parents=True)
+            solved.parent.mkdir(parents=True)
+            header.write_bytes(b"    uint8 unknown_000[0x4];\n    int known;\n")
+            solved.write_bytes(b"int a;\n")
+            git("init", "-q", "-b", "main")
+            git("add", ".")
+            git("commit", "-qm", "base")
+            git("switch", "-qc", "pr")
+            header.write_bytes(b"    uint8 unknown_000[0x4];\n// \0\n")
+            solved.write_bytes(b"int b;\n")
+            git("commit", "-qam", "pr")
+            git("switch", "-q", "main")
+            out = io.StringIO()
+            with mock.patch.object(review_pr, "ROOT", Path(tmp)), mock.patch.object(review_pr, "REPO", tmp), \
+                    mock.patch.dict(review_pr.git.__kwdefaults__, cwd=Path(tmp)), redirect_stdout(out), \
+                    mock.patch.object(dds, "SRC", dds.SRC):
+                self.assertEqual(review_pr.main("pr"), 1)
+        self.assertIn("changes something already known: int known;", out.getvalue())
+        self.assertIn("src/game/1.cpp: changes a solved file", out.getvalue())
 
     def test_file_must_name_its_function(self):
         self.assertEqual(self.check(SIMPLE, ("GetValuesLength\n", "Other\n"), ci=True), "BAD FILE")

@@ -13,6 +13,7 @@ import argparse
 import csv
 import hashlib
 import json
+import os
 import random
 import re
 import struct
@@ -29,21 +30,28 @@ CSV = ROOT / "functions.csv"
 EXE_SHA = "304a6bcfa9d9cba5ac706618483eeb844fcef5a0fdfe76be91727c58f559ae17"
 EXE_REL = Path("steamapps/common/DrugDealerSimulator/DrugDealerSimulator/Binaries/Win64/"
                "DrugDealerSimulator-Win64-Shipping.exe")
-FLAGS = ["/nologo", "/c", "/O2", "/GS-", "/Gy", "/GR-", "/W3", "/std:c++14", "/Zc:inline-"]
+FLAGS = ["/nologo", "/c", "/O2", "/GS-", "/Gy", "/GR-", "/W3", "/std:c++14", "/Zc:inline-", "/utf-8"]
 BASE = 0x140000000
+# The only data a solved file may bring along is what the compiler makes from a value written in the code.
+CONSTANTS = ("??_C@", "__real@", "__xmm@", "__ymm@", "__zmm@", "__mask@")
+CORE_DEFINE = "#define offsetof(type, field) __builtin_offsetof(type, field)"
 
 # Things that force the compiler's hand or copy the answer instead of explaining it.
 BANNED = [
     (r"\b_{1,2}asm\b", "assembly is not C++"),
     (r"\b_{1,2}emit\b|\.byte\b", "raw bytes are not C++"),
-    (r"#\s*pragma\s+(?!once\b|pack\b)|__pragma", "pragmas that steer the compiler"),
-    (r"\b(allocate|code_seg|naked)\b", "placing bytes by hand"),
+    (r"#\s*pragma\b(?!\s*(once|pack)\b)|__pragma|\b_Pragma\b", "pragmas that steer the compiler"),
+    (r"\b(_CRT_\w+|_{2,3}MKID)\b", "compiler macros that can put a forbidden word together"),
     (r"\b_(Read|Write|ReadWrite)Barrier\b", "barriers used to steer the compiler"),
-    (r"\b(undefined[1248]|[ui]Var\d+|p[a-z]?Var\d+|param_\d+|local_[0-9a-f]+|FUN_[0-9a-f]+)\b",
+    (r"\b(undefined[1248]|[ui]Var\d+|p[a-z]?Var\d+|param_\d+|local_[0-9a-f]*\d[0-9a-f]*|FUN_[0-9a-f]+)\b",
      "decompiler leftovers; give it a real name"),
-    (r"#\s*include\s*[<\"](?!intrin\.h>|[\w/]+\.h\")",
-     "only headers from src/include, or <intrin.h>"),
 ]
+
+
+DECLSPECS = {"align", "dllimport", "noalias", "noinline", "noreturn", "nothrow", "novtable", "restrict"}
+# Comments, strings and characters; numbers and names are matched too, so that 1'000 does not open a character.
+TOKEN = re.compile(r"""(?P<comment>//[^\n]*|/\*.*?\*/)|(?P<text>"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')"""
+                   r"""|\.?\d(?:[eEpP][+-]|'?\w|\.)*|[^\W\d][\w$]*""", re.S)
 
 
 def die(msg):
@@ -166,6 +174,12 @@ def constant(game, ins, target):
     return ""
 
 
+def constants(game, code, va, fields):
+    """{offset of an address field: the value read there}, for reads of constants."""
+    return {off: c for ins in disasm(code, va) for off, target in fields.items()
+            if ins.address - va <= off < ins.address - va + ins.size for c in [constant(game, ins, target)] if c}
+
+
 def show_lines(game, funcs, code, va, fields=None):
     fields = address_fields(code, va) if fields is None else fields
     lines = []
@@ -226,35 +240,104 @@ def header(text):
     if not m or not n:
         die("the file must start with '// address: 0x...' and '// name: ...'")
     uses = {}
-    for name, addr in re.findall(r"^// uses:\s*(\S+)\s*=\s*(0x[0-9a-fA-F]+)\s*$", text, re.M):
-        uses[name] = int(addr, 16)
+    for use, addr in re.findall(r"^[ \t]*//[ \t]*uses[ \t]*:[ \t]*(\S+?)[ \t]*=[ \t]*(0x[0-9a-fA-F]+)[ \t]*$",
+                                text, re.M):
+        if uses.setdefault(use, int(addr, 16)) != int(addr, 16):
+            die(f"'// uses: {use}' is there twice with different addresses")
     return int(m[1], 16), n[1], uses
 
 
-def lint(text):
-    no_comments = re.sub(r"//[^\n]*|/\*.*?\*/", " ", text, flags=re.S)
+def strip_raw(text):
+    """The text without comments and strings, with '%:' left as written."""
+    return TOKEN.sub(lambda m: " " if m["comment"] else '""' if m["text"] else m[0], text)
+
+
+def strip(text, strings=False):
+    """The text without comments, and without what is inside strings if asked. '%:' is another way to write '#'."""
+    text = strip_raw(text) if strings else TOKEN.sub(lambda m: " " if m["comment"] else m[0], text)
+    return text.replace("%:", "#")
+
+
+def tricks(text):
+    """What is refused in solved files and shared headers alike."""
+    no_comments, bare = strip(text), strip(text, strings=True)
     bad = [f"{why}: '{m[0].strip()}'" for pat, why in BANNED for m in [re.search(pat, no_comments)] if m]
-    for m in re.finditer(r"\b(?:class|struct)\s+(\w+)\s*(?::[^{;]*)?\{", no_comments):
-        if (SRC / "include" / "types" / f"{m[1]}.h").exists():
-            bad.append(f"{m[1]} already exists: use #include \"types/{m[1]}.h\"")
-    if re.search(r"[A-Za-z]:[\\/]|[\w.]+@[\w.]+\.\w", text):
+    # Without macros, a forbidden word cannot be hidden or assembled.
+    m = re.search(r"#(?!\s*(include|pragma)\b)\s*\w*", bare)
+    if m:
+        bad.append(f"only #include and #pragma once/pack are allowed: '{m[0]}'")
+    for name in re.findall(r"#\s*include\b[ \t]*([^\n]*)", no_comments):
+        m = re.fullmatch(r'<intrin\.h>|"(core\.h|(?:types|methods)/\w+\.h)"', name.strip())
+        if not m or (m[1] and not (SRC / "include" / m[1]).is_file()):
+            bad.append(f'only "core.h", "types/...", "methods/..." from src/include, or <intrin.h>: {name.strip()}')
+    if re.search(r"\\[ \t\f\v]*$", text, re.M):
+        bad.append("lines continued with a backslash")
+    if "\0" in text:
+        bad.append("NUL bytes")
+    if re.search(r"\?\?[=/'()!<>-]", text) or re.search(r"<%|%>|<:(?!:)|(?<!:):>", bare) or "%:" in strip_raw(text):
+        bad.append("digraphs and trigraphs")
+    if re.search(r'\b(u8|u|U|L)?R"', bare):
+        bad.append("raw strings")
+    for m in re.finditer(r"\b_{1,2}declspec\b", bare):
+        depth, args = 0, ""
+        for c in bare[m.end():]:
+            depth += (c == "(") - (c == ")")
+            args += c
+            if depth <= 0 and not c.isspace():
+                break
+        other = sorted(set(re.findall(r"[A-Za-z_]\w*", args)) - DECLSPECS)
+        if other:
+            bad.append(f"placing bytes by hand: __declspec {', '.join(other)}")
+    if re.search(r"\b[A-Za-z]:[\\/]|[\w.]+@[\w.]+\.\w", text):
         bad.append("remove local paths and e-mail addresses")
     return bad
 
 
+def lint(text):
+    bad = tricks(text)
+    # Words that may stand between 'class' and the name are taken out first.
+    decl = re.sub(r"\b(_{1,2}declspec|alignas)\s*\((?:[^()]|\([^()]*\))*\)|\[\[.*?\]\]", " ",
+                  strip(text, strings=True))
+    for m in re.finditer(r"\b(?:class|struct|union|enum(?:\s+class|\s+struct)?)\s+(\w+)"
+                         r"(?:\s+(?:final|sealed|abstract))*\s*(?::(?!:)[^{;()]*)?\{"
+                         r"|\busing\s+(\w+)\s*=|\btypedef\b[^;{}]*?\b(\w+)\s*;", decl):
+        name = m[1] or m[2] or m[3]
+        if (SRC / "include" / "types" / f"{name}.h").exists():
+            bad.append(f"{name} already exists: use #include \"types/{name}.h\"")
+    return bad
+
+
 def lint_headers():
+    """Every file under src is where it belongs, and the shared headers follow the rules."""
     out = []
-    for f in sorted((SRC / "include").rglob("*")):
+    for f in sorted(SRC.rglob("*")):
         if f.is_dir():
             continue
-        text = re.sub(r"//[^\n]*|/\*.*?\*/", " ", f.read_text("utf-8"), flags=re.S)
-        bad = [why for pat, why in BANNED if re.search(pat, text)]
-        if f.name != "core.h" and re.search(r"#\s*(define|undef)\b", text):
-            bad.append("macros in shared headers")
-        if f.suffix != ".h":
-            bad.append("only .h files belong here")
-        out += [f"{f.relative_to(SRC).as_posix()}: REFUSED {b}" for b in bad]
+        path = f.relative_to(SRC).as_posix()
+        if re.fullmatch(r"game/[0-9a-f]+\.cpp", path):
+            continue  # checked one by one
+        if not re.fullmatch(r"include/(core\.h|(types|methods)/(?!core\.h)[A-Za-z_]\w*\.h)", path):
+            out.append(f"{path}: REFUSED not expected here")
+            continue
+        try:
+            text = f.read_text("utf-8-sig")
+        except UnicodeDecodeError:
+            out.append(f"{path}: BAD FILE not UTF-8")
+            continue
+        if path == "include/core.h":
+            text = text.replace(CORE_DEFINE, "", 1)
+        out += [f"{path}: REFUSED {b}" for b in tricks(text)]
     return out
+
+
+def check_types():
+    """All the class headers together must compile, also the ones no solved file uses yet."""
+    with tempfile.TemporaryDirectory() as tmp:
+        src = Path(tmp) / "all_types.cpp"
+        src.write_text("".join(f'#include "types/{p.name}"\n' for p in sorted((SRC / "include/types").glob("*.h"))),
+                       "utf-8")
+        ok, out = compile_file(src, Path(tmp) / "a.obj")
+    return None if ok else out
 
 
 def compile_file(src, obj):
@@ -265,6 +348,7 @@ def compile_file(src, obj):
         die("compiler not installed. Run: python dds.py setup")
     inc = cl.parents[3] / "include"
     r = subprocess.run([str(cl), *FLAGS, "/X", f"/I{SRC / 'include'}", f"/I{inc}",
+                        f"/I{ROOT / 'tools' / 'stub'}",
                         f"/Fo{obj}", str(src)], capture_output=True, text=True, errors="replace", timeout=120)
     return r.returncode == 0, (r.stdout + r.stderr).strip()
 
@@ -272,6 +356,7 @@ def compile_file(src, obj):
 class Result:
     def __init__(self, status, detail="", lines=(), uses=None):
         self.status, self.detail, self.lines, self.uses = status, detail, list(lines), uses or {}
+        self.warnings = []
 
     @property
     def ok(self):
@@ -280,7 +365,18 @@ class Result:
 
 def check_file(src, funcs, game=None):
     """MATCH only if every byte equals the game's, and every address points at the declared thing."""
-    text = src.read_text("utf-8")
+    warnings = []
+    r = compare(src, funcs, game, warnings)
+    r.warnings = warnings
+    return r
+
+
+def compare(src, funcs, game, warnings):
+    data = src.read_bytes()
+    try:
+        text = data.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
+    except UnicodeDecodeError:
+        return Result("BAD FILE", "the file is not UTF-8")
     try:
         va, name, uses = header(text)
     except SystemExit as e:
@@ -295,9 +391,14 @@ def check_file(src, funcs, game=None):
     row = funcs[va]
     size = int(row["size"])
     with tempfile.TemporaryDirectory() as tmp:
-        ok, out = compile_file(src, Path(tmp) / "a.obj")
+        # A copy on its own, so the compiler finds no other files beside it.
+        copy = Path(tmp) / src.name
+        copy.write_bytes(data)
+        ok, out = compile_file(copy, Path(tmp) / "a.obj")
+        out = out.replace(tmp + os.sep, "")
         if not ok:
             return Result("DOES NOT COMPILE", out)
+        warnings += [line for line in out.splitlines() if re.search(r"\bwarning [A-Z]+\d+", line)]
         obj = Obj(Path(tmp) / "a.obj")
 
     hits = [s for s in obj.syms.values()
@@ -306,6 +407,11 @@ def check_file(src, funcs, game=None):
         have = sorted({plain(s[0]) for s in obj.syms.values() if s[2] > 0 and s[3] == 0x20})
         return Result("BAD FILE", f"'// name: {name}' must name exactly one function; the file has {have}")
     _, start, sec, _, _ = hits[0]
+    # Helpers must be 'static inline': anything else the file defines is visible from outside (storage class 2).
+    extra = sorted(plain(s[0]) for s in obj.syms.values()
+                   if s[2] > 0 and s[3] == 0x20 and s[4] == 2 and s is not hits[0])
+    if extra:
+        return Result("REFUSED", f"other functions in the file must be 'static inline': {', '.join(extra)}")
     cand = bytearray(obj.data(sec)[start:])
     relocs = [(off - start, sym, typ) for off, sym, typ in obj.secs[sec - 1][3] if off >= start]
     if any(typ not in range(4, 10) for _, _, typ in relocs):
@@ -317,10 +423,18 @@ def check_file(src, funcs, game=None):
             struct.pack_into("<i", cand, off, obj.syms[sym][1] - start + addend - (off + typ))
     relocs = [r for r in relocs if obj.syms[r[1]][2] != sec]
     problems = undeclared(obj, relocs, uses) + wrong_names(funcs, va, name, uses)
+    used = set()
     for _, sym, _ in relocs:
         s = obj.syms[sym]
-        if s[2] > 0 and obj.secs[s[2] - 1][0] & 0x80000000:
+        used |= {s[0], plain(s[0])}
+        if s[2] <= 0 or s[0].startswith(CONSTANTS):
+            continue
+        if obj.secs[s[2] - 1][0] & 0x20:  # code
+            problems.append(f"{plain(s[0])} is defined in this file but was not inlined; only the game's own "
+                            "functions can be called, declared with a '// uses:' line")
+        else:
             problems.append(f"{plain(s[0])}: declare globals 'extern' with a '// uses:' line, don't define them here")
+    problems += [f"'// uses: {n}' is not used by the code; delete the line" for n in uses if n not in used]
 
     if game is None:
         if len(cand) == size and masked_hash(cand, [o for o, _, _ in relocs]) == row["sha256"]:
@@ -329,6 +443,7 @@ def check_file(src, funcs, game=None):
 
     want = game.read(va, size)
     want_fields = address_fields(want, va)
+    scalars = {o: c for o, c in constants(game, want, va, want_fields).items() if not c.startswith("= mask")}
     for off, sym, typ in relocs:
         if off not in want_fields or off + 4 > len(cand):
             continue
@@ -337,11 +452,17 @@ def check_file(src, funcs, game=None):
         bias = typ  # REL32 counts from the end of the field, REL32_1 one byte later, and so on
         thing = target if addend == 0 else target - addend
         s = obj.syms[sym]
+        if s[2] <= 0 and off in scalars:
+            problems.append(f"+{off:x}: the game reads the constant {scalars[off][2:]} here; "
+                            "write the value in the code, not a name for it")
         if s[2] > 0:
             blob = obj.data(s[2])[s[1]:]
             if obj.secs[s[2] - 1][3]:
                 problems.append(f"{s[0]}: data containing addresses can't be checked yet; declare it extern")
-            elif game.read(thing, len(blob)) != blob:
+            elif game.read(thing, len(blob)) != blob or (
+                    # "S" is also how the game's wide L"Se..." begins: a narrow text must not stand for a wide one.
+                    s[0].startswith("??_C@_0") and len(blob) == 2
+                    and re.fullmatch(rb"[\x20-\x7e]\0", game.read(thing + 2, 2) or b"")):
                 problems.append(f"constant or text at +{off:x} differs from the game's at 0x{thing:x}")
         else:
             key = next((k for k in (s[0], plain(s[0])) if k in uses), None)
@@ -355,15 +476,17 @@ def check_file(src, funcs, game=None):
     a = show_lines(game, funcs, want, va, want_fields)
     b = show_lines(game, funcs, bytes(cand), va, {o: want_fields[o] for o, _, _ in relocs if o in want_fields})
     import difflib
-    strip = [re.sub(r"^  \+\w+", "", x) for x in a], [re.sub(r"^  \+\w+", "", x) for x in b]
-    lines = []
-    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, *strip, autojunk=False).get_opcodes():
+    bare = [re.sub(r"^  \+\w+", "", x) for x in a], [re.sub(r"^  \+\w+", "", x) for x in b]
+    lines, matching = [], 0
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, *bare, autojunk=False).get_opcodes():
         if tag == "equal":
+            matching += i2 - i1
             lines += ["      " + x for x in a[i1:i2]]
         else:
             lines += ["GAME  " + x for x in a[i1:i2]] + ["YOURS " + x for x in b[j1:j2]]
     same = sum(x == y for x, y in zip(cand, want))
-    return Result("DIFFERENT", f"{len(cand)} bytes, the game has {size}; {same} bytes in the right place"
+    return Result("DIFFERENT", f"{len(cand)} bytes, the game has {size}; {same} bytes in the right place, "
+                  f"{matching} of {len(a)} instructions match"
                   + ("".join("\n  " + p for p in problems)), lines)
 
 
@@ -390,7 +513,7 @@ def wrong_names(funcs, va, name, uses):
 
 
 def solved_files():
-    return sorted(p for p in SRC.glob("*/*.cpp"))
+    return sorted(p for p in SRC.glob("game/*.cpp") if re.fullmatch(r"[0-9a-f]+", p.stem))
 
 
 def find_source(addr):
@@ -416,12 +539,11 @@ def cmd_setup(a):
     import get_compiler
     get_compiler.install()
     print("compiler  ok (MSVC 14.38)")
-    done = solved_files()
-    if done:
-        r = check_file(done[0], functions(), load_game())
-        if not r.ok:
-            die(f"test function {done[0].name} did not match: {r.status} {r.detail}")
-        print("checker   ok")
+    example = SRC / "game" / "140477230.cpp"  # it has calls and a constant
+    r = check_file(example, functions(), load_game())
+    if not r.ok:
+        die(f"test function {example.name} did not match: {r.status} {r.detail}")
+    print("checker   ok")
     print("\nReady. Next: python dds.py next")
 
 
@@ -435,14 +557,60 @@ def cmd_next(a):
     pick = sorted(random.sample(todo[:max(60, a.count)], min(a.count, len(todo))), key=lambda r: int(r["size"]))
     for r in pick:
         print(f"{r['address']}  {r['size']:>5} bytes  {r['name'] or '(no name known)'}")
-    print(f"\n{len(done & set(game))} solved, {len(game) - len(done & set(game))} left. Read one with: python dds.py show ADDR")
+    have = len(done & set(game))
+    print(f"\n{have} have a file (verify says which match), {len(game) - have} have none. "
+          "Read one with: python dds.py show ADDR")
+
+
+def worked_out_size(code, va):
+    """The length of a function nothing records: up to a ret or an outgoing jmp that no earlier
+    forward branch goes past. 'code' is everything it could be. None if the end is not in there."""
+    def another(t):  # outside what we may look at, or looks like the start of the next function
+        return not va <= t < va + len(code) or (t % 16 == 0 and t > va and code[t - va - 1] in (0xC3, 0xCC))
+
+    far = va  # the furthest place inside the function that something jumps to
+    for ins in disasm(code, va):
+        end = ins.address + ins.size
+        if ins.mnemonic == "int3" and ins.address >= far:
+            return ins.address - va or None
+        jump = ins.mnemonic.startswith("j")
+        target = ins.operands[0].imm if jump and ins.op_str.startswith("0x") else None
+        # An unconditional jmp with padding after it is the last instruction, wherever it goes.
+        last = ins.mnemonic == "jmp" and (target is None or another(target) or code[end - va:end - va + 1] == b"\xcc")
+        if target is not None and not last and not another(target):
+            far = max(far, target)
+        if (last or ins.mnemonic == "ret") and end > far:
+            return end - va
+    return None
+
+
+def outside(game, funcs, va):
+    """A function that is not on our list, such as engine code."""
+    rva, size = game.pdata
+    table = [(BASE + s, BASE + e) for s, e, _ in struct.iter_unpack("<III", game.read(BASE + rva, size - size % 12))]
+    known = table + [(v, v + int(r["size"])) for v, r in funcs.items()]
+    for start, end in known:
+        if start < va < end:
+            die(f"0x{va:x} is in the middle of the function at 0x{start:x}; show that one")
+    for start, end in table:
+        if start == va:
+            return {"size": end - start, "name": "(not on our list; its start only, if it is a long function)"}
+    vsize, start, raw, _ = game.secs[0]  # the code
+    if not BASE + start <= va < BASE + start + min(vsize, raw):
+        return None
+    # A small function without an entry in the exe's table. It cannot reach into the next known one.
+    stop = min([va + 4096, BASE + start + min(vsize, raw)] + [s for s, _ in known if s > va])
+    size = worked_out_size(game.read(va, stop - va), va)
+    if not size:
+        return None
+    return {"size": size, "name": "(not on our list; where it ends is worked out from the code, not known)"}
 
 
 def cmd_show(a):
     funcs, game = functions(), load_game()
-    if a.addr not in funcs:
-        die("that address is not in functions.csv")
-    r = funcs[a.addr]
+    r = funcs.get(a.addr) or outside(game, funcs, a.addr)
+    if not r:
+        die("no function known at that address")
     print(f"0x{a.addr:x}  {r['size']} bytes  {r['name'] or '(no name known)'}")
     print("\n".join(show_lines(game, funcs, game.read(a.addr, int(r["size"])), a.addr)))
     if a.callers:
@@ -463,9 +631,8 @@ def cmd_new(a):
     path.parent.mkdir(parents=True, exist_ok=True)
     code = game.read(a.addr, int(r["size"]))
     fields = address_fields(code, a.addr)
-    constants = {t for ins in disasm(code, a.addr) for off, t in fields.items()
-                 if ins.address - a.addr <= off < ins.address - a.addr + ins.size and constant(game, ins, t)}
-    targets = sorted(set(fields.values()) - constants)
+    values = {fields[o] for o in constants(game, code, a.addr, fields)}
+    targets = sorted(set(fields.values()) - values)
     notes = "".join(f"// target 0x{t:x} {describe(game, funcs, t)}\n" for t in targets)
     name = r["name"] or "RenameMe"
     cls = name.rpartition("::")[0]
@@ -481,32 +648,47 @@ def cmd_new(a):
 
 def cmd_check(a):
     src = find_source(a.addr) or die("no source file yet. Run: python dds.py new ADDR")
+    headers = lint_headers()
+    if headers:  # nothing is compiled: an error message could show what a bad header pulls in
+        print("\n".join(headers))
+        return 1
     r = check_file(src, functions(), load_game())
     print(r.status + (f": {r.detail}" if r.detail else ""))
     if r.lines:
         print("\n".join(r.lines))
+    if r.warnings:
+        print("\n".join(r.warnings))
     return 0 if r.ok else 1
 
 
 def cmd_verify(a):
     funcs = functions()
     game = None if a.ci else load_game()
+    headers = lint_headers()
+    if headers:
+        print("\n".join(headers))
+        print(f"{len(headers)} problems in src; nothing was compiled")
+        return 1
+    broken = check_types()
     files = solved_files()
     with ThreadPoolExecutor(4) as ex:
         results = list(ex.map(lambda p: check_file(p, funcs, game), files))
     bad = [(p, r) for p, r in zip(files, results) if not r.ok]
     for p, r in bad:
         print(f"{p.relative_to(SRC).as_posix()}: {r.status} {r.detail}")
-    for line in lint_headers():
+    if broken:
         bad.append(None)
-        print(line)
-    names = {}
+        print(f"src/include/types: DOES NOT COMPILE\n{broken}")
+    names, places = {}, {}
     for p, r in zip(files, results):
-        own = {header(p.read_text("utf-8"))[1]: int(p.stem, 16)} if r.ok else {}
+        own = {header(p.read_text("utf-8-sig"))[1]: int(p.stem, 16)} if r.ok else {}
         for name, addr in {**r.uses, **own}.items():
             if names.setdefault(name, addr) != addr:
                 bad.append((p, r))
                 print(f"{p.name}: {name} is 0x{addr:x} here but 0x{names[name]:x} elsewhere")
+            elif places.setdefault(addr, name) != name:
+                bad.append((p, r))
+                print(f"{p.name}: 0x{addr:x} is {name} here but {places[addr]} elsewhere")
     good = [int(p.stem, 16) for p, r in zip(files, results) if r.ok]
     if len(set(good)) != len(good):
         bad.append(None)

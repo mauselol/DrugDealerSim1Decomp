@@ -22,11 +22,22 @@ ALLOWED = re.compile(r"src/game/[0-9a-f]+\.cpp|src/include/(types|methods)/\w+\.
 
 
 def git(*args, cwd=ROOT, ok=True):
-    r = subprocess.run(["git", "-c", "core.hooksPath=/dev/null", *args], cwd=cwd, capture_output=True,
+    # The trial merge is thrown away, but git still wants a name for it.
+    r = subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "-c", "user.name=review", "-c", "user.email=review", *args],
+                       cwd=cwd, capture_output=True,
                        text=True, encoding="utf-8", errors="replace")
     if ok and r.returncode:
         dds.die(r.stderr.strip() or r.stdout.strip())
     return r.stdout.strip() if ok else r.returncode
+
+
+def lost_lines(old, new):
+    """Lines of a shared header that are gone, moved or commented out. Only unknown_ blocks may be split."""
+    def known(text):
+        lines = (" ".join(line.split()) for line in dds.strip(text).splitlines())
+        return [x for x in lines if x and not re.fullmatch(r"uint8 unknown_\w+\[\w+\];", x)]
+    rest = iter(known(new))
+    return [line for line in known(old) if line not in rest]
 
 
 def main(what):
@@ -40,7 +51,7 @@ def main(what):
         git("fetch", "-q", REPO, f"pull/{what}/head")
         what = "FETCH_HEAD"
     head = git("rev-parse", "--verify", what + "^{commit}")
-    problems = []
+    problems, changed = [], []
     with tempfile.TemporaryDirectory() as tmp:
         tree = Path(tmp) / "tree"
         git("worktree", "add", "-q", "--detach", str(tree), base)
@@ -53,9 +64,13 @@ def main(what):
                 print(action, path)
                 if not ALLOWED.fullmatch(path) or mode != "100644":
                     problems.append(f"{path}: not a normal solved-function change, needs a careful look by hand")
-            for line in git("diff", "--cached", "-U0", base, "--", "src/include", cwd=tree).splitlines():
-                if re.match(r"-(?!--)\s*\S", line) and not re.match(r"-\s*uint8 unknown_\w+\[", line):
-                    problems.append(f"changes something already known: {line[1:].strip()}")
+                elif path.startswith("src/game/") and action != "A":
+                    problems.append(f"{path}: changes a solved file, needs a careful look by hand")
+                elif action != "A":
+                    changed.append(path)
+            for path in changed:
+                old, new = git("show", f"{base}:{path}"), (tree / path).read_text("utf-8", errors="replace")
+                problems += [f"{path}: changes something already known: {line}" for line in lost_lines(old, new)]
             if not problems:
                 dds.SRC = tree / "src"
                 if dds.cmd_verify(type("Args", (), {"ci": False})):

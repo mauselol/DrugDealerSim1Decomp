@@ -47,11 +47,13 @@ void ABU_UpgradeLineActor::RefreshDetails()
 ```
 
 Every function or global you declare but don't define needs a `// uses:` line with its address in the game.
-The checker compares it with where the game really points. Constants and strings need no line; they are compared directly.
+The checker compares it with where the game really points. Constants and strings need no line; write their values in the
+code, and they are compared directly. GitHub's check has no game, so it compares no constants, strings or call targets.
 
 Known names, from `functions.csv` or `show`, must be used exactly. If a function has no known name, give it one that says what it does. If you can't tell, use `Unknown_<address>`.
 
-A small `static inline` helper in the same file is fine when the game's code was clearly built from one.
+A small `static inline` helper in the same file is fine when the game's code was clearly built from one. It must really be
+inlined.
 Globals are never defined in the file: declare them `extern` and add a `// uses:` line.
 `TArray` has only `.Data`, `.Num` and `.Max`; write `list.Data[i]`.
 
@@ -81,7 +83,7 @@ field or `static_assert` that is already there.
 ## Getting from close to MATCH
 
 - Swapped blocks, `je` where the game has `jne`: turn the `if` around or return early the other way.
-- `jae` where the game has `jbe`: write the comparison the other way (`a >= b` or `b <= a`).
+- `jae` where the game has `jbe`: swap the sides of the comparison (`a >= b` becomes `b <= a`) or test the opposite.
 - Different registers or order: change the order of operands or statements, or add or remove a local variable.
 - `if (!(a >= b))` and `if (a < b)` compile differently for floats. Try both.
 - Your loop became vector code but the game's did not: loop with a pointer from `Data` to `Data + Num`.
