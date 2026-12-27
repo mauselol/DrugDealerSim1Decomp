@@ -5,3 +5,4 @@
     bool IsUltraSkyInited();
     void MarkNewLoad();
     class UAirComponent* getBasicAirProfile();
+    float GetCalcSunDistFactor(float value);
