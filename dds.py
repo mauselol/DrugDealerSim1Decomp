@@ -19,6 +19,7 @@ import json
 import os
 import random
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -153,12 +154,53 @@ def masked_hash(code, fields):
     return hashlib.sha256(b).hexdigest()
 
 
+def jump_table_entries(code, va):
+    """{offset: target} for jump-table RVAs at the end of a function, or {} if not a clean jump table."""
+    insns = disasm(code, va)
+    if not insns:
+        return {}
+    end = max(ins.address + ins.size for ins in insns) - va
+    if end == len(code):
+        return {}
+    entries = {}
+    off = len(code) - 4
+    while off >= 0:
+        val = struct.unpack_from("<I", code, off)[0]
+        target = BASE + val
+        if va <= target < va + len(code):
+            entries[off] = target
+            off -= 4
+        else:
+            break
+    if len(entries) < 2:
+        return {}
+    table_start = min(entries)
+    if table_start > end:
+        return {}
+    gap = code[end:table_start]
+    if gap and any(b != 0xCC for b in gap):
+        return {}
+    for o in range(table_start, len(code) - (len(code) - table_start) % 4, 4):
+        if o not in entries:
+            return {}
+    return entries
+
+
+def jump_table_hash(code, va, fields, jt_entries):
+    b = bytearray(code)
+    for off in fields:
+        b[off:off + 4] = b"\0\0\0\0"
+    for off, target in jt_entries.items():
+        struct.pack_into("<i", b, off, target - va)
+    return hashlib.sha256(b).hexdigest()
+
+
 def describe(game, funcs, va, ours=None):
     if ours and va in ours:
         return f"{ours[va]} (our name, not the game's)"
     if va in funcs:
         return funcs[va]["name"] or f"sub_{va:x}"
-    raw = game.read(va, 160)
+    raw = game.read(va, 4096) or game.read(va, 160)  # the shorter one near the end of a section
     if raw:
         for text in (raw.split(b"\0\0")[0].replace(b"\0", b""), raw.split(b"\0")[0]):
             if len(text) >= 4 and re.fullmatch(rb"[\x20-\x7e]+", text):
@@ -188,8 +230,8 @@ def constants(game, code, va, fields):
 
 def show_lines(game, funcs, code, va, fields=None, ours=None):
     fields = address_fields(code, va) if fields is None else fields
-    lines = []
-    for ins in disasm(code, va):
+    lines, table = [], jump_table_entries(code, va)
+    for ins in disasm(code[:min(table)] if table else code, va):
         note = ""
         for off, target in fields.items():
             if ins.address - va <= off < ins.address - va + ins.size:
@@ -198,7 +240,7 @@ def show_lines(game, funcs, code, va, fields=None, ours=None):
         if ins.mnemonic[0] == "j" and ops.startswith("0x") and va <= int(ops, 16) < va + len(code):
             ops = f"+{int(ops, 16) - va:03x}"  # a jump inside the function: the same form as the line it goes to
         lines.append(f"  +{ins.address - va:03x}  {ins.mnemonic:8}{ops}{note}")
-    return lines
+    return lines + [f"  +{off:03x}  (table) +{table[off] - va:03x}" for off in sorted(table)]
 
 
 # ---------------------------------------------------------------- compiled objects
@@ -437,17 +479,21 @@ def compare(src, funcs, game, warnings):
         return Result("REFUSED", f"other functions in the file must be 'static inline': {', '.join(extra)}")
     cand = bytearray(obj.data(sec)[start:])
     relocs = [(off - start, sym, typ) for off, sym, typ in obj.secs[sec - 1][3] if off >= start]
-    if any(typ not in range(4, 10) for _, _, typ in relocs):
-        return Result("NOT SUPPORTED", "this function uses a jump table or similar; the checker can't compare it yet")
     # A function calling itself: fill in the real distance, so it can only match the same call in the game.
     for off, sym, typ in relocs:
-        if obj.syms[sym][2] == sec and off + 4 <= len(cand):
+        if typ != 3 and obj.syms[sym][2] == sec and off + 4 <= len(cand):
             addend = struct.unpack_from("<i", cand, off)[0]
             struct.pack_into("<i", cand, off, obj.syms[sym][1] - start + addend - (off + typ))
-    relocs = [r for r in relocs if obj.syms[r[1]][2] != sec]
+    relocs = [r for r in relocs if not (r[2] != 3 and obj.syms[r[1]][2] == sec)]
+    jt_relocs = [(o, s, t) for o, s, t in relocs if t == 3]
+    other = [(o, s, t) for o, s, t in relocs if t != 3]
+    if any(typ not in range(4, 10) for _, _, typ in other):
+        return Result("NOT SUPPORTED", "this function uses a jump table or similar; the checker can't compare it yet")
+    if any(obj.syms[s][2] != sec for _, s, _ in jt_relocs):
+        return Result("NOT SUPPORTED", "this function uses a jump table or similar; the checker can't compare it yet")
     problems = undeclared(obj, relocs, uses) + wrong_names(funcs, va, name, uses)
     used = set()
-    for _, sym, _ in relocs:
+    for _, sym, _ in other:
         s = obj.syms[sym]
         used |= {s[0], plain(s[0])}
         if s[2] <= 0 or s[0].startswith(CONSTANTS):
@@ -458,16 +504,44 @@ def compare(src, funcs, game, warnings):
         else:
             problems.append(f"{plain(s[0])}: declare globals 'extern' with a '// uses:' line, don't define them here")
     problems += [f"'// uses: {n}' is not used by the code; delete the line" for n in uses if n not in used]
+    if "__ImageBase" in used and not jt_relocs:
+        problems.append("__ImageBase is only for the compiler's own jump tables")
+
+    # split type-3 relocs: contiguous run at end = jump table entries, rest = RVA code refs
+    jt_offsets = sorted(o for o, _, _ in jt_relocs)
+    table_set = set()
+    if jt_offsets:
+        o = jt_offsets[-1]
+        while o in jt_offsets:
+            table_set.add(o)
+            o -= 4
+    jt_table = [(o, s, t) for o, s, t in jt_relocs if o in table_set]
+    jt_code = [(o, s, t) for o, s, t in jt_relocs if o not in table_set]
 
     if game is None:
-        if len(cand) == size and masked_hash(cand, [o for o, _, _ in relocs]) == row["sha256"]:
+        jt = {}
+        for off, sym, _ in jt_table:
+            if off + 4 > len(cand):
+                return Result("DIFFERENT", f"{len(cand)} bytes, the game has {size}")
+            addend = struct.unpack_from("<i", cand, off)[0]
+            target = obj.syms[sym][1] - start + addend
+            if not 0 <= target < len(cand):
+                return Result("NOT SUPPORTED", "jump table entry points outside the function")
+            jt[off] = target
+        for off, sym, _ in jt_code:
+            if off + 4 > len(cand):
+                return Result("DIFFERENT", f"{len(cand)} bytes, the game has {size}")
+            addend = struct.unpack_from("<i", cand, off)[0]
+            rva = (obj.syms[sym][1] - start) + (va - BASE) + addend
+            struct.pack_into("<I", cand, off, rva & 0xFFFFFFFF)
+        if len(cand) == size and jump_table_hash(cand, 0, [o for o, _, _ in other], jt) == row["sha256"]:
             return Result("WRONG TARGET", "; ".join(problems)) if problems else Result("MATCH", uses=uses)
         return Result("DIFFERENT", f"{len(cand)} bytes, the game has {size}")
 
     want = game.read(va, size)
     want_fields = address_fields(want, va)
     scalars = {o: c for o, c in constants(game, want, va, want_fields).items() if not c.startswith("= mask")}
-    for off, sym, typ in relocs:
+    for off, sym, typ in other:
         if off not in want_fields or off + 4 > len(cand):
             continue
         addend = struct.unpack_from("<i", cand, off)[0]
@@ -475,6 +549,8 @@ def compare(src, funcs, game, warnings):
         bias = typ  # REL32 counts from the end of the field, REL32_1 one byte later, and so on
         thing = target if addend == 0 else target - addend
         s = obj.syms[sym]
+        if s[0] == "__ImageBase" and thing != BASE:
+            problems.append(f"+{off:x}: the game uses 0x{thing:x} here, not the start of the program")
         if s[2] <= 0 and off in scalars:
             problems.append(f"+{off:x}: the game reads the constant {scalars[off][2:]} here; "
                             "write the value in the code, not a name for it")
@@ -493,6 +569,28 @@ def compare(src, funcs, game, warnings):
                 problems.append(f"{key} is declared as 0x{uses[key]:x} but the game uses 0x{thing:x} "
                                 f"{describe(game, funcs, thing)}")
         struct.pack_into("<i", cand, off, target - (va + off + bias))
+    want_jt = jump_table_entries(want, va)
+    for off, sym, _ in jt_table:
+        if off + 4 > len(cand):
+            continue
+        addend = struct.unpack_from("<i", cand, off)[0]
+        target = obj.syms[sym][1] - start + addend
+        if off not in want_jt:
+            problems.append(f"+{off:x}: jump table entry points somewhere unexpected")
+            continue
+        want_target = want_jt[off] - va
+        if target != want_target:
+            problems.append(f"+{off:x}: jump table entry goes to +{target:x}, game goes to +{want_target:x}")
+        struct.pack_into("<I", cand, off, struct.unpack_from("<I", want, off)[0])
+    for off, sym, _ in jt_code:
+        if off + 4 > min(len(cand), len(want)):
+            continue
+        addend = struct.unpack_from("<i", cand, off)[0]
+        want_val = struct.unpack_from("<I", want, off)[0]
+        got_rva = (obj.syms[sym][1] - start) + (va - BASE) + addend
+        if got_rva != want_val:
+            problems.append(f"+{off:x}: jump table reference points somewhere unexpected")
+        struct.pack_into("<I", cand, off, want_val)
     if bytes(cand) == want:
         return Result("WRONG TARGET", "; ".join(problems)) if problems else Result("MATCH", uses=uses)
 
@@ -519,7 +617,7 @@ def undeclared(obj, relocs, uses):
         if sec == 0 and name == "__isa_available":
             out.append("the compiler turned your loop into vector code; the game's loop has another shape "
                        "(try a pointer loop)")
-        elif sec == 0 and name not in uses and plain(name) not in uses:
+        elif sec == 0 and name != "__ImageBase" and name not in uses and plain(name) not in uses:
             out.append(f"add '// uses: {plain(name)} = 0x...' with its address in the game")
     return sorted(set(out))
 
@@ -620,9 +718,19 @@ FETCH_LIMIT = 10_000_000  # bytes: 100 pull requests, or 100 files with their pa
 
 
 def fetch_json(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "dds.py"})
-    with urllib.request.urlopen(req, timeout=PR_TIMEOUT) as r:
-        return json.loads(r.read(FETCH_LIMIT).decode("utf-8"))
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "dds.py"})
+        with urllib.request.urlopen(req, timeout=PR_TIMEOUT) as r:
+            return json.loads(r.read(FETCH_LIMIT).decode("utf-8"))
+    except Exception:  # GitHub allows few requests without a login; use the one from 'gh' if it is there
+        gh = shutil.which("gh")
+        if not gh:
+            raise
+        path = url.removeprefix("https://api.github.com/")
+        r = subprocess.run([gh, "api", path], capture_output=True, text=True, encoding="utf-8", timeout=PR_TIMEOUT)
+        if r.returncode != 0:
+            raise
+        return json.loads(r.stdout)
 
 
 def open_pr_addresses(funcs):

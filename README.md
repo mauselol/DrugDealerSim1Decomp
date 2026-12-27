@@ -3,7 +3,7 @@
 We are turning the game's own C++ code back into readable source, one function at a time.
 A function counts as solved only when our C++ compiles to **exactly** the same bytes as the game's.
 
-The target is the game's own module: 634 functions of game logic (about 230 KB). Unreal Engine is not
+The target is the game's own module: 638 functions of game logic (about 230 KB). Unreal Engine is not
 part of it, and neither is the code Unreal generated for the game.
 
 ## Start

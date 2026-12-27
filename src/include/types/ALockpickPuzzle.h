@@ -33,7 +33,8 @@ public:
     TArray<float> difficultyRotationMarginBefore;               // 0x3c0
     TArray<float> difficultyRotationMarginAfter;                // 0x3d0
     TArray<float> difficultyTimeMargins;                        // 0x3e0
-    uint8 unknown_3f0[0x20];
+    TArray<float> difficultyScrewDriverFactorA;                 // 0x3f0
+    TArray<float> difficultyScrewDriverFactorB;                 // 0x400
     TArray<float> difficultyUnlockingTimes;                     // 0x410
     TArray<float> difficultyHealthDrops;                        // 0x420
     float currentTime;                                          // 0x430
@@ -72,6 +73,8 @@ static_assert(offsetof(ALockpickPuzzle, difficultyAngleMargins) == 0x3b0, "layou
 static_assert(offsetof(ALockpickPuzzle, difficultyRotationMarginBefore) == 0x3c0, "layout");
 static_assert(offsetof(ALockpickPuzzle, difficultyRotationMarginAfter) == 0x3d0, "layout");
 static_assert(offsetof(ALockpickPuzzle, difficultyTimeMargins) == 0x3e0, "layout");
+static_assert(offsetof(ALockpickPuzzle, difficultyScrewDriverFactorA) == 0x3f0, "layout");
+static_assert(offsetof(ALockpickPuzzle, difficultyScrewDriverFactorB) == 0x400, "layout");
 static_assert(offsetof(ALockpickPuzzle, difficultyUnlockingTimes) == 0x410, "layout");
 static_assert(offsetof(ALockpickPuzzle, difficultyHealthDrops) == 0x420, "layout");
 static_assert(offsetof(ALockpickPuzzle, currentTime) == 0x430, "layout");

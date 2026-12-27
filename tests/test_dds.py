@@ -112,6 +112,56 @@ class Checker(unittest.TestCase):
         r = dds.wrong_names({1: {"name": "A"}}, 1, "B", {})
         self.assertTrue(r)
 
+    def test_describe_returns_full_wide_string(self):
+        long = "B" * 120
+        raw = long.encode("utf-16le") + b"\0\0"
+        class G:
+            def read(self, va, size):
+                return raw[:size]
+        self.assertEqual(dds.describe(G(), {}, 0x1000), json.dumps(long))
+
+    def test_fetch_json_falls_back_to_gh(self):
+        def fake_run(cmd, **kw):
+            self.assertEqual(cmd[:2], ["gh", "api"])
+            return mock.Mock(returncode=0, stdout='[{"number": 1, "title": "x"}]')
+        with mock.patch("urllib.request.urlopen", side_effect=OSError("no net")):
+            with mock.patch("shutil.which", return_value="gh"):
+                with mock.patch("subprocess.run", side_effect=fake_run):
+                    out = dds.fetch_json("https://api.github.com/repos/x/y/pulls?state=open")
+        self.assertEqual(out, [{"number": 1, "title": "x"}])
+
+    def test_jump_table_match_and_wrong_entry_rejected(self):
+        # solved jump-table function must match without the game
+        r = dds.check_file(dds.SRC / "game" / "140477e60.cpp", dds.functions(), None)
+        self.assertEqual(r.status, "MATCH")
+        # wrong table target: swap two cases so the jump table points to the wrong places
+        self.assertEqual(self.check("140477e60",
+            ("case 0:\n        return dfcRangeMin.Data[difficultyLevel];\n    case 1:\n        return dfcRangeMax.Data[difficultyLevel];",
+             "case 0:\n        return dfcRangeMax.Data[difficultyLevel];\n    case 1:\n        return dfcRangeMin.Data[difficultyLevel];"),
+            ci=True), "DIFFERENT")
+
+    @unittest.skipUnless(GAME, "needs the game")
+    def test_every_jump_table_entry_counts(self):
+        va, src = 0x140477e60, dds.SRC / "game" / "140477e60.cpp"
+        funcs = dds.functions()
+        code = GAME.read(va, int(funcs[va]["size"]))
+        table = dds.jump_table_entries(code, va)
+        self.assertEqual(len(table), 14)
+        self.assertEqual(sum("(table)" in x for x in dds.show_lines(GAME, funcs, code, va)), 14)
+
+        class Changed:
+            secs = GAME.secs
+
+            def read(self, at, size):
+                return bytes(changed) if at == va and size == len(code) else GAME.read(at, size)
+        for off, target in table.items():
+            other = next(t for t in table.values() if t != target)
+            changed = bytearray(code)
+            changed[off:off + 4] = (other - dds.BASE).to_bytes(4, "little")
+            self.assertEqual(dds.check_file(src, funcs, Changed()).status, "WRONG TARGET", hex(off))
+        self.assertEqual(self.check("140477e60", ("    default:", "    case 14:\n        return currentTime;\n    default:")),
+                         "DIFFERENT")
+
     def test_shared_headers_are_checked_too(self):
         self.assertEqual(dds.lint_headers(), [])
         old = dds.SRC
@@ -720,7 +770,9 @@ class Checker(unittest.TestCase):
     def test_function_list_belongs_to_this_game(self):
         for va, r in dds.functions().items():
             code = GAME.read(va, int(r["size"]))
-            self.assertEqual(dds.masked_hash(code, dds.address_fields(code, va)), r["sha256"], hex(va))
+            jt = dds.jump_table_entries(code, va)
+            h = dds.jump_table_hash(code, va, dds.address_fields(code, va), jt)
+            self.assertEqual(h, r["sha256"], hex(va))
 
     def test_range_for_over_tarray(self):
         """'for (const T& x : list)' compiles, and leaves nothing that 'check' would refuse."""

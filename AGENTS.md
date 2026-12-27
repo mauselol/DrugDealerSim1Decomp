@@ -6,7 +6,7 @@ We turn the C++ code of Drug Dealer Simulator (the first game, Unreal Engine 4.2
 function at a time. A function is solved when our C++ compiles to **exactly** the bytes in the game's exe, its calls,
 globals and constants are the right ones, and a person can read it. There is no "equivalent", "semantic" or "almost".
 
-`functions.csv` lists every function with its address, size, fingerprint, name and kind. The 634 of kind `game` are
+`functions.csv` lists every function with its address, size, fingerprint, name and kind. The 638 of kind `game` are
 the goal. Kind `glue` is code that Unreal generated: leave it alone.
 
 This file covers the whole job. `.agents/skills/solve/SKILL.md` adds how to read x64 code, how to name private fields,
