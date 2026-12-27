@@ -106,6 +106,20 @@ class Checker(unittest.TestCase):
         r = dds.wrong_names({1: {"name": "A"}}, 1, "B", {})
         self.assertTrue(r)
 
+    def test_shared_headers_are_checked_too(self):
+        self.assertEqual(dds.lint_headers(), [])
+        old = dds.SRC
+        with tempfile.TemporaryDirectory() as tmp:
+            dds.SRC = Path(tmp)
+            try:
+                for trick in ("#pragma optimize(\"\", off)", "#define float double"):
+                    f = Path(tmp) / "include" / "methods" / "A.h"
+                    f.parent.mkdir(parents=True, exist_ok=True)
+                    f.write_text(trick, "utf-8")
+                    self.assertTrue(dds.lint_headers(), trick)
+            finally:
+                dds.SRC = old
+
     def test_refused_tricks(self):
         for trick in ("__asm { ret }", "#pragma optimize(\"\", off)", "int uVar1;", "#include \"C:/x/y.h\"",
                       "class UDayConditionsLogger_UE { int x; };", "__declspec(allocate(\".text\")) int x;"):

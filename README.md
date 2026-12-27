@@ -36,7 +36,7 @@ Small pull requests are best. Look through the open ones first, so you don't sol
 same function twice. For a big function, open an issue to say you are working on it.
 
 GitHub checks the code bytes by itself. It has no copy of the game, so it can't check constants and
-call targets. A maintainer runs `python dds.py verify` before merging, which checks everything.
+call targets. Before merging, a maintainer runs `python tools/review_pr.py NUMBER`, which checks everything, and reads the code.
 
 The few functions already in `src/game` are there as examples, and the checker's own tests use them.
 

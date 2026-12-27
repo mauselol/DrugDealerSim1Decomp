@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""Maintainers only: check a pull request with OUR checker, never with the one in the pull request.
+
+  python tools/review_pr.py 12          a pull request number
+  python tools/review_pr.py some-branch a local branch or commit
+
+Run it from an up-to-date main. Exit code 0 means everything automatic passed; a person or agent must
+still read the code. Merge only the commit printed at the end.
+"""
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+import dds  # noqa: E402
+
+REPO = "https://github.com/mauselol/DrugDealerSim1Decomp.git"
+ALLOWED = re.compile(r"src/game/[0-9a-f]+\.cpp|src/include/(types|methods)/\w+\.h")
+
+
+def git(*args, cwd=ROOT, ok=True):
+    r = subprocess.run(["git", "-c", "core.hooksPath=/dev/null", *args], cwd=cwd, capture_output=True,
+                       text=True, encoding="utf-8", errors="replace")
+    if ok and r.returncode:
+        dds.die(r.stderr.strip() or r.stdout.strip())
+    return r.stdout.strip() if ok else r.returncode
+
+
+def main(what):
+    if git("status", "--porcelain", "--untracked-files=no"):
+        dds.die("this copy has unsaved changes, so its checker can't be trusted")
+    git("fetch", "-q", REPO, "main")
+    base = git("rev-parse", "FETCH_HEAD")
+    if git("rev-parse", "HEAD") != base:
+        dds.die("this copy is not the same as main on GitHub")
+    if what.isdigit():
+        git("fetch", "-q", REPO, f"pull/{what}/head")
+        what = "FETCH_HEAD"
+    head = git("rev-parse", "--verify", what + "^{commit}")
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        tree = Path(tmp) / "tree"
+        git("worktree", "add", "-q", "--detach", str(tree), base)
+        try:
+            if git("merge", "-q", "--no-commit", "--no-ff", head, cwd=tree, ok=False):
+                dds.die("does not merge cleanly with main; ask for an update")
+            for line in git("diff", "--cached", "--raw", "--no-renames", base, cwd=tree).splitlines():
+                info, path = line.split("\t", 1)
+                mode, action = info.split()[1], info.split()[4]
+                print(action, path)
+                if not ALLOWED.fullmatch(path) or mode != "100644":
+                    problems.append(f"{path}: not a normal solved-function change, needs a careful look by hand")
+            for line in git("diff", "--cached", "-U0", base, "--", "src/include", cwd=tree).splitlines():
+                if re.match(r"-(?!--)\s*\S", line) and not re.match(r"-\s*uint8 unknown_\w+\[", line):
+                    problems.append(f"changes something already known: {line[1:].strip()}")
+            if not problems:
+                dds.SRC = tree / "src"
+                if dds.cmd_verify(type("Args", (), {"ci": False})):
+                    problems.append("the checker found problems")
+        finally:
+            git("worktree", "remove", "--force", str(tree))
+    for p in problems:
+        print("PROBLEM", p)
+    print(f"{'NOT OK' if problems else 'OK, now read the code'}: {head}")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1]))
