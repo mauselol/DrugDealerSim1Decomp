@@ -1,3 +1,6 @@
 // Methods of AHumanoidActor, declared here as people solve them. Included inside the class.
     void SetTestInt(int32 newVal);
     int32 GetTestInt();
+    void NoticeDrugTook(class ATriggeredDrugEffect* effect, class AActiveSubstance* substance, float mass);
+    float GetAddictionDataLevel(int32 index, float level);
+    float GetToleranceDataLevel(int32 index, float level);
