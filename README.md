@@ -20,7 +20,7 @@ and Drug Dealer Simulator (the first game) from Steam, build 21247724. No admin 
 ### With Antigravity or another AI agent
 
 Open the folder in Antigravity and type `/solve`. It picks a function, solves it and checks it. To choose
-one yourself, type `/solve 0x14047d610`. Other agents that read `AGENTS.md` work too: ask them to "solve a function".
+one yourself, type `/solve 0x14047d620`. Other agents that read `AGENTS.md` work too: ask them to "solve a function".
 
 ### By hand
 
@@ -31,7 +31,9 @@ one yourself, type `/solve 0x14047d610`. Other agents that read `AGENTS.md` work
 
 ## Send it in
 
-Make a branch, commit, push to your fork and open a pull request with the addresses in the title.
+Make a branch, commit, push to your fork and open a pull request with the addresses in the title. Choose
+`mauselol/DrugDealerSim1Decomp` as the destination; GitHub may suggest another project. An AI agent can do all
+this for you: ask it to "submit it". On your first one, the automatic check waits until a maintainer allows it.
 Small pull requests are best. Look through the open ones first, so you don't solve the
 same function twice. For a big function, open an issue to say you are working on it.
 
