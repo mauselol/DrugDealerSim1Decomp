@@ -25,7 +25,7 @@ public:
     float rainValue;                                            // 0x158
     float cloudsLevel;                                          // 0x15c
     float sunRaysAngle;                                         // 0x160
-    uint8 unknown_164[0x1];
+    bool isRaining;                                             // 0x164
     bool fogState;                                              // 0x165
     uint8 unknown_166[0x2];
     float fogLevel;                                             // 0x168
@@ -52,6 +52,7 @@ static_assert(offsetof(UWTACFactorsComponent, starsIntensity) == 0x154, "layout"
 static_assert(offsetof(UWTACFactorsComponent, rainValue) == 0x158, "layout");
 static_assert(offsetof(UWTACFactorsComponent, cloudsLevel) == 0x15c, "layout");
 static_assert(offsetof(UWTACFactorsComponent, sunRaysAngle) == 0x160, "layout");
+static_assert(offsetof(UWTACFactorsComponent, isRaining) == 0x164, "layout");
 static_assert(offsetof(UWTACFactorsComponent, fogState) == 0x165, "layout");
 static_assert(offsetof(UWTACFactorsComponent, fogLevel) == 0x168, "layout");
 static_assert(offsetof(UWTACFactorsComponent, sunVisibility) == 0x16c, "layout");
