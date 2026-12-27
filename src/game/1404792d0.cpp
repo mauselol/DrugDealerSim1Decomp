@@ -13,7 +13,7 @@ float UAbsorbedSubstanceComp::GetQualityFactor()
     float good = drugPointer->goodQualityPoint;
     float neutral = drugPointer->neutralQualityPoint;
     float alpha;
-    if (good < neutral)
+    if (neutral > good)
         alpha = 1.0f - (quality - good) / (neutral - good);
     else
         alpha = (quality - neutral) / (good - neutral);

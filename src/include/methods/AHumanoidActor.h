@@ -5,3 +5,4 @@
     void NoticeDrugTook(class ATriggeredDrugEffect* effect, class AActiveSubstance* substance, float mass);
     float GetAddictionDataLevel(int32 index, float level);
     float GetToleranceDataLevel(int32 index, float level);
+    float GetAddictionDataInFactor(int32 index, float value, float unused);

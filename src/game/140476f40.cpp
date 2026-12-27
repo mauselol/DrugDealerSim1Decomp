@@ -9,7 +9,7 @@ float UAbsorbedSubstance::GetCurrentConcentration(float currentTime)
     {
         float absorbDecompTime = (calcRateAbsorption + calcRateDecomposition) * (1.0f / 24.0f);
         float totalEndTime = calcRateExcretion * (1.0f / 24.0f) + absorbDecompTime + takenTime;
-        if (currentTime < totalEndTime)
+        if (totalEndTime > currentTime)
         {
             stillEffective = false;
             return 0.0f;

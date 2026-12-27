@@ -28,6 +28,13 @@
     class UDayConditionsLogger_UE* GetCloudLogger(int32 index);
     float GetCurrentSunDistance();
     void EndFog();
+    bool GetCurrentSunShadows();
+    void AddTime(float hours, float minutes);
+    float GetRainValue();
+    float ApplyEarlyNiceWeather(float normalValue, float earlyValue);
+    bool IsAfterNoon();
+    void StartRain();
+    void SaveDataSnapshot();
     float GetCurrentSunOrbit();
     void InnerDisableWeatherSystem();
     void StoreInSaveSpace(int32 index, float value);

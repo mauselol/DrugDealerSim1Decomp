@@ -6,4 +6,7 @@
     void ReasearchForStaticMeshes();
     void LoadDone();
     bool InnerLoadPerformed();
+    void NoticeLoadRequest();
+    void ReInitWTAC();
+    void WTACStoreInSaveSpace();
     bool ValidateWorld();

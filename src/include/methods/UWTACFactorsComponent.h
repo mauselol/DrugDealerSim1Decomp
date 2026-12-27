@@ -17,4 +17,5 @@
     bool CanRecover();
     void Reinitialize();
     float GetFactorFloatData(int32 index);
+    void SetRainState(bool state);
     bool NeedsReinitialization();

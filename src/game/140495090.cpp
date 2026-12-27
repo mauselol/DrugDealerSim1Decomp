@@ -4,5 +4,5 @@
 
 bool UNextSingleton::ValidateWorld()
 {
-    return world != nullptr;
+    return loadData_0e0 != nullptr;
 }
