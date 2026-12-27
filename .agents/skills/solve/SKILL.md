@@ -101,6 +101,9 @@ there. Use a bare offset only if no class fits, and say why in a comment.
 - A field read twice in the game: use it twice instead of keeping it in a local. Read once: the opposite.
   If that is not enough, the second read may come from an inline helper.
 - `mulss` by 0.0166667: the source multiplied by a constant such as `1.0f / 60.0f`; it did not divide.
+- TMap lookup: define `struct FSetElementId { int32 Index; };` and pass it by pointer (see src/game/140475710.cpp).
+- Round float down to int32: `_mm_cvtss_si32(_mm_set_ss(v + v - 0.5f)) >> 1` (see src/game/140487a60.cpp).
+- `lea` of 0x140000000 and a `jmp` to a register: a `switch`. `show` lists where each case goes as `(table)` lines.
 
 A match does not prove an argument exists. A function that only passes a register on compiles the same with or
 without that argument. Check the callee to see which registers it reads.
