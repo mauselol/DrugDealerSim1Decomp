@@ -1,0 +1,139 @@
+"""The checker must accept right answers and refuse everything else.
+
+  python -m unittest discover -s tests
+"""
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+import dds  # noqa: E402
+
+try:
+    GAME = dds.load_game()
+except SystemExit:
+    GAME = None
+
+CALLS = "1404885f0"         # calls another function
+CONSTANT = "140477230"      # uses a float constant
+SIMPLE = "14047b0d0"
+RECURSIVE = """// address: 0x140499230
+// name: InverseLerp
+#include "core.h"
+
+float InverseLerp(float from, float to, float value, bool unbound)
+{
+    if (!unbound) {
+        if (from > to)
+            return 1.0f - InverseLerp(to, from, value, false);
+        if (!(value > from))
+            return 0.0f;
+        if (value >= to)
+            return 1.0f;
+    } else if (from > to) {
+        return 1.0f - (value - to) / (from - to);
+    }
+    return (value - from) / (to - from);
+}
+"""
+# The game calls IsAvailable here; this calls itself instead.
+CALLS_ITSELF = """// address: 0x14047b160
+// name: ABU_UpgradeLineActor::HasAllUpgrades
+#include "core.h"
+
+struct Line { uint8 unknown[0x328]; int32 level; uint8 more[0x14]; int32 maxLevel; };
+
+namespace ABU_UpgradeLineActor {
+bool HasAllUpgrades(Line* line)
+{
+    if (HasAllUpgrades(line) == true)
+        return line->level == line->maxLevel;
+    return false;
+}
+}
+"""
+
+
+class Checker(unittest.TestCase):
+    def check(self, addr, *swaps, ci=False):
+        text = (dds.SRC / "game" / f"{addr}.cpp").read_text("utf-8")
+        for old, new in swaps:
+            self.assertIn(old, text)
+            text = text.replace(old, new)
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / f"{addr}.cpp"
+            f.write_text(text, "utf-8")
+            return dds.check_file(f, dds.functions(), None if ci else GAME).status
+
+    def test_right_answers_match_without_the_game(self):
+        for addr in (CALLS, CONSTANT, SIMPLE):
+            self.assertEqual(self.check(addr, ci=True), "MATCH")
+
+    def test_wrong_code_is_different_without_the_game(self):
+        self.assertEqual(self.check(SIMPLE, (" * ", " + "), ci=True), "DIFFERENT")
+
+    def test_undeclared_target(self):
+        self.assertEqual(self.check(CALLS, ("// uses:", "// note:"), ci=True), "WRONG TARGET")
+
+    def source(self, addr, text, ci=False):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / f"{addr}.cpp"
+            f.write_text(text, "utf-8")
+            return dds.check_file(f, dds.functions(), None if ci else GAME).status
+
+    def test_real_recursion_matches(self):
+        self.assertEqual(self.source("140499230", RECURSIVE, ci=True), "MATCH")
+        if GAME:
+            self.assertEqual(self.source("140499230", RECURSIVE), "MATCH")
+
+    def test_calling_itself_is_not_calling_another(self):
+        self.assertEqual(self.source("14047b160", CALLS_ITSELF, ci=True), "DIFFERENT")
+        if GAME:
+            self.assertEqual(self.source("14047b160", CALLS_ITSELF), "DIFFERENT")
+
+    def test_known_names_must_be_used(self):
+        self.assertEqual(self.check(CALLS, ("ABU_UpgradeLineActor::ProcessForLevel =", "Other ="),
+                                    ("    ProcessForLevel(CurrentLevel);", "    Other(this, CurrentLevel);"),
+                                    ("\nvoid ABU", "\nvoid Other(void*, int);\nvoid ABU"), ci=True), "WRONG TARGET")
+        self.assertEqual(self.source("14047d610", "// address: 0x14047d610\n// name: Other\n#include \"core.h\"\n"
+                                     "bool Other(uint8* p) { return ((bool*)p)[0x60]; }\n", ci=True), "WRONG TARGET")
+
+    def test_own_globals_are_refused(self):
+        self.assertEqual(self.check(CALLS, ("\nvoid ABU", "\nint32 counter;\nvoid ABU"),
+                                    ("(CurrentLevel);", "(counter);"), ci=True), "DIFFERENT")
+        r = dds.wrong_names({1: {"name": "A"}}, 1, "B", {})
+        self.assertTrue(r)
+
+    def test_refused_tricks(self):
+        for trick in ("__asm { ret }", "#pragma optimize(\"\", off)", "int uVar1;", "#include \"C:/x/y.h\"",
+                      "class UDayConditionsLogger_UE { int x; };", "__declspec(allocate(\".text\")) int x;"):
+            self.assertEqual(self.check(SIMPLE, ("int32 U", trick + "\nint32 U"), ci=True), "REFUSED", trick)
+
+    def test_file_must_name_its_function(self):
+        self.assertEqual(self.check(SIMPLE, ("GetValuesLength\n", "Other\n"), ci=True), "BAD FILE")
+        self.assertEqual(self.check(SIMPLE, ("0x14047b0d0", "0x14047d610"), ci=True), "BAD FILE")
+
+    @unittest.skipUnless(GAME, "needs the game")
+    def test_right_answers_match_the_game(self):
+        for addr in (CALLS, CONSTANT, SIMPLE):
+            self.assertEqual(self.check(addr), "MATCH")
+
+    @unittest.skipUnless(GAME, "needs the game")
+    def test_wrong_call_target(self):
+        self.assertEqual(self.check(CALLS, ("0x1404848c0", "0x1404848c1")), "WRONG TARGET")
+
+    @unittest.skipUnless(GAME, "needs the game")
+    def test_wrong_constant(self):
+        self.assertEqual(self.check(CONSTANT, ("60.0f", "61.0f")), "WRONG TARGET")
+
+    @unittest.skipUnless(GAME, "needs the game")
+    def test_function_list_belongs_to_this_game(self):
+        for va, r in dds.functions().items():
+            code = GAME.read(va, int(r["size"]))
+            self.assertEqual(dds.masked_hash(code, dds.address_fields(code, va)), r["sha256"], hex(va))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,44 @@
+#pragma once
+// Known fields of ATrainControllerCode (Unreal parent: AActor). To name more, split an unknown_ block.
+#include "core.h"
+
+class ATrainControllerCode {
+public:
+    uint8 unknown_000[0x380];
+    class AActor* actorPath;                                    // 0x380
+    TSubclassOf<class ATrainRealSegment> leaderBPLeader;        // 0x388
+    int32 innerSegmentsSpawn;                                   // 0x390
+    uint8 unknown_394[0x4];
+    TSubclassOf<class ATrainRealSegment> segmentBPClass;        // 0x398
+    float MaxSpeed;                                             // 0x3a0
+    float forcePropagation;                                     // 0x3a4
+    float frictionForcePropagation;                             // 0x3a8
+    float constPMRmultiplier;                                   // 0x3ac
+    float stopLength;                                           // 0x3b0
+    float MaxDeltaTime;                                         // 0x3b4
+    float minInterval;                                          // 0x3b8
+    float maxInterval;                                          // 0x3bc
+    float loadSimulate;                                         // 0x3c0
+    int32 segmentsInit;                                         // 0x3c4
+    bool IsRunning;                                             // 0x3c8
+    uint8 unknown_3c9[0x4fa7];
+
+#include "methods/ATrainControllerCode.h"
+};
+
+static_assert(offsetof(ATrainControllerCode, actorPath) == 0x380, "layout");
+static_assert(offsetof(ATrainControllerCode, leaderBPLeader) == 0x388, "layout");
+static_assert(offsetof(ATrainControllerCode, innerSegmentsSpawn) == 0x390, "layout");
+static_assert(offsetof(ATrainControllerCode, segmentBPClass) == 0x398, "layout");
+static_assert(offsetof(ATrainControllerCode, MaxSpeed) == 0x3a0, "layout");
+static_assert(offsetof(ATrainControllerCode, forcePropagation) == 0x3a4, "layout");
+static_assert(offsetof(ATrainControllerCode, frictionForcePropagation) == 0x3a8, "layout");
+static_assert(offsetof(ATrainControllerCode, constPMRmultiplier) == 0x3ac, "layout");
+static_assert(offsetof(ATrainControllerCode, stopLength) == 0x3b0, "layout");
+static_assert(offsetof(ATrainControllerCode, MaxDeltaTime) == 0x3b4, "layout");
+static_assert(offsetof(ATrainControllerCode, minInterval) == 0x3b8, "layout");
+static_assert(offsetof(ATrainControllerCode, maxInterval) == 0x3bc, "layout");
+static_assert(offsetof(ATrainControllerCode, loadSimulate) == 0x3c0, "layout");
+static_assert(offsetof(ATrainControllerCode, segmentsInit) == 0x3c4, "layout");
+static_assert(offsetof(ATrainControllerCode, IsRunning) == 0x3c8, "layout");
+static_assert(sizeof(ATrainControllerCode) == 0x5370, "layout");

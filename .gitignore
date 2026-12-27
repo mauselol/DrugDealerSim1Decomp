@@ -1,0 +1,12 @@
+# Machine-specific files and anything taken from the game
+.local/
+__pycache__/
+*.obj
+*.exe
+*.dll
+*.pdb
+*.pak
+*.uasset
+*.uexp
+*.ubulk
+*.sav

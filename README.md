@@ -1,0 +1,57 @@
+# Drug Dealer Simulator decompilation
+
+We are turning the game's own C++ code back into readable source, one function at a time.
+A function counts as solved only when our C++ compiles to **exactly** the same bytes as the game's.
+
+The target is the game's own module: 634 functions of game logic (about 230 KB). Unreal Engine is not
+part of it, and neither is the code Unreal generated for the game.
+
+## Start
+
+You need Windows, [Python](https://www.python.org/downloads/) 3.9 or newer, [Git](https://git-scm.com/),
+and Drug Dealer Simulator (the first game) from Steam, build 21247724. No admin rights, no Visual Studio.
+
+1. Fork [this repository](https://github.com/mauselol/DrugDealerSim1Decomp) on GitHub, then download your fork: `git clone <address of your fork>`
+2. In that folder, run `python dds.py setup`. It finds your game, downloads Microsoft's compiler (about
+   25 MB, which means accepting the
+   [Build Tools licence](https://visualstudio.microsoft.com/license-terms/vs2022-ga-diagnosticbuildtools/))
+   and checks that everything works. Your game files are only read.
+
+### With Antigravity or another AI agent
+
+Open the folder in Antigravity and type `/solve`. It picks a function, solves it and checks it. To choose
+one yourself, type `/solve 0x14047d610`. Other agents that read `AGENTS.md` work too: ask them to "solve a function".
+
+### By hand
+
+    python dds.py next              suggestions, easiest first
+    python dds.py show ADDR         read the function
+    python dds.py new ADDR          create the file to edit
+    python dds.py check ADDR        compare it with the game
+
+## Send it in
+
+Make a branch, commit, push to your fork and open a pull request with the addresses in the title.
+Small pull requests are best. Look through the open ones first, so you don't solve the
+same function twice. For a big function, open an issue to say you are working on it.
+
+GitHub checks the code bytes by itself. It has no copy of the game, so it can't check constants and
+call targets. A maintainer runs `python dds.py verify` before merging, which checks everything.
+
+The few functions already in `src/game` are there as examples, and the checker's own tests use them.
+
+## What goes where
+
+| Path | What |
+|---|---|
+| `functions.csv` | every function we are after: address, size, fingerprint, name |
+| `src/game/<address>.cpp` | one solved function per file |
+| `src/include/types/` | the game's classes with real field names; you may name unknown parts |
+| `src/include/methods/` | method declarations, added as people solve them |
+| `dds.py` | the tool |
+| `docs/AUDIT.md` | why the project was restarted |
+
+## Rules
+
+No game files, disassembly dumps or leaked source in the repository. You need your own copy of the game.
+This is for learning and modding, and is not connected to the game's makers.
