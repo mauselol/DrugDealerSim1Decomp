@@ -176,10 +176,13 @@ def main():
     rows, skipped = [], 0
     for va, end in sorted(funcs.items()):
         code = game.read(va, end - va)
-        if sum(i.size for i in dds.disasm(code, va)) != len(code):
-            skipped += 1        # holds a jump table; the checker can't compare those yet
+        insns = dds.disasm(code, va)
+        jt = dds.jump_table_entries(code, va) if sum(i.size for i in insns) != len(code) else {}
+        if sum(i.size for i in insns) != len(code) and not jt:
+            skipped += 1        # holds data the checker can't compare, such as an unusual jump table
             continue
-        rows.append([f"0x{va:x}", len(code), dds.masked_hash(code, dds.address_fields(code, va)), names.get(va, ""), "glue" if va >= GLUE else "game"])
+        h = dds.jump_table_hash(code, va, dds.address_fields(code, va), jt)
+        rows.append([f"0x{va:x}", len(code), h, names.get(va, ""), "glue" if va >= GLUE else "game"])
     with open(dds.CSV, "w", encoding="utf-8", newline="") as fh:
         w = csv.writer(fh, lineterminator="\n")
         w.writerow(["address", "size", "sha256", "name", "kind"])
