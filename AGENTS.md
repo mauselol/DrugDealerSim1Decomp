@@ -24,6 +24,7 @@ Windows only. Run them in the project folder. Addresses look like `0x14047d610`.
 | `python dds.py show ADDR --callers` | The same, plus the listed functions that refer to it |
 | `python dds.py new ADDR` | Creates `src/game/<address>.cpp` |
 | `python dds.py check ADDR` | Compiles your file and compares it with the game |
+| `python dds.py class NAME` | Lists the functions of that class, without the generated ones |
 | `python dds.py verify` | Checks every file in `src/game`, the shared headers, and that names agree |
 
 If the game is not set up, run `setup`. If it cannot find the game, ask the user where the exe is
@@ -33,9 +34,10 @@ If the game is not set up, run `setup`. If it cannot find the game, ask the user
 
 1. **Start clean.** Run `git status`. If it shows unfinished work, do not switch or pull: tell the user. Otherwise
    `git switch main`, then `git pull https://github.com/mauselol/DrugDealerSim1Decomp.git main`.
-2. **Pick one.** Use the address the user gave, or run `next`. Start small and prefer functions with a name. Skip
-   addresses in the titles of open pull requests: https://github.com/mauselol/DrugDealerSim1Decomp/pulls
-   (`next` does not know about them). If you cannot open that page, tell the user you could not check.
+2. **Pick one.** Use the address the user gave, or run `next`. Start small and prefer functions with a name. `next`
+   skips functions that are already in an open pull request, but if it says it could not check them (or not all), check
+   https://github.com/mauselol/DrugDealerSim1Decomp/pulls yourself and skip addresses that are already there.
+   If you cannot open that page either, tell the user you could not check.
 3. **Understand it.** Run `show ADDR --callers`, and `show` the small functions it calls. For small functions outside
    `functions.csv` the end is worked out from the code, and `show` says so. Read the solved files and method
    declarations of the same class. Before you write code, say in one sentence what the function does.
@@ -115,7 +117,8 @@ void ABU_UpgradeLineActor::RefreshDetails()
 - `--callers` misses calls through a virtual table and from code outside the list. An empty result does not mean unused.
 - If a solved file or a shared declaration looks wrong, tell the user. Do not quietly change it.
 - Functions with the same `sha256` and size in `functions.csv` have the same code apart from addresses. After a match,
-  look for such twins and offer them. Each still needs its own file, its own targets and its own `MATCH`.
+  `check` and `show` list twins that have no file yet; offer them. Each still needs its own file, its own targets and
+  its own `MATCH`.
 
 ## What you may change
 
