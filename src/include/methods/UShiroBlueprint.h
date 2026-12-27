@@ -5,3 +5,7 @@
     static int32 shiroFunc2(int32 value);
     static void CheckPrice(float offeredPrice, float basePrice, float factor, bool useBonus, bool& outAccepted,
                            bool& outFullAccept, float markup, float factorScale, float bonus);
+    static class UNextSingleton* GetSingleton();
+    static class ASubstancesAndEffects* GetSAE();
+    static class AWorldTimeAndConditions* GetWTAC();
+    static bool CanSaveDependedInstancesInit();

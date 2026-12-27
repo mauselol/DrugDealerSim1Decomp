@@ -17,3 +17,4 @@
     bool CanRecover();
     void Reinitialize();
     float GetFactorFloatData(int32 index);
+    bool NeedsReinitialization();

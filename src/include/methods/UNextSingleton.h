@@ -6,3 +6,4 @@
     void ReasearchForStaticMeshes();
     void LoadDone();
     bool InnerLoadPerformed();
+    bool ValidateWorld();

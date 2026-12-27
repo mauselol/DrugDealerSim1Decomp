@@ -13,7 +13,8 @@ public:
     class AWorldTimeAndConditions* WTAC;                        // 0x0c8
     class ATS_Manager* TSManager;                               // 0x0d0
     int32 callCount;                                            // 0x0d8
-    uint8 unknown_0dc[0xc];
+    uint8 unknown_0dc[0x4];
+    class UWorld* world;                                        // 0x0e0
     TArray<bool> HelpersList;                                   // 0x0e8
     TArray<bool> MasterHelpers;                                 // 0x0f8
     TArray<int32> WTACCounts;                                   // 0x108
@@ -43,6 +44,7 @@ static_assert(offsetof(UNextSingleton, SAEOperational) == 0x38, "layout");
 static_assert(offsetof(UNextSingleton, WTAC) == 0xc8, "layout");
 static_assert(offsetof(UNextSingleton, TSManager) == 0xd0, "layout");
 static_assert(offsetof(UNextSingleton, callCount) == 0xd8, "layout");
+static_assert(offsetof(UNextSingleton, world) == 0xe0, "layout");
 static_assert(offsetof(UNextSingleton, HelpersList) == 0xe8, "layout");
 static_assert(offsetof(UNextSingleton, MasterHelpers) == 0xf8, "layout");
 static_assert(offsetof(UNextSingleton, WTACCounts) == 0x108, "layout");

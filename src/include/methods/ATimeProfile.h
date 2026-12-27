@@ -4,3 +4,4 @@
     float dayFloatResult();
     float GetCurrentTimeMultiplier();
     int32 getIntTimeData(int32 part);
+    void addSeconds(float seconds);

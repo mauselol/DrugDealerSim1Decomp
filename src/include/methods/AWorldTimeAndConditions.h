@@ -28,3 +28,7 @@
     class UDayConditionsLogger_UE* GetCloudLogger(int32 index);
     float GetCurrentSunDistance();
     void EndFog();
+    float GetCurrentSunOrbit();
+    void InnerDisableWeatherSystem();
+    void StoreInSaveSpace(int32 index, float value);
+    float GetFromSaveSpace(int32 index);
