@@ -145,6 +145,31 @@ class Leaderboard(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "shallow"):
             board.solved(self.tmp / "stuck")
 
+    def test_by_size_rows(self):
+        # edges: 16/17 and 2048/2049 fall in different ranges
+        rows = board.size_rows([], [16, 17, 2048, 2049])
+        self.assertEqual(rows,
+                         [("1\u201316", 0, 1), ("17\u201332", 0, 1),
+                          ("1,025\u20132,048", 0, 1), ("Over 2,048", 0, 1)])
+        # a range with nothing solved, and empty ranges left out
+        rows = board.size_rows([{"size": 16}], [16, 17])
+        self.assertEqual(rows, [("1\u201316", 1, 1), ("17\u201332", 0, 1)])
+        # rows add up to the page's totals
+        r = Repo(self.tmp / "sizes", {a: (size, "") for a, size in
+                 [("b1", 1), ("b2", 16), ("b3", 17), ("b4", 512), ("b5", 513), ("b6", 3000)]})
+        r.solve("b2", ALICE)
+        r.solve("b6", BOB)
+        functions, total, _total_bytes, all_sizes = board.solved(r.path)
+        rows = board.size_rows(functions, all_sizes)
+        self.assertEqual(sum(done for _, done, _ in rows), len(functions))
+        self.assertEqual(sum(n for _, _, n in rows), total)
+        # the section renders on the page
+        out = board.build(r.path, self.tmp / "out-sizes")[0].read_text("utf-8")
+        self.assertIn("By size", out)
+        self.assertIn("1 of 2", out)
+        self.assertIn("0 of 1", out)
+        self.assertNotIn("33\u201364", out)
+
     def test_an_empty_project_still_builds(self):
         out = board.build(self.repo.path, self.tmp / "out")[0].read_text("utf-8")
         self.assertIn("0 of 4", out)
