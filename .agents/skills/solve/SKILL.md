@@ -79,6 +79,8 @@ there. Use a bare offset only if no class fits, and say why in a comment.
 
 ## Reading the code (Windows x64)
 
+- `js +031` goes to the line `+031`. A jump back up is the end of a loop, and the loop starts at that line: a test before it
+  and the same test at its end is a plain `while`.
 - Arguments: `rcx, rdx, r8, r9`, then the stack from `[rsp+0x28]` at entry. In a method `rcx` is `this`.
 - `float` arguments use `xmm0`-`xmm3` by position: the second argument is `rdx` or `xmm1`, never both.
 - Results come back in `rax`, or `xmm0` for `float`.

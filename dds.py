@@ -137,7 +137,7 @@ def address_fields(code, va):
     out = {}
     for ins in disasm(code, va):
         pos = ins.address - va
-        if ins.disp_size == 4 and "[rip" in ins.op_str:
+        if "[rip" in ins.op_str:  # always 4 bytes, although capstone says disp_size 2 after a 66 prefix
             out[pos + ins.disp_offset] = ins.address + ins.size + ins.disp
         elif ins.imm_size == 4 and (ins.mnemonic == "call" or ins.mnemonic.startswith("j")):
             target = ins.operands[0].imm
@@ -194,7 +194,10 @@ def show_lines(game, funcs, code, va, fields=None, ours=None):
         for off, target in fields.items():
             if ins.address - va <= off < ins.address - va + ins.size:
                 note = f"   ; 0x{target:x} {constant(game, ins, target) or describe(game, funcs, target, ours)}"
-        lines.append(f"  +{ins.address - va:03x}  {ins.mnemonic:8}{ins.op_str}{note}")
+        ops = ins.op_str
+        if ins.mnemonic[0] == "j" and ops.startswith("0x") and va <= int(ops, 16) < va + len(code):
+            ops = f"+{int(ops, 16) - va:03x}"  # a jump inside the function: the same form as the line it goes to
+        lines.append(f"  +{ins.address - va:03x}  {ins.mnemonic:8}{ops}{note}")
     return lines
 
 

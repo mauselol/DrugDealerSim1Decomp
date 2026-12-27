@@ -5,3 +5,4 @@
     int32 SeekIndex(float hour);
     void SetValueByHour(float hour, float value);
     void SetValueByIndex(int32 index, float value);
+    int32 GetNextIndex(int32 index, int32 step);
