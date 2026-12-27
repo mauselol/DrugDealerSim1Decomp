@@ -6,11 +6,13 @@
   python dds.py show ADDR        read a function (add --callers to see who uses it)
   python dds.py new ADDR         create the source file to edit
   python dds.py check ADDR       compile it and compare it with the game
+  python dds.py class NAME       list the functions of a class
   python dds.py verify           re-check every solved function
   python dds.py verify --ci      the same without the game (checks code bytes only)
 """
 import argparse
 import csv
+import difflib
 import hashlib
 import json
 import os
@@ -20,6 +22,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -534,6 +537,26 @@ def find_source(addr):
     return next((p for p in solved_files() if p.stem.lower() == f"{addr:x}"), None)
 
 
+def twins(funcs, va):
+    """Unsolved game functions with the same code as va."""
+    r = funcs.get(va)
+    if not r or r.get("kind") != "game":
+        return []
+    done = {int(p.stem, 16) for p in solved_files()}
+    return sorted(v for v, f in funcs.items()
+                  if v != va and f.get("kind") == "game" and f.get("sha256") == r["sha256"]
+                  and f.get("size") == r["size"] and v not in done)
+
+
+def print_twins(funcs, va):
+    t = twins(funcs, va)
+    if not t:
+        return
+    show = ", ".join(f"0x{v:x}" for v in t[:8])
+    more = f" (+{len(t) - 8} more)" if len(t) > 8 else ""
+    print(f"twins with no file yet: {show}{more}")
+
+
 # ---------------------------------------------------------------- commands
 
 def cmd_setup(a):
@@ -561,17 +584,80 @@ def cmd_setup(a):
     print("\nReady. Next: python dds.py next")
 
 
+PR_API = "https://api.github.com/repos/mauselol/DrugDealerSim1Decomp/pulls"
+PR_TIMEOUT = 5
+PR_LIMIT = 30
+
+
+def _fetch_json(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "dds.py"})
+    with urllib.request.urlopen(req, timeout=PR_TIMEOUT) as r:
+        return json.loads(r.read(200000).decode("utf-8"))
+
+
+def open_pr_addresses(funcs):
+    """Addresses named in open pull requests, or None if they could not be checked."""
+    try:
+        pulls = _fetch_json(PR_API + "?state=open&per_page=100")
+        if not isinstance(pulls, list):
+            return None
+        known = set(funcs)
+        out = set()
+        for pr in pulls[:PR_LIMIT]:
+            if not isinstance(pr, dict):
+                return None
+            num = pr.get("number")
+            if not isinstance(num, int) or not (0 < num < 1000000):
+                return None
+            title = pr.get("title")
+            if isinstance(title, str):
+                for m in re.finditer(r"0x[0-9a-fA-F]+", title):
+                    addr = int(m.group(0), 16)
+                    if addr in known:
+                        out.add(addr)
+            files = _fetch_json(f"{PR_API}/{num}/files?per_page=100")
+            if not isinstance(files, list):
+                return None
+            for f in files:
+                if not isinstance(f, dict):
+                    return None
+                name = f.get("filename")
+                if not isinstance(name, str):
+                    continue
+                m = re.fullmatch(r"src/game/([0-9a-fA-F]+)\.cpp", name)
+                if m:
+                    addr = int(m.group(1), 16)
+                    if addr in known:
+                        out.add(addr)
+        return out
+    except Exception:
+        return None
+
+
 def cmd_next(a):
     done = {int(p.stem, 16) for p in solved_files()}
     game = {va: r for va, r in functions().items() if r["kind"] == "game"}
+    pr = open_pr_addresses(game)
+    skipped = 0
+    if pr is None:
+        print("could not check open pull requests")
+        pr = set()
     todo = [r for va, r in game.items() if va not in done]
     todo.sort(key=lambda r: int(r["size"]))
     todo = [r for r in todo if a.min <= int(r["size"]) <= a.max]
+    before = len(todo)
+    todo = [r for r in todo if int(r["address"], 16) not in pr]
+    skipped = before - len(todo)
     # A random pick from the easy end, so two people rarely start on the same one.
-    pick = sorted(random.sample(todo[:max(60, a.count)], min(a.count, len(todo))), key=lambda r: int(r["size"]))
+    if todo:
+        pick = sorted(random.sample(todo[:max(60, a.count)], min(a.count, len(todo))), key=lambda r: int(r["size"]))
+    else:
+        pick = []
     for r in pick:
         print(f"{r['address']}  {r['size']:>5} bytes  {r['name'] or '(no name known)'}")
     have = len(done & set(game))
+    if skipped:
+        print(f"\n{skipped} skipped because they are in open pull requests")
     print(f"\n{have} have a file (verify says which match), {len(game) - have} have none. "
           "Read one with: python dds.py show ADDR")
 
@@ -627,6 +713,7 @@ def cmd_show(a):
         die("no function known at that address")
     print(f"0x{a.addr:x}  {r['size']} bytes  {r['name'] or '(no name known)'}")
     print("\n".join(show_lines(game, funcs, game.read(a.addr, int(r["size"])), a.addr)))
+    print_twins(funcs, a.addr)
     if a.callers:
         print("used by:")
         for va, f in funcs.items():
@@ -666,12 +753,15 @@ def cmd_check(a):
     if headers:  # nothing is compiled: an error message could show what a bad header pulls in
         print("\n".join(headers))
         return 1
-    r = check_file(src, functions(), load_game())
+    funcs = functions()
+    r = check_file(src, funcs, load_game())
     print(r.status + (f": {r.detail}" if r.detail else ""))
     if r.lines:
         print("\n".join(r.lines))
     if r.warnings:
         print("\n".join(r.warnings))
+    if r.ok:
+        print_twins(funcs, a.addr)
     return 0 if r.ok else 1
 
 
@@ -715,6 +805,28 @@ def cmd_verify(a):
     return 1 if bad else 0
 
 
+def cmd_class(a):
+    funcs = functions()
+    want = a.name.lower()
+    rows = sorted(((va, r) for va, r in funcs.items()
+                   if (r["name"] or "").split("::", 1)[0].lower() == want), key=lambda x: x[0])
+    if not rows:
+        classes = sorted({(r["name"] or "").split("::", 1)[0]
+                          for r in funcs.values() if "::" in (r["name"] or "")})
+        orig = {c.lower(): c for c in classes}
+        similar = [orig[m] for m in difflib.get_close_matches(want, list(orig), n=5, cutoff=0.4)]
+        msg = f"no class '{a.name}' in functions.csv"
+        if similar:
+            msg += "\nsimilar: " + ", ".join(similar)
+        die(msg)
+    done = {int(p.stem, 16) for p in solved_files()}
+    for va, r in rows:
+        mark = "file" if va in done else "no file"
+        print(f"0x{va:x}  {r['size']:>5} bytes  {mark:7}  {r['name']}")
+    have = sum(va in done for va, _ in rows)
+    print(f"\n{len(rows)} functions, {have} have a file (verify says which match)")
+
+
 def main():
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")
@@ -730,6 +842,7 @@ def main():
     s = sub.add_parser("new"); s.add_argument("addr", **addr); s.set_defaults(fn=cmd_new)
     s = sub.add_parser("check"); s.add_argument("addr", **addr); s.set_defaults(fn=cmd_check)
     s = sub.add_parser("verify"); s.add_argument("--ci", action="store_true"); s.set_defaults(fn=cmd_verify)
+    s = sub.add_parser("class"); s.add_argument("name"); s.set_defaults(fn=cmd_class)
     a = p.parse_args()
     return a.fn(a) or 0
 

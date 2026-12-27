@@ -1,4 +1,4 @@
-"""The checker must accept right answers and refuse everything else.
+﻿"""The checker must accept right answers and refuse everything else.
 
   python -m unittest discover -s tests
 """
@@ -211,12 +211,201 @@ class Checker(unittest.TestCase):
 
     def test_next_does_not_claim_solved(self):
         out = io.StringIO()
-        with redirect_stdout(out):
-            dds.cmd_next(mock.Mock(min=0, max=1 << 30, count=1))
+        with mock.patch.object(dds, "open_pr_addresses", return_value=set()):
+            with redirect_stdout(out):
+                dds.cmd_next(mock.Mock(min=0, max=1 << 30, count=1))
         funcs = dds.functions()
         have = sum(funcs.get(int(p.stem, 16), {}).get("kind") == "game" for p in dds.solved_files())
         self.assertIn(f"\n{have} have a file", out.getvalue())
         self.assertNotIn("solved", out.getvalue())
+
+    def test_next_skips_open_pull_requests(self):
+        funcs = dds.functions()
+        done = {int(p.stem, 16) for p in dds.solved_files()}
+        candidates = [va for va, r in funcs.items() if r["kind"] == "game" and va not in done]
+        addr, other = candidates[0], candidates[1]
+        pulls = [{"number": 7, "title": f"solve 0x{other:x} and 0xDEADBEEF"}]
+        files = [{"filename": f"src/game/{addr:x}.cpp"}, {"filename": "README.md"},
+                 {"filename": "src/game/nothex.cpp"}, {"filename": "src/game/14045ddf0.cpp.bak"}]
+
+        def fake(url):
+            if url.endswith("/pulls?state=open&per_page=100"):
+                return pulls
+            if url.endswith("/pulls/7/files?per_page=100"):
+                return files
+            raise AssertionError(url)
+
+        with mock.patch.object(dds, "_fetch_json", side_effect=fake):
+            got = dds.open_pr_addresses(funcs)
+        self.assertIn(addr, got)
+        self.assertIn(other, got)
+        self.assertNotIn(0xDEADBEEF, got)  # not in functions.csv
+
+        out = io.StringIO()
+        with mock.patch.object(dds, "_fetch_json", side_effect=fake), redirect_stdout(out):
+            dds.cmd_next(mock.Mock(min=0, max=1 << 30, count=200))
+        text = out.getvalue()
+        self.assertNotIn(f"0x{addr:x} ", text)
+        self.assertNotIn(f"0x{other:x} ", text)
+        self.assertIn("skipped because they are in open pull requests", text)
+        self.assertIn("have a file", text)
+
+    def test_next_open_pr_failure_and_strange(self):
+        out = io.StringIO()
+        with mock.patch.object(dds, "_fetch_json", side_effect=OSError("no net")), redirect_stdout(out):
+            dds.cmd_next(mock.Mock(min=0, max=1 << 30, count=1))
+        text = out.getvalue()
+        self.assertIn("could not check open pull requests", text)
+        self.assertIn("have a file", text)
+        self.assertNotIn("skipped because they are in open pull requests", text)
+
+        out = io.StringIO()
+        with mock.patch.object(dds, "_fetch_json", return_value={"message": "rate limit"}), redirect_stdout(out):
+            dds.cmd_next(mock.Mock(min=0, max=1 << 30, count=1))
+        self.assertIn("could not check open pull requests", out.getvalue())
+
+        out = io.StringIO()
+        with mock.patch.object(dds, "_fetch_json", return_value=[{"number": "bad"}]), redirect_stdout(out):
+            dds.cmd_next(mock.Mock(min=0, max=1 << 30, count=1))
+        self.assertIn("could not check open pull requests", out.getvalue())
+
+    def test_open_pr_text_never_printed(self):
+        funcs = dds.functions()
+        pulls = [{"number": 1, "title": "EVIL <script> 0x14045de50 http://bad.example"}]
+        files = [{"filename": "src/game/14045ddf0.cpp", "patch": "SECRET"}]
+
+        def fake(url):
+            if "pulls?" in url:
+                return pulls
+            return files
+        out = io.StringIO()
+        with mock.patch.object(dds, "_fetch_json", side_effect=fake), redirect_stdout(out):
+            dds.cmd_next(mock.Mock(min=0, max=1 << 30, count=1))
+        text = out.getvalue()
+        for bad in ("EVIL", "<script>", "http://bad.example", "SECRET", "bad.example"):
+            self.assertNotIn(bad, text)
+
+    def test_class_lists_functions(self):
+        funcs = dds.functions()
+        name = next((r["name"].split("::", 1)[0] for r in funcs.values() if "::" in (r["name"] or "")), None)
+        self.assertIsNotNone(name)
+        out = io.StringIO()
+        a = mock.Mock()
+        a.name = name.lower()
+        with redirect_stdout(out):
+            dds.cmd_class(a)
+        text = out.getvalue()
+        rows = [l for l in text.splitlines() if l.startswith("0x")]
+        self.assertTrue(rows)
+        for line in rows:
+            self.assertRegex(line, r"^0x[0-9a-f]+ +\d+ bytes +(?:file|no file) +")
+        self.assertIn("functions,", text)
+        self.assertIn("have a file (verify says which match)", text)
+        addrs = [int(l.split()[0], 16) for l in rows]
+        self.assertEqual(addrs, sorted(addrs))
+        want = name.lower()
+        for va, r in funcs.items():
+            if (r["name"] or "").split("::", 1)[0].lower() == want:
+                self.assertIn(f"0x{va:x}", text)
+
+    def test_class_unknown_suggests_similar(self):
+        a = mock.Mock()
+        a.name = "ATimeProfil"
+        with self.assertRaises(SystemExit) as e:
+            dds.cmd_class(a)
+        msg = str(e.exception)
+        self.assertIn("no class", msg)
+        self.assertIn("similar:", msg)
+        self.assertIn("ATimeProfile", msg)
+
+    def test_twins(self):
+        funcs = {
+            0x100: {"address": "0x100", "size": "10", "sha256": "aaa", "name": "A::f", "kind": "game"},
+            0x200: {"address": "0x200", "size": "10", "sha256": "aaa", "name": "A::g", "kind": "game"},
+            0x300: {"address": "0x300", "size": "10", "sha256": "aaa", "name": "A::h", "kind": "game"},
+            0x400: {"address": "0x400", "size": "10", "sha256": "bbb", "name": "A::i", "kind": "game"},
+            0x500: {"address": "0x500", "size": "10", "sha256": "aaa", "name": "A::j", "kind": "glue"},
+        }
+        with mock.patch.object(dds, "solved_files", return_value=[Path("200.cpp")]):
+            t = dds.twins(funcs, 0x100)
+        self.assertEqual(t, [0x300])
+        out = io.StringIO()
+        with mock.patch.object(dds, "solved_files", return_value=[Path("200.cpp")]), redirect_stdout(out):
+            dds.print_twins(funcs, 0x100)
+        text = out.getvalue()
+        self.assertIn("twins with no file yet:", text)
+        self.assertIn("0x300", text)
+        self.assertNotIn("0x200", text)
+        self.assertNotIn("0x400", text)
+        self.assertNotIn("0x500", text)
+        out = io.StringIO()
+        with mock.patch.object(dds, "solved_files", return_value=[]), redirect_stdout(out):
+            dds.print_twins(funcs, 0x400)
+        self.assertEqual(out.getvalue(), "")
+
+    def test_twins_limit(self):
+        funcs = {va: {"address": hex(va), "size": "10", "sha256": "aaa", "name": f"X::f{va}", "kind": "game"}
+                 for va in range(0x100, 0x100 + 11 * 0x10, 0x10)}
+        with mock.patch.object(dds, "solved_files", return_value=[]):
+            t = dds.twins(funcs, 0x100)
+        self.assertEqual(len(t), 10)
+        out = io.StringIO()
+        with mock.patch.object(dds, "solved_files", return_value=[]), redirect_stdout(out):
+            dds.print_twins(funcs, 0x100)
+        line = out.getvalue().strip()
+        self.assertEqual(line.count("0x"), 8)
+        self.assertIn("(+2 more)", line)
+
+    def test_check_match_shows_twins(self):
+        funcs = {0x100: {"address": "0x100", "size": "10", "sha256": "aaa", "name": "A::f", "kind": "game"},
+                 0x200: {"address": "0x200", "size": "10", "sha256": "aaa", "name": "A::g", "kind": "game"}}
+        r = dds.Result("MATCH")
+        out = io.StringIO()
+        with mock.patch.object(dds, "find_source", return_value=Path("fake.cpp")), \
+                mock.patch.object(dds, "lint_headers", return_value=[]), \
+                mock.patch.object(dds, "functions", return_value=funcs), \
+                mock.patch.object(dds, "load_game"), \
+                mock.patch.object(dds, "check_file", return_value=r), \
+                mock.patch.object(dds, "solved_files", return_value=[]), \
+                redirect_stdout(out):
+            rc = dds.cmd_check(mock.Mock(addr=0x100))
+        self.assertEqual(rc, 0)
+        text = out.getvalue()
+        self.assertIn("MATCH", text)
+        self.assertIn("twins with no file yet:", text)
+        self.assertIn("0x200", text)
+
+    def test_check_no_match_no_twins(self):
+        funcs = {0x100: {"address": "0x100", "size": "10", "sha256": "aaa", "name": "A::f", "kind": "game"},
+                 0x200: {"address": "0x200", "size": "10", "sha256": "aaa", "name": "A::g", "kind": "game"}}
+        r = dds.Result("DIFFERENT", "nope")
+        out = io.StringIO()
+        with mock.patch.object(dds, "find_source", return_value=Path("fake.cpp")), \
+                mock.patch.object(dds, "lint_headers", return_value=[]), \
+                mock.patch.object(dds, "functions", return_value=funcs), \
+                mock.patch.object(dds, "load_game"), \
+                mock.patch.object(dds, "check_file", return_value=r), \
+                mock.patch.object(dds, "solved_files", return_value=[]), \
+                redirect_stdout(out):
+            rc = dds.cmd_check(mock.Mock(addr=0x100))
+        self.assertEqual(rc, 1)
+        self.assertNotIn("twins", out.getvalue())
+
+    def test_show_prints_twins(self):
+        funcs = {0x100: {"address": "0x100", "size": "2", "sha256": "aaa", "name": "A::f", "kind": "game"},
+                 0x200: {"address": "0x200", "size": "2", "sha256": "aaa", "name": "A::g", "kind": "game"}}
+        game = mock.Mock()
+        game.read.return_value = b"\xc3\xcc"
+        out = io.StringIO()
+        with mock.patch.object(dds, "functions", return_value=funcs), \
+                mock.patch.object(dds, "load_game", return_value=game), \
+                mock.patch.object(dds, "show_lines", return_value=["  +000  ret"]), \
+                mock.patch.object(dds, "solved_files", return_value=[]), \
+                redirect_stdout(out):
+            dds.cmd_show(mock.Mock(addr=0x100, callers=False))
+        text = out.getvalue()
+        self.assertIn("twins with no file yet:", text)
+        self.assertIn("0x200", text)
 
     def test_worked_out_size(self):
         size = lambda hexes: dds.worked_out_size(bytes.fromhex(hexes), 0x1000)
