@@ -12,7 +12,7 @@ The earlier version listed 4,529 functions as verified. That number did not hold
 - **GitHub trusted the submitter.** The check compared two columns the submitter had typed in.
 
 What was good: of the 173 functions that did have source, 172 really matched when compiled again. They are not game
-logic for the most part, so they were left behind. Everything is still in the Git history before this change.
+logic for the most part, so they were left behind. The history here starts at the restart.
 
 What is different now: only game code is listed, a function counts only while its source is here and compiles to the
 same bytes, and call targets and constants are checked too.
