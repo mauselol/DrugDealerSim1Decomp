@@ -13,14 +13,19 @@ description: Solve and submit functions of the Drug Dealer Simulator decompilati
    `--min 30 --max 90` picks by size in bytes.
 3. `python dds.py show ADDR --callers`. Also `show` the small functions it calls (several addresses at once work).
    A name marked "our name" was chosen in an earlier solved file, not by the game: use it as it is.
-4. `python dds.py new ADDR` creates `src/game/<address>.cpp`.
+4. `python dds.py new ADDR` creates `src/game/<address>.cpp`. If `show` or `next` mentioned a saved attempt, this
+   starts from it.
 5. Declare the method in `src/include/methods/<Class>.h`, indented by four spaces, with the right return and
    parameter types.
    If it calls a method of another class, declare that one in *that* class's file and include its type too.
 6. Write the C++. Use the field names from `src/include/types/<Class>.h`; the comments there give the offsets.
    If the game reads inside an `unknown_` block, see *Unnamed fields* below.
 7. `python dds.py check ADDR`. Lines marked GAME and YOURS are the differences. Change the C++ and repeat.
-8. On `MATCH`, read the result once more: do the names and types make sense? Then run `python dds.py verify`.
+8. On `MATCH`, read the result once more: do the names and types make sense? Then run `python dds.py verify`, and delete `attempts/<address>.cpp` if there is one.
+
+If you give up after your tries, run `python dds.py save ADDR`. It moves your file to `attempts/` for the next solver
+if it is closer than what is there. Keep the header lines it needs and include them and the attempt in your pull request
+(*Submit*). If it is not saved, delete your file and the lines you added for it.
 
 ## Submit (only when the user asks)
 
@@ -28,7 +33,8 @@ description: Solve and submit functions of the Drug Dealer Simulator decompilati
 2. `git config user.email` must end in `@users.noreply.github.com`, because commits are public. If not, ask the user for
    their address of that kind (GitHub, Settings, Emails) and set it for this folder only.
 3. Make a branch named after the address: `git switch -c solve-14047d620`.
-4. Add only the new `src/game` files and the changed files in `src/include`. Read `git diff --cached` before committing.
+4. Add only the new `src/game` files, your `attempts` files (also deleted ones) and the changed files in
+   `src/include`. Read `git diff --cached` before committing.
 5. Push the branch to the user's own copy: `git push -u origin HEAD`.
 6. Open a pull request into `main` of `mauselol/DrugDealerSim1Decomp`, with the addresses in the title. With the GitHub
    command line: `gh pr create --repo mauselol/DrugDealerSim1Decomp --base main`. Without it, give the user the link
