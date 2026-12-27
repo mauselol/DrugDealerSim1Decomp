@@ -3,3 +3,4 @@
     void addMinutes(int32 minutes);
     float dayFloatResult();
     float GetCurrentTimeMultiplier();
+    int32 getIntTimeData(int32 part);

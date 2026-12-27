@@ -14,7 +14,8 @@ public:
     float targetedBobbyPinAngle;                                // 0x344
     float targetedScrewDriverAngle;                             // 0x348
     float bobbyPinAngle;                                        // 0x34c
-    uint8 unknown_350[0x8];
+    float screwDriverAngle;                                     // 0x350
+    uint8 unknown_354[0x4];
     float bobbyPinHealth;                                       // 0x358
     uint8 unknown_35c[0xc];
     bool boobyPinBroke;                                         // 0x368
@@ -45,6 +46,7 @@ static_assert(offsetof(ALockpickPuzzle, baseShakeDamageFactor) == 0x338, "layout
 static_assert(offsetof(ALockpickPuzzle, targetedBobbyPinAngle) == 0x344, "layout");
 static_assert(offsetof(ALockpickPuzzle, targetedScrewDriverAngle) == 0x348, "layout");
 static_assert(offsetof(ALockpickPuzzle, bobbyPinAngle) == 0x34c, "layout");
+static_assert(offsetof(ALockpickPuzzle, screwDriverAngle) == 0x350, "layout");
 static_assert(offsetof(ALockpickPuzzle, bobbyPinHealth) == 0x358, "layout");
 static_assert(offsetof(ALockpickPuzzle, boobyPinBroke) == 0x368, "layout");
 static_assert(offsetof(ALockpickPuzzle, isUnlocked) == 0x369, "layout");
