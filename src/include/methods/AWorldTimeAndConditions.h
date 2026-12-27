@@ -42,5 +42,7 @@
     void StoreInSaveSpace(int32 index, float value);
     float GetFromSaveSpace(int32 index);
     float GetSunLigthPower();
+    class UDayConditionsLogger_UE* GetRainLogger(int32 index);
+    class UDayConditionsLogger_UE* GetHeatLogger(int32 index);
     float GetCurrentFogLevel();
     void SetTime(int32 day, int32 hour, int32 minute);
