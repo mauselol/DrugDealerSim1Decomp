@@ -128,9 +128,9 @@ class Checker(unittest.TestCase):
     def test_known_fields_cannot_be_hidden_in_comments(self):
         sys.path.insert(0, str(ROOT / "tools"))
         import review_pr
-        old = (dds.SRC / "include/types/ATimeProfile.h").read_text("utf-8")
-        field = next(x for x in old.splitlines() if "int32 iDay;" in x)
-        gap = next(x for x in old.splitlines() if "uint8 unknown_340[0x18];" in x)
+        # Its own text: people split the unknown_ blocks of the real headers as they name fields.
+        field, gap = "    int32 iDay;  // 0x33c", "    uint8 unknown_340[0x18];  // 0x340"
+        old = f"class A {{\npublic:\n{field}\n{gap}\n}};\n"
         good = old.replace(gap, "    int32 extraDays;  // 0x340\n    uint8 unknown_344[0x14];")
         self.assertEqual(review_pr.lost_lines(old, good), [])
         for new in (old.replace(field, "/*\n" + field + "\n*/\n    float iDay;"), old.replace(field, ""),
@@ -213,7 +213,9 @@ class Checker(unittest.TestCase):
         out = io.StringIO()
         with redirect_stdout(out):
             dds.cmd_next(mock.Mock(min=0, max=1 << 30, count=1))
-        self.assertIn("5 have a file", out.getvalue())
+        funcs = dds.functions()
+        have = sum(funcs.get(int(p.stem, 16), {}).get("kind") == "game" for p in dds.solved_files())
+        self.assertIn(f"\n{have} have a file", out.getvalue())
         self.assertNotIn("solved", out.getvalue())
 
     def test_worked_out_size(self):

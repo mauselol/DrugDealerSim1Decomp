@@ -54,6 +54,13 @@ The few functions already in `src/game` are there as examples, and the checker's
 | `dds.py` | the tool |
 | `docs/AUDIT.md` | why the project was restarted |
 
+## For maintainers
+
+`python tools/make_functions.py` rebuilds `functions.csv` from your game file; run it after changing that script or
+when the project moves to another game version. `python tools/make_headers.py "path to DrugDealerSimulator.hpp"`
+adds the class headers that are missing under `src/include/` from a UE4SS header dump; run it when a new dump has
+new classes, and run `make_functions.py` again if it added any. Neither touches `core.h` or existing headers.
+
 ## Rules
 
 No game files, disassembly dumps or leaked source in the repository. You need your own copy of the game.
