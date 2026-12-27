@@ -3,3 +3,4 @@
     float GetOrbitDistanceTarget();
     float GetOrbitTarget();
     float GetSunsetTime();
+    float GetSunriseTime();

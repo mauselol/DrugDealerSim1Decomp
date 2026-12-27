@@ -4,3 +4,4 @@
     void OnPureEffectInit();
     float GetCurrentDayTime();
     void EffectTick(float deltaTime);
+    void NoticeEffectEnd(float time);
