@@ -4,3 +4,4 @@
     void SetUltraSkyInit();
     bool IsUltraSkyInited();
     void MarkNewLoad();
+    class UAirComponent* getBasicAirProfile();
