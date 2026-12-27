@@ -37,3 +37,7 @@
     void SaveDataSnapshot();
     float GetCurrentCloudsLevel();
     float GetSunPower();
+    float GetCurrentSunOrbit();
+    void InnerDisableWeatherSystem();
+    void StoreInSaveSpace(int32 index, float value);
+    float GetFromSaveSpace(int32 index);
