@@ -3,3 +3,4 @@
     bool GetInitiationState();
     void SetUltraSkyInit();
     bool IsUltraSkyInited();
+    void MarkNewLoad();

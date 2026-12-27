@@ -2,3 +2,4 @@
     void NormalizeTime();
     void addMinutes(int32 minutes);
     float dayFloatResult();
+    float GetCurrentTimeMultiplier();
