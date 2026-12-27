@@ -11,9 +11,11 @@ description: Solve and submit functions of the Drug Dealer Simulator decompilati
    already in an open pull request, but if it says it could not check them (or not all), check
    https://github.com/mauselol/DrugDealerSim1Decomp/pulls yourself.
    `--min 30 --max 90` picks by size in bytes.
-3. `python dds.py show ADDR --callers`. Also `show` the small functions it calls.
+3. `python dds.py show ADDR --callers`. Also `show` the small functions it calls (several addresses at once work).
+   A name marked "our name" was chosen in an earlier solved file, not by the game: use it as it is.
 4. `python dds.py new ADDR` creates `src/game/<address>.cpp`.
-5. Declare the method in `src/include/methods/<Class>.h`, with the right return and parameter types.
+5. Declare the method in `src/include/methods/<Class>.h`, indented by four spaces, with the right return and
+   parameter types.
    If it calls a method of another class, declare that one in *that* class's file and include its type too.
 6. Write the C++. Use the field names from `src/include/types/<Class>.h`; the comments there give the offsets.
    If the game reads inside an `unknown_` block, see *Unnamed fields* below.
@@ -56,7 +58,7 @@ Known names, from `functions.csv` or `show`, must be used exactly. If a function
 A small `static inline` helper in the same file is fine when the game's code was clearly built from one. It must really be
 inlined.
 Globals are never defined in the file: declare them `extern` and add a `// uses:` line.
-`TArray` has only `.Data`, `.Num` and `.Max`; write `list.Data[i]`.
+`TArray` has `.Data`, `.Num`, `.Max` and works in `for (const T& x : list)`; there is no `[]`, write `list.Data[i]`.
 
 ## Unnamed fields
 
@@ -71,6 +73,9 @@ an `int32` at 0x154 inside `uint8 unknown_150[0x10];`:
 
 Add `static_assert(offsetof(TheClass, starsLevel) == 0x154, "layout");` at the bottom. Never change or remove a
 field or `static_assert` that is already there.
+
+Before you write a bare offset such as `obj + 0x654`, run `python dds.py field 0x654`: a class may have a named field
+there. Use a bare offset only if no class fits, and say why in a comment.
 
 ## Reading the code (Windows x64)
 
@@ -87,7 +92,9 @@ field or `static_assert` that is already there.
 - `jae` where the game has `jbe`: swap the sides of the comparison (`a >= b` becomes `b <= a`) or test the opposite.
 - Different registers or order: change the order of operands or statements, or add or remove a local variable.
 - `if (!(a >= b))` and `if (a < b)` compile differently for floats. Try both.
-- Your loop became vector code but the game's did not: loop with a pointer from `Data` to `Data + Num`.
+- Your loop became vector code but the game's did not: use `for (const T& x : list)`, not an index. If the game also
+  tests `Num` before reading it again (`cmp [..], 1` / `jl`, then `movsxd`), put `if (list.Num < 1) return ...;`
+  before the loop.
 - A field read twice in the game: use it twice instead of keeping it in a local. Read once: the opposite.
   If that is not enough, the second read may come from an inline helper.
 - `mulss` by 0.0166667: the source multiplied by a constant such as `1.0f / 60.0f`; it did not divide.

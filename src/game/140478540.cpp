@@ -1,8 +1,9 @@
 // address: 0x140478540
-// name: Unknown_140478540
-#include "core.h"
+// name: UAbsorbedSubstance::GetFirstPowerMomentTime
+#include "types/UAbsorbedSubstance.h"
 
-float Unknown_140478540()
+// The linker shares this code between GetFirstPowerMomentTime and powerOnSurface.
+float UAbsorbedSubstance::GetFirstPowerMomentTime()
 {
     return 0.0f;
 }

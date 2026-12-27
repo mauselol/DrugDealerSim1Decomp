@@ -13,9 +13,13 @@ public:
     uint8 unknown_33c[0x8];
     float targetedBobbyPinAngle;                                // 0x344
     float targetedScrewDriverAngle;                             // 0x348
-    uint8 unknown_34c[0x1c];
+    float bobbyPinAngle;                                        // 0x34c
+    uint8 unknown_350[0x8];
+    float bobbyPinHealth;                                       // 0x358
+    uint8 unknown_35c[0xc];
     bool boobyPinBroke;                                         // 0x368
-    uint8 unknown_369[0x2];
+    bool isUnlocked;                                            // 0x369
+    uint8 unknown_36a[0x1];
     bool printLogToOutput;                                      // 0x36b
     uint8 unknown_36c[0x4];
     TArray<float> dfcRangeMin;                                  // 0x370
@@ -40,7 +44,10 @@ static_assert(offsetof(ALockpickPuzzle, baseScrewDriverSpeed) == 0x334, "layout"
 static_assert(offsetof(ALockpickPuzzle, baseShakeDamageFactor) == 0x338, "layout");
 static_assert(offsetof(ALockpickPuzzle, targetedBobbyPinAngle) == 0x344, "layout");
 static_assert(offsetof(ALockpickPuzzle, targetedScrewDriverAngle) == 0x348, "layout");
+static_assert(offsetof(ALockpickPuzzle, bobbyPinAngle) == 0x34c, "layout");
+static_assert(offsetof(ALockpickPuzzle, bobbyPinHealth) == 0x358, "layout");
 static_assert(offsetof(ALockpickPuzzle, boobyPinBroke) == 0x368, "layout");
+static_assert(offsetof(ALockpickPuzzle, isUnlocked) == 0x369, "layout");
 static_assert(offsetof(ALockpickPuzzle, printLogToOutput) == 0x36b, "layout");
 static_assert(offsetof(ALockpickPuzzle, dfcRangeMin) == 0x370, "layout");
 static_assert(offsetof(ALockpickPuzzle, dfcRangeMax) == 0x380, "layout");

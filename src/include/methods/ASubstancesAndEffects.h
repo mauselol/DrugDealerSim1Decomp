@@ -1,1 +1,3 @@
 // Methods of ASubstancesAndEffects, declared here as people solve them. Included inside the class.
+    class AActiveSubstance* GetSubstanceByIndex(int32 index);
+    float GetSubstanceGenericData(int32 substanceIndex, int32 dataType, float defaultValue);
