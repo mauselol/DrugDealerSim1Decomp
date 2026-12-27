@@ -35,3 +35,5 @@
     bool IsAfterNoon();
     void StartRain();
     void SaveDataSnapshot();
+    float GetCurrentCloudsLevel();
+    float GetSunPower();

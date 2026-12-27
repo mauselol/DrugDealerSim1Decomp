@@ -25,19 +25,16 @@ public:
     TArray<FTS_PayData> PayLog;                                 // 0x040
     TArray<FTS_UpgradeBuyData> UpgradesLog;                     // 0x050
     bool Done;                                                  // 0x060
-    uint8 unknown_061[0x3];
     int32 RaidedCount;                                          // 0x064
     float LastReportedProgress;                                 // 0x068
     float NextProgressReport;                                   // 0x06c
     float LastReportedRaidProgress;                             // 0x070
     float NextRaidProgressReport;                               // 0x074
     bool BeeingRaided;                                          // 0x078
-    uint8 unknown_079[0x3];
     float RaidedDistance;                                       // 0x07c
     float RaidedPerc;                                           // 0x080
     bool RaidedEntranceA;                                       // 0x084
     bool RaidedEntranceB;                                       // 0x085
-    uint8 unknown_086[0x2];
     float RaidTime;                                             // 0x088
     float DoubleRaidTime;                                       // 0x08c
     float DoubleRaidProgress;                                   // 0x090
@@ -45,7 +42,6 @@ public:
     int32 RaidChainIndex;                                       // 0x098
     int32 OldConnectionIndex;                                   // 0x09c
     float RaidLeftTime;                                         // 0x0a0
-    uint8 unknown_0a4[0x4];
 };
 
 static_assert(offsetof(FTS_ConnectionData, ConnectionIndex) == 0x0, "layout");

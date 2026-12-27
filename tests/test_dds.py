@@ -162,6 +162,12 @@ class Checker(unittest.TestCase):
         self.assertEqual(self.check("140477e60", ("    default:", "    case 14:\n        return currentTime;\n    default:")),
                          "DIFFERENT")
 
+    @unittest.skipUnless(GAME, "needs the game")
+    def test_stack_guard_addresses(self):
+        cookie, check = dds.RUNTIME["__security_cookie"], dds.RUNTIME["__security_check_cookie"]
+        self.assertEqual(GAME.read(cookie, 8), (0x2B992DDFA232).to_bytes(8, "little"))  # Microsoft's start value
+        self.assertEqual(dds.address_fields(GAME.read(check, 8), check), {3: cookie})
+
     def test_shared_headers_are_checked_too(self):
         self.assertEqual(dds.lint_headers(), [])
         old = dds.SRC
