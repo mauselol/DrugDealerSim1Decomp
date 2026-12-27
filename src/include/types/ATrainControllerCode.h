@@ -21,7 +21,9 @@ public:
     float loadSimulate;                                         // 0x3c0
     int32 segmentsInit;                                         // 0x3c4
     bool IsRunning;                                             // 0x3c8
-    uint8 unknown_3c9[0x4fa7];
+    uint8 unknown_3c9[0x1f];
+    float slopeAngle;                                           // 0x3e8
+    uint8 unknown_3ec[0x4f84];
 
 #include "methods/ATrainControllerCode.h"
 };
@@ -41,4 +43,5 @@ static_assert(offsetof(ATrainControllerCode, maxInterval) == 0x3bc, "layout");
 static_assert(offsetof(ATrainControllerCode, loadSimulate) == 0x3c0, "layout");
 static_assert(offsetof(ATrainControllerCode, segmentsInit) == 0x3c4, "layout");
 static_assert(offsetof(ATrainControllerCode, IsRunning) == 0x3c8, "layout");
+static_assert(offsetof(ATrainControllerCode, slopeAngle) == 0x3e8, "layout");
 static_assert(sizeof(ATrainControllerCode) == 0x5370, "layout");
