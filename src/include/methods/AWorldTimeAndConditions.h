@@ -7,3 +7,5 @@
     class UAirComponent* getBasicAirProfile();
     float GetCurrentFloatHour();
     void GetCurrentShadowSettings(bool& sunShadows, bool& moonShadows);
+    void Init();
+    void RecoverDataSnapshot(bool nativeRecover);

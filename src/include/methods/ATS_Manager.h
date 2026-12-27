@@ -2,3 +2,6 @@
     void CountParallelExecutionTest();
     bool IsTunnelSystemBeeingRaided();
     void SetDebDigFactor(float factor);
+    float GetCurrentGameTime();
+    void AfterRaidRelease();
+    void OnAfterRaidRelease(int32 connectionLoss, int32 entrancesLoss, int32 upgradeLoss);

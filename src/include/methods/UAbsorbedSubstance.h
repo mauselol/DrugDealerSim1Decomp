@@ -5,3 +5,6 @@
     float GetCurrentConcentration(float currentTime);
     void DeepCopyPerception(class UEB_Perception* source);
     void DeepCopyBaseF(class UEB_BaseFactors* source);
+    void DeepCopyPhysical(class UEB_Physical* source);
+    void DeepCopyHealth(class UEB_BodyHealth* source);
+    void DeepCopySpirit(class UEB_Spirit* source);
