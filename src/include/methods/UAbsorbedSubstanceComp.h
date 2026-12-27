@@ -7,3 +7,5 @@
     void DeepCopySpirit(class UEB_Spirit* source);
     void DeepCopyBaseF(class UEB_BaseFactors* source);
     float GetAbsorbedAmunt(float time);
+    void MergeHealthImpact(class UEB_BodyHealth* source, class ASubstancesAndEffects* sae, float factor);
+    void MergeSpiritImpact(class UEB_Spirit* source, class ASubstancesAndEffects* sae, float factor);

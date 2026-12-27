@@ -2,3 +2,4 @@
     float GetMaxHeigthTime();
     float GetOrbitDistanceTarget();
     float GetOrbitTarget();
+    float GetSunsetTime();
