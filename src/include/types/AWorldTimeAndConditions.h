@@ -70,7 +70,10 @@ public:
     class UAirComponent* tempAirProfileB;                       // 0x4b0
     class USeasonAstralComponent* tempSeasonAstralA;            // 0x4b8
     class USeasonAstralComponent* tempSeasonAstralB;            // 0x4c0
-    uint8 unknown_4c8[0x50];
+    uint8 unknown_4c8[0x45];
+    bool ultraSkyInited;                                        // 0x50d
+    bool initiationState;                                       // 0x50e
+    uint8 unknown_50f[0x9];
 
 #include "methods/AWorldTimeAndConditions.h"
 };
@@ -131,4 +134,6 @@ static_assert(offsetof(AWorldTimeAndConditions, tempAirProfileA) == 0x4a8, "layo
 static_assert(offsetof(AWorldTimeAndConditions, tempAirProfileB) == 0x4b0, "layout");
 static_assert(offsetof(AWorldTimeAndConditions, tempSeasonAstralA) == 0x4b8, "layout");
 static_assert(offsetof(AWorldTimeAndConditions, tempSeasonAstralB) == 0x4c0, "layout");
+static_assert(offsetof(AWorldTimeAndConditions, ultraSkyInited) == 0x50d, "layout");
+static_assert(offsetof(AWorldTimeAndConditions, initiationState) == 0x50e, "layout");
 static_assert(sizeof(AWorldTimeAndConditions) == 0x518, "layout");

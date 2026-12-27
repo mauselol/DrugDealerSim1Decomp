@@ -17,7 +17,9 @@ public:
     TArray<bool> HelpersList;                                   // 0x0e8
     TArray<bool> MasterHelpers;                                 // 0x0f8
     TArray<int32> WTACCounts;                                   // 0x108
-    uint8 unknown_118[0x10];
+    uint8 unknown_118[0xa];
+    bool canSaveDependedInstancesInit;                          // 0x122
+    uint8 unknown_123[0x5];
     int32 debVal;                                               // 0x128
     uint8 unknown_12c[0x14];
     bool requireWTAC;                                           // 0x140
@@ -35,6 +37,7 @@ static_assert(offsetof(UNextSingleton, callCount) == 0xd8, "layout");
 static_assert(offsetof(UNextSingleton, HelpersList) == 0xe8, "layout");
 static_assert(offsetof(UNextSingleton, MasterHelpers) == 0xf8, "layout");
 static_assert(offsetof(UNextSingleton, WTACCounts) == 0x108, "layout");
+static_assert(offsetof(UNextSingleton, canSaveDependedInstancesInit) == 0x122, "layout");
 static_assert(offsetof(UNextSingleton, debVal) == 0x128, "layout");
 static_assert(offsetof(UNextSingleton, requireWTAC) == 0x140, "layout");
 static_assert(sizeof(UNextSingleton) == 0x148, "layout");
