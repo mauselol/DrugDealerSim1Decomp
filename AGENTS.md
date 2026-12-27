@@ -37,7 +37,8 @@ If the game is not set up, run `setup`. If it cannot find the game, ask the user
    addresses in the titles of open pull requests: https://github.com/mauselol/DrugDealerSim1Decomp/pulls
    (`next` does not know about them). If you cannot open that page, tell the user you could not check.
 3. **Understand it.** Run `show ADDR --callers`, and `show` the small functions it calls. For small functions outside
-   `functions.csv` the end is worked out from the code, and `show` says so. Read the solved files and method declarations of the same class. Before you write code, say in one sentence what the function does.
+   `functions.csv` the end is worked out from the code, and `show` says so. Read the solved files and method
+   declarations of the same class. Before you write code, say in one sentence what the function does.
 4. **Create the file** with `new`. It is only a skeleton: fix the return type and arguments, replace `RenameMe` if it is
    there, and turn the `// target` notes you need into `// uses:` lines. Delete the other notes.
 5. **Declare it.** A method goes in `src/include/methods/<Class>.h` with the right return type, arguments and `static`.

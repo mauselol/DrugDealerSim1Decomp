@@ -29,6 +29,15 @@ def git(*args, cwd=ROOT, ok=True):
     return r.stdout.strip() if ok else r.returncode
 
 
+def lost_lines(old, new):
+    """Lines of a shared header that are gone, moved or commented out. Only unknown_ blocks may be split."""
+    def known(text):
+        lines = (" ".join(line.split()) for line in dds.strip(text).splitlines())
+        return [x for x in lines if x and not re.fullmatch(r"uint8 unknown_\w+\[\w+\];", x)]
+    rest = iter(known(new))
+    return [line for line in known(old) if line not in rest]
+
+
 def main(what):
     if git("status", "--porcelain", "--untracked-files=no"):
         dds.die("this copy has unsaved changes, so its checker can't be trusted")
@@ -40,7 +49,7 @@ def main(what):
         git("fetch", "-q", REPO, f"pull/{what}/head")
         what = "FETCH_HEAD"
     head = git("rev-parse", "--verify", what + "^{commit}")
-    problems = []
+    problems, changed = [], []
     with tempfile.TemporaryDirectory() as tmp:
         tree = Path(tmp) / "tree"
         git("worktree", "add", "-q", "--detach", str(tree), base)
@@ -55,12 +64,11 @@ def main(what):
                     problems.append(f"{path}: not a normal solved-function change, needs a careful look by hand")
                 elif path.startswith("src/game/") and action != "A":
                     problems.append(f"{path}: changes a solved file, needs a careful look by hand")
-            # --text: a NUL byte must not hide lines as "binary", whatever a .gitattributes says.
-            for line in git("diff", "--cached", "--text", "--no-ext-diff", "--no-textconv", "-U0", base, "--",
-                            "src/include", cwd=tree).splitlines():
-                if re.match(r"-(?!--)\s*\S", line) and not re.fullmatch(
-                        r"-\s*uint8 unknown_\w+\[\w+\];\s*(//.*)?", line):
-                    problems.append(f"changes something already known: {line[1:].strip()}")
+                elif action != "A":
+                    changed.append(path)
+            for path in changed:
+                old, new = git("show", f"{base}:{path}"), (tree / path).read_text("utf-8", errors="replace")
+                problems += [f"{path}: changes something already known: {line}" for line in lost_lines(old, new)]
             if not problems:
                 dds.SRC = tree / "src"
                 if dds.cmd_verify(type("Args", (), {"ci": False})):

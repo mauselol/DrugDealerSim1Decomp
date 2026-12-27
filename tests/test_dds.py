@@ -124,6 +124,18 @@ class Checker(unittest.TestCase):
             finally:
                 dds.SRC = old
 
+    def test_known_fields_cannot_be_hidden_in_comments(self):
+        sys.path.insert(0, str(ROOT / "tools"))
+        import review_pr
+        old = (dds.SRC / "include/types/ATimeProfile.h").read_text("utf-8")
+        field = next(x for x in old.splitlines() if "int32 iDay;" in x)
+        gap = next(x for x in old.splitlines() if "uint8 unknown_340[0x18];" in x)
+        good = old.replace(gap, "    int32 extraDays;  // 0x340\n    uint8 unknown_344[0x14];")
+        self.assertEqual(review_pr.lost_lines(old, good), [])
+        for new in (old.replace(field, "/*\n" + field + "\n*/\n    float iDay;"), old.replace(field, ""),
+                    old.replace(field, "//" + field)):
+            self.assertTrue(review_pr.lost_lines(old, new))
+
     def test_refused_tricks(self):
         for trick in ("__asm { ret }", "#pragma optimize(\"\", off)", "int uVar1;", "#include \"C:/x/y.h\"",
                       "class UDayConditionsLogger_UE { int x; };", "__declspec(allocate(\".text\")) int x;"):
