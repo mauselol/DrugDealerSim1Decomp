@@ -24,5 +24,6 @@ bool AWorldTimeAndConditions::IsAfterNoon()
     }
     float hour = GetCurrentFloatHour();
     float noon = weather->sunDataNoons.Data[dayIndex];
-    return !(noon > hour);
+    // The equality test changes no result, but without it the game's separate load of noon does not come out.
+    return !(hour < noon) || hour == noon;
 }
