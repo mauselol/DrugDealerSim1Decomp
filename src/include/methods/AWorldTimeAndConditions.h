@@ -33,3 +33,5 @@
     float GetRainValue();
     float ApplyEarlyNiceWeather(float normalValue, float earlyValue);
     bool IsAfterNoon();
+    void StartRain();
+    void SaveDataSnapshot();
