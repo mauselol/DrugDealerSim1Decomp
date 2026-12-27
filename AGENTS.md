@@ -90,6 +90,8 @@ void ABU_UpgradeLineActor::RefreshDetails()
 ```
 
 - One function per file. The file name is the address without `0x`, in lower case.
+- The `// address:` and `// name:` lines appear once each.
+- Do not redefine a type that `core.h` or `types/` already has: include it.
 - Every function or global you declare but do not define needs a `// uses:` line. Constants and strings do not.
 - Do not define globals in the file: declare them `extern`.
 - Names from `functions.csv` and `show` must be used exactly. If there is none, pick a name that says what the function
@@ -120,13 +122,14 @@ void ABU_UpgradeLineActor::RefreshDetails()
 | Path | Rule |
 |---|---|
 | `src/game/` | Add files that match. Do not rewrite or delete existing ones without being asked: tests use them |
-| `src/include/methods/` | Add declarations |
+| `src/include/methods/` | Add declarations, no function bodies, `typedef`, `using`, `namespace` or `enum` |
 | `src/include/types/` | Only split `unknown_` blocks to name new fields. Known fields and `static_assert` lines stay |
 | `src/include/core.h` | Only if a function really needs a missing Unreal type. Tell the user, because it affects every file |
 | `dds.py`, `tools/`, `tests/`, `functions.csv`, `.github/` | Never while solving. If the checker seems wrong, tell the user |
 
 Shared headers may not contain `#define` or `#undef` (`core.h` keeps its one), and only `.h` files belong there.
-No other files belong anywhere under `src/`.
+No other files belong anywhere under `src/`. A header in `types/` holds one class or struct with its fields, with no
+nested types or function bodies; `typedef`, `using`, `namespace` and `enum` are refused there and in `methods/`.
 
 ## Never
 

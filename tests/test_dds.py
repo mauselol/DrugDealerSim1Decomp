@@ -3,6 +3,7 @@
   python -m unittest discover -s tests
 """
 import io
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -135,6 +136,39 @@ class Checker(unittest.TestCase):
         for new in (old.replace(field, "/*\n" + field + "\n*/\n    float iDay;"), old.replace(field, ""),
                     old.replace(field, "//" + field)):
             self.assertTrue(review_pr.lost_lines(old, new))
+
+    def test_shared_headers_hold_only_fields_and_declarations(self):
+        self.assertEqual(dds.lint_headers(), [])
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "src"
+            shutil.copytree(dds.SRC, src)
+            types, methods = (src / "include" / d / "ATimeProfile.h" for d in ("types", "methods"))
+            field = next(x for x in types.read_text("utf-8").splitlines() if "int32 iDay;" in x)
+            with mock.patch.object(dds, "SRC", src):
+                for path, old, new in ((types, field, "struct Old {\n" + field + "\n};\nfloat iDay;"),
+                                       (types, field, "typedef float int32;\n" + field),
+                                       (methods, "// Methods", "typedef float int32;\n// Methods"),
+                                       (types, field, "enum uint8 : signed char;\n" + field),
+                                       (methods, "// Methods", "void Reset() {}\n// Methods"),
+                                       (methods, "// Methods", "int32 GetDay() { return iHour; }\n// Methods")):
+                    before = path.read_text("utf-8")
+                    path.write_text(before.replace(old, new, 1), "utf-8")
+                    self.assertTrue(dds.lint_headers(), new)
+                    path.write_text(before, "utf-8")
+                methods.write_text(methods.read_text("utf-8") + "    int32 GetDay(int32 a,\n                 int32 b);\n", "utf-8")
+                self.assertEqual(dds.lint_headers(), [])
+                methods.write_text(methods.read_text("utf-8") + "class UOther;\n// using { this }\n"
+                                   "    void SetSpot(FVector spot = {}, const char* mark = \"{\");\n", "utf-8")
+                self.assertEqual(dds.lint_headers(), [])
+
+    def test_known_basic_types_keep_their_meaning(self):
+        for trick in ("struct Shadow { typedef float int32; };", "struct FVector { int X; };",
+                      "struct Shadow { enum uint8 : signed char; };"):
+            self.assertEqual(self.check(SIMPLE, ("int32 U", trick + "\nint32 U"), ci=True), "REFUSED", trick)
+
+    def test_one_name_and_address(self):
+        self.assertEqual(self.check(SIMPLE, ("// name:", "// name: Wrong\n// name:"), ci=True), "BAD FILE")
+        self.assertEqual(self.check(SIMPLE, ("// name:", "// address: 0x14047d610\n// name:"), ci=True), "BAD FILE")
 
     def test_refused_tricks(self):
         for trick in ("__asm { ret }", "#pragma optimize(\"\", off)", "int uVar1;", "#include \"C:/x/y.h\"",
@@ -316,7 +350,8 @@ class Checker(unittest.TestCase):
             dds.SRC = Path(tmp)
             try:
                 (dds.SRC / "include" / "types").mkdir(parents=True)
-                (dds.SRC / "include" / "types" / "Nobody.h").write_text('static_assert(false, "layout");', "utf-8")
+                (dds.SRC / "include" / "types" / "Nobody.h").write_text(
+                    'class Nobody {\n    int known;\n};\nstatic_assert(sizeof(Nobody) == 8, "layout");', "utf-8")
                 out = io.StringIO()
                 with redirect_stdout(out):
                     self.assertEqual(dds.cmd_verify(mock.Mock(ci=True)), 1)

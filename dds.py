@@ -239,6 +239,8 @@ def header(text):
     n = re.search(r"^// name:\s*(\S+)\s*$", text, re.M)
     if not m or not n:
         die("the file must start with '// address: 0x...' and '// name: ...'")
+    if len(re.findall(r"^[ \t]*//[ \t]*(?:address|name)[ \t]*:", text, re.M)) != 2:
+        die("'// address:' and '// name:' must be there only once")
     uses = {}
     for use, addr in re.findall(r"^[ \t]*//[ \t]*uses[ \t]*:[ \t]*(\S+?)[ \t]*=[ \t]*(0x[0-9a-fA-F]+)[ \t]*$",
                                 text, re.M):
@@ -298,12 +300,16 @@ def lint(text):
     # Words that may stand between 'class' and the name are taken out first.
     decl = re.sub(r"\b(_{1,2}declspec|alignas)\s*\((?:[^()]|\([^()]*\))*\)|\[\[.*?\]\]", " ",
                   strip(text, strings=True))
+    core = (SRC / "include" / "core.h").read_text("utf-8")
     for m in re.finditer(r"\b(?:class|struct|union|enum(?:\s+class|\s+struct)?)\s+(\w+)"
                          r"(?:\s+(?:final|sealed|abstract))*\s*(?::(?!:)[^{;()]*)?\{"
-                         r"|\busing\s+(\w+)\s*=|\btypedef\b[^;{}]*?\b(\w+)\s*;", decl):
-        name = m[1] or m[2] or m[3]
+                         r"|\busing\s+(\w+)\s*=|\btypedef\b[^;{}]*?\b(\w+)\s*;"
+                         r"|\benum(?:\s+class|\s+struct)?\s+(\w+)\s*(?::(?!:)[^{;()]*)?;", decl):
+        name = m[1] or m[2] or m[3] or m[4]
         if (SRC / "include" / "types" / f"{name}.h").exists():
             bad.append(f"{name} already exists: use #include \"types/{name}.h\"")
+        elif re.search(rf"^(typedef .* {name};|.*\bstruct {name} \{{)", core, re.M):
+            bad.append(f"{name} already exists: use #include \"core.h\"")
     return bad
 
 
@@ -326,6 +332,14 @@ def lint_headers():
             continue
         if path == "include/core.h":
             text = text.replace(CORE_DEFINE, "", 1)
+        else:
+            # One class per file in types/, only declarations in methods/: nothing else can change what a field means.
+            bare = re.sub(r"=\s*\{\s*\}", "", strip(text, strings=True))  # '= {}' is a default value, not a body
+            # An enum needs no braces to take over a name: 'enum uint8 : signed char;'
+            words = re.search(r"\b(typedef|using|namespace|enum)\b", bare)
+            if bare.count("{") != path.startswith("include/types/") or words:
+                out.append(f"{path}: REFUSED a types header holds one class with its fields, a methods header only "
+                           "declarations")
         out += [f"{path}: REFUSED {b}" for b in tricks(text)]
     return out
 
