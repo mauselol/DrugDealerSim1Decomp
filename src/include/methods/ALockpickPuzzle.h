@@ -3,3 +3,4 @@
     bool IsUnlocked();
     float GetBobbyPinAngle();
     float GetBobbyPinHealth();
+    float GetCurrentResistance();

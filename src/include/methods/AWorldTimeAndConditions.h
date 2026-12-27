@@ -5,3 +5,5 @@
     bool IsUltraSkyInited();
     void MarkNewLoad();
     class UAirComponent* getBasicAirProfile();
+    float GetCurrentFloatHour();
+    void GetCurrentShadowSettings(bool& sunShadows, bool& moonShadows);

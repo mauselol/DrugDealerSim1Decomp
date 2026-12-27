@@ -2,3 +2,4 @@
     void PureEffectInit();
     void ValidatePTRS();
     void OnPureEffectInit();
+    void EffectTick(float deltaTime);
