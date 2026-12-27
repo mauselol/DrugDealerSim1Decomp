@@ -7,7 +7,7 @@
 float InverseLerp(float from, float to, float value, bool unbound);
 float Lerp(float a, float b, float alpha);
 
-static inline float InverseLerpClamped(float from, float to, float value, float span)
+static inline float InverseLerpClamped(float from, float to, float value)
 {
     if (from > to)
     {
@@ -17,20 +17,23 @@ static inline float InverseLerpClamped(float from, float to, float value, float 
     {
         return 0.0f;
     }
-    return (value - from) / span;
+    if (value >= to)
+    {
+        return 1.0f;
+    }
+    return (value - from) / (to - from);
 }
 
 float UAbsorbedSubstanceComp::GetAbsorbedAmunt(float time)
 {
-    float absorptionDuration = calcRateAbsorption * (1.0f / 24.0f);
-    float endTime = takenTime + absorptionDuration;
+    float endTime = takenTime + calcRateAbsorption * (1.0f / 24.0f);
     if (!(endTime > time))
     {
         return takenMass;
     }
-    if (time < takenTime)
+    if (takenTime > time)
     {
         return 0.0f;
     }
-    return Lerp(0.0f, takenMass, InverseLerpClamped(takenTime, endTime, time, absorptionDuration));
+    return Lerp(0.0f, takenMass, InverseLerpClamped(takenTime, endTime, time));
 }

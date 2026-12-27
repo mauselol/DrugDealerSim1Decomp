@@ -21,7 +21,7 @@ static inline float InverseLerpClamped(float from, float to, float value)
     {
         return 1.0f;
     }
-    return value / to;
+    return (value - from) / (to - from);
 }
 
 float AWeatherProfile::yearPassed()
