@@ -4,7 +4,8 @@
 
 class ATrainControllerCode {
 public:
-    uint8 unknown_000[0x380];
+    uint8 unknown_000[0x330];
+    class ATrainRealSegment* segments[10];                      // 0x330
     class AActor* actorPath;                                    // 0x380
     TSubclassOf<class ATrainRealSegment> leaderBPLeader;        // 0x388
     int32 innerSegmentsSpawn;                                   // 0x390
@@ -28,6 +29,7 @@ public:
 #include "methods/ATrainControllerCode.h"
 };
 
+static_assert(offsetof(ATrainControllerCode, segments) == 0x330, "layout");
 static_assert(offsetof(ATrainControllerCode, actorPath) == 0x380, "layout");
 static_assert(offsetof(ATrainControllerCode, leaderBPLeader) == 0x388, "layout");
 static_assert(offsetof(ATrainControllerCode, innerSegmentsSpawn) == 0x390, "layout");
