@@ -29,13 +29,15 @@ one yourself, type `/solve 0x14047d620`. Other agents that read `AGENTS.md` work
     python dds.py show ADDR         read the function
     python dds.py new ADDR          create the file to edit
     python dds.py check ADDR        compare it with the game
+    python dds.py class NAME        list the functions of a class
 
 ## Send it in
 
 Make a branch, commit, push to your fork and open a pull request with the addresses in the title. Choose
 `mauselol/DrugDealerSim1Decomp` as the destination; GitHub may suggest another project. An AI agent can do all
 this for you: ask it to "submit it". On your first one, the automatic check waits until a maintainer allows it.
-Small pull requests are best. Look through the open ones first, so you don't solve the
+Small pull requests are best. `next` skips functions that are already in an open pull
+request, but if it says it could not check them (or not all), look through the open ones yourself so you don't solve the
 same function twice. For a big function, open an issue to say you are working on it.
 
 GitHub checks the code bytes by itself. It has no copy of the game, so it can't check constants,
