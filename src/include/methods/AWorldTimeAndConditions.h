@@ -41,3 +41,4 @@
     void InnerDisableWeatherSystem();
     void StoreInSaveSpace(int32 index, float value);
     float GetFromSaveSpace(int32 index);
+    float GetSunLigthPower();
