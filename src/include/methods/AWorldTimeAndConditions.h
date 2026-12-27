@@ -12,3 +12,7 @@
     int32 GetCurrentIntMinute();
     int32 GetCurrentIntSeconds();
     float GetCurrentStarsIntensity();
+    float GetCurrentFloatHour();
+    void GetCurrentShadowSettings(bool& sunShadows, bool& moonShadows);
+    void Init();
+    void RecoverDataSnapshot(bool nativeRecover);

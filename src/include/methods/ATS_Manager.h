@@ -3,3 +3,7 @@
     bool IsTunnelSystemBeeingRaided();
     void SetDebDigFactor(float factor);
     float GetRaidSpeedSeek(int32 depth);
+    float GetCurrentGameTime();
+    void AfterRaidRelease();
+    void OnAfterRaidRelease(int32 connectionLoss, int32 entrancesLoss, int32 upgradeLoss);
+    void RecalcProgressReports();

@@ -3,3 +3,5 @@
                                  float minBaseRange, float maxBaseRange);
     static int32 shiroFunc(int32 value);
     static int32 shiroFunc2(int32 value);
+    static void CheckPrice(float offeredPrice, float basePrice, float factor, bool useBonus, bool& outAccepted,
+                           bool& outFullAccept, float markup, float factorScale, float bonus);
