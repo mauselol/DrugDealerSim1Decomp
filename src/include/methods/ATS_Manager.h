@@ -2,3 +2,4 @@
     void CountParallelExecutionTest();
     bool IsTunnelSystemBeeingRaided();
     void SetDebDigFactor(float factor);
+    float GetRaidSpeedSeek(int32 depth);
