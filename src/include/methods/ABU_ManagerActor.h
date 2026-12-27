@@ -1,1 +1,2 @@
 // Methods of ABU_ManagerActor, declared here as people solve them. Included inside the class.
+    int32 GetMainLineUpgradeLevel();
