@@ -17,6 +17,12 @@ template <class T> struct TArray {
     int32 Max;
 };
 
+// For 'for (const T& x : list)'. Not members: the compiler keeps a public copy of those, which 'check' refuses.
+template <class T> static inline T* begin(TArray<T>& a) { return a.Data; }
+template <class T> static inline T* end(TArray<T>& a) { return a.Data + a.Num; }
+template <class T> static inline const T* begin(const TArray<T>& a) { return a.Data; }
+template <class T> static inline const T* end(const TArray<T>& a) { return a.Data + a.Num; }
+
 template <class T> struct TSubclassOf {
     class UClass* Class;
 };

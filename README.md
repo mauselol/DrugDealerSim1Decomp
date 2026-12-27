@@ -30,6 +30,7 @@ one yourself, type `/solve 0x14047d620`. Other agents that read `AGENTS.md` work
     python dds.py new ADDR          create the file to edit
     python dds.py check ADDR        compare it with the game
     python dds.py class NAME        list the functions of a class
+    python dds.py field OFFSET      find known fields at an offset
 
 ## Send it in
 
