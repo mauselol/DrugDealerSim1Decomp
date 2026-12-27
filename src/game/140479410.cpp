@@ -9,7 +9,7 @@
 #include "types/UDayConditionsLogger_UE.h"
 #include "types/UWTACFactorsComponent.h"
 
-static inline UDayConditionsLogger_UE* GetRainLogger(AWorldTimeAndConditions* wtac, int32 index)
+static inline UDayConditionsLogger_UE* RainLoggerOf(AWorldTimeAndConditions* wtac, int32 index)
 {
     return wtac->seasonRainDetails.Data[index];
 }
@@ -28,7 +28,7 @@ float AWorldTimeAndConditions::GetRainValue()
     } else {
         dayIndex = 0;
     }
-    float rain = GetRainLogger(weatherProfileInstance->rootHandler, dayIndex)->GetValueByHour(hour, true);
+    float rain = RainLoggerOf(weatherProfileInstance->rootHandler, dayIndex)->GetValueByHour(hour, true);
     currentFactors->rainValue = rain;
     return ApplyEarlyNiceWeather(rain, earlyWSRainLevel);
 }
