@@ -22,7 +22,9 @@ ALLOWED = re.compile(r"src/game/[0-9a-f]+\.cpp|src/include/(types|methods)/\w+\.
 
 
 def git(*args, cwd=ROOT, ok=True):
-    r = subprocess.run(["git", "-c", "core.hooksPath=/dev/null", *args], cwd=cwd, capture_output=True,
+    # The trial merge is thrown away, but git still wants a name for it.
+    r = subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "-c", "user.name=review", "-c", "user.email=review", *args],
+                       cwd=cwd, capture_output=True,
                        text=True, encoding="utf-8", errors="replace")
     if ok and r.returncode:
         dds.die(r.stderr.strip() or r.stdout.strip())
