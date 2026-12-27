@@ -898,6 +898,158 @@ class Checker(unittest.TestCase):
                 self.assertEqual(field(0x800), ["no known field starts at 0x800"])
 
 
+class Attempts(unittest.TestCase):
+    """Unfinished files are kept for the next solver, under the same rules, and never counted."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        real = dds.SRC
+        shutil.copytree(real / "include", self.root / "src" / "include")
+        (self.root / "src" / "game").mkdir()
+        shutil.copy(real / "game" / f"{CALLS}.cpp", self.root / "src" / "game")  # one solved function
+        self.solved = (real / "game" / f"{SIMPLE}.cpp").read_text("utf-8")
+        self.near = self.solved.replace(" * ", " + ")                             # one instruction off
+        self.far = self.solved.replace("markupsPerHour * hoursCount", "0")
+        self.mine = self.root / "src" / "game" / f"{SIMPLE}.cpp"
+        self.kept = self.root / "attempts" / f"{SIMPLE}.cpp"
+        patch = mock.patch.object(dds, "SRC", self.root / "src")
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def put(self, path, text):
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(text, "utf-8", newline="\n")
+
+    def run_cmd(self, command, **args):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = command(mock.Mock(**args)) or 0
+        return code, out.getvalue()
+
+    def save(self, text):
+        self.put(self.mine, text)
+        return self.run_cmd(dds.cmd_save, addr=int(SIMPLE, 16))
+
+    @unittest.skipUnless(GAME, "needs the game")
+    def test_better_replaces_and_worse_does_not(self):
+        self.assertEqual(self.save("// attempt: 999 of 999 bytes right\n" + self.far)[0], 0)
+        self.assertFalse(self.mine.exists())
+        far = self.kept.read_text("utf-8")
+        self.assertNotIn("999", far)  # the score is measured, not read
+        self.assertRegex(far, r"// name: \S+\n// attempt: \d+ of \d+ bytes right, \d+ of \d+ instructions match\n")
+        code, out = self.save(self.near)
+        self.assertEqual(code, 0)
+        self.assertIn("yours is better", out)
+        near = self.kept.read_text("utf-8")
+        self.assertIn(" + ", near)
+        self.assertEqual(near.count("// attempt:"), 1)
+        # A made-up score in the old file does not protect it, and does not hurt it.
+        for text in (self.far, self.near):
+            code, out = self.save("// attempt: 999 of 999 bytes right\n" + text)
+            self.assertEqual(code, 1)
+            self.assertIn("kept the old attempt", out)
+            self.assertEqual(self.kept.read_text("utf-8"), near)
+            self.assertTrue(self.mine.exists())
+        self.mine.unlink()
+        funcs = dds.functions()
+        self.assertIn("instructions match", dds.attempt_note(int(SIMPLE, 16), funcs, GAME))
+        with mock.patch.object(dds, "ROOT", self.root):
+            self.run_cmd(dds.cmd_new, addr=int(SIMPLE, 16))
+        self.assertIn(" + ", self.mine.read_text("utf-8"))
+        self.assertNotIn("// attempt:", self.mine.read_text("utf-8"))
+
+    @unittest.skipUnless(GAME, "needs the game")
+    def test_save_refuses(self):
+        for text, why in ((self.solved, "matches"),
+                          (self.near + "// C:\\Users\\someone\n", "REFUSED"),
+                          (self.near + "// someone@example.com\n", "REFUSED"),
+                          (self.near + "#define A 1\n", "REFUSED"),
+                          (self.near.replace("hoursCount;", "nothing;"), "DOES NOT COMPILE")):
+            with self.assertRaisesRegex(SystemExit, why):
+                self.save(text)
+            self.assertTrue(self.mine.exists())
+            self.assertFalse(self.kept.exists())
+
+    def test_attempts_are_checked_but_not_counted(self):
+        _, before = self.run_cmd(dds.cmd_verify, ci=True)
+        self.assertIn("1 of ", before)
+        for text, says in ((self.near, ""),
+                           (self.solved, "the code bytes match"),
+                           (self.near.replace("hoursCount;", "nothing;"), "stale"),
+                           (self.near.replace('#include "types/', '#include "types/Gone'), "stale")):
+            self.put(self.kept, text)
+            code, out = self.run_cmd(dds.cmd_verify, ci=True)
+            self.assertEqual(code, 0, out)
+            self.assertIn(says, out)
+            self.assertEqual(out.splitlines()[-1], before.splitlines()[-1])
+        leftover = self.root / "attempts" / f"{CALLS}.cpp"
+        shutil.copy(self.root / "src" / "game" / f"{CALLS}.cpp", leftover)
+        code, out = self.run_cmd(dds.cmd_verify, ci=True)
+        self.assertEqual(code, 0, out)
+        self.assertIn(f"attempts/{CALLS}.cpp: this function is solved now; delete", out)
+
+    def test_attempts_follow_the_same_rules(self):
+        for name, text in ((f"{SIMPLE}.cpp", self.near + "// C:\\x\n"),
+                           (f"{SIMPLE}.cpp", self.near + "// someone@example.com\n"),
+                           (f"{SIMPLE}.cpp", self.near + "__asm { ret }\n"),
+                           (f"{SIMPLE}.cpp", self.near + f'#include "../../attempts/{SIMPLE}.cpp"\n'),
+                           (f"{CALLS}.cpp", self.near), ("notes.txt", ""), ("sub/1.cpp", "")):
+            path = self.root / "attempts" / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, "utf-8")
+            code, out = self.run_cmd(dds.cmd_verify, ci=True)
+            self.assertEqual(code, 1, (name, text))
+            self.assertIn("nothing was compiled", out)
+            path.unlink()
+        self.assertTrue(dds.lint(f'#include "../../attempts/{SIMPLE}.cpp"'))
+
+    @unittest.skipUnless(GAME, "needs the game")
+    def test_review_of_attempts(self):
+        sys.path.insert(0, str(ROOT / "tools"))
+        import review_pr
+
+        def git(*args):
+            subprocess.run(["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@localhost", *args],
+                           check=True, capture_output=True)
+
+        def review(change):
+            git("switch", "-qC", "pr", "main")
+            change()
+            git("add", "-A")
+            git("commit", "-qm", "pr")
+            git("switch", "-q", "main")
+            out = io.StringIO()
+            with mock.patch.object(review_pr, "ROOT", self.root), \
+                    mock.patch.object(review_pr, "REPO", str(self.root)), \
+                    mock.patch.dict(review_pr.git.__kwdefaults__, cwd=self.root), redirect_stdout(out):
+                return review_pr.main("pr"), out.getvalue()
+
+        def merged(change):
+            code, out = review(change)
+            self.assertEqual(code, 0, out)
+            git("merge", "-q", "--ff-only", "pr")
+
+        git("init", "-q", "-b", "main")
+        git("add", "-A")
+        git("commit", "-qm", "base")
+        merged(lambda: self.put(self.kept, self.far))     # adds
+        merged(lambda: self.put(self.kept, self.near))    # improves
+        for change, why in ((lambda: self.put(self.kept, self.far), "not closer"),
+                            (lambda: self.put(self.kept, self.solved), "not a usable attempt"),
+                            (self.kept.unlink, "not solved")):
+            code, out = review(change)
+            self.assertEqual(code, 1, out)
+            self.assertIn(why, out)
+
+        def solve():
+            self.kept.unlink()
+            self.put(self.mine, self.solved)
+
+        merged(solve)
+
+
 class JumpText(unittest.TestCase):
     def test_a_jump_inside_the_function_shows_the_line_it_goes_to(self):
         code = bytes.fromhex("01c0" "78fc" "7510" "c3")  # add; js to the add; jne out of the function; ret

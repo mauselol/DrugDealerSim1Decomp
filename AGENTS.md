@@ -26,6 +26,7 @@ Windows only. Run them in the project folder. Addresses look like `0x14047d610`.
 | `python dds.py check ADDR` | Compiles your file and compares it with the game |
 | `python dds.py class NAME` | Lists the functions of that class, without the generated ones |
 | `python dds.py field OFFSET` | Which classes have a known field at that offset |
+| `python dds.py save ADDR` | Moves your unfinished file to `attempts/` for the next solver |
 | `python dds.py verify` | Checks every file in `src/game`, the shared headers, and that names agree |
 
 If the game is not set up, run `setup`. If it cannot find the game, ask the user where the exe is
@@ -62,8 +63,17 @@ If the game is not set up, run `setup`. If it cannot find the game, ask the user
 - The only way left is a forbidden trick, or a change to the checker: stop.
 - A command fails for a reason you do not understand (compiler, game file, download): tell the user. Do not work around it.
 
-When you give up, delete your file and only the lines you added for it, run `verify`, and tell the user what you tried
-and what still differs. Then offer another function. An honest "not solved" is a fine result.
+When you give up, run `save ADDR`, run `verify`, and tell the user what you tried and what still differs. Then offer
+another function. An honest "not solved" is a fine result.
+
+## Attempts
+
+Close but unfinished files are kept in `attempts/`, so the next solver starts from the best one. They never count as
+solved. **Before you start**, look: `next` marks such functions and `show` gives the score, measured again each time.
+`new` then starts from the attempt. **When you give up**, `save ADDR` moves your file there if it compiles, breaks no
+rule and is closer than the attempt already there (more matching instructions, then more right bytes). Keep the header
+lines it needs and include both in your pull request. If `save` refuses it, or keeps the old one, delete your file and
+the lines only it needed. When you solve a function, delete its attempt.
 
 ## What `check` says
 
@@ -127,6 +137,7 @@ void ABU_UpgradeLineActor::RefreshDetails()
 | Path | Rule |
 |---|---|
 | `src/game/` | Add files that match. Do not rewrite or delete existing ones without being asked: tests use them |
+| `attempts/` | Written by `save`. Delete one when its function is solved. Same rules as solved files |
 | `src/include/methods/` | Add declarations, no function bodies, `typedef`, `using`, `namespace` or `enum` |
 | `src/include/types/` | Only split `unknown_` blocks to name new fields. Known fields and `static_assert` lines stay |
 | `src/include/core.h` | Only if a function really needs a missing Unreal type. Tell the user, because it affects every file |
@@ -148,7 +159,7 @@ nested types or function bodies; `typedef`, `using`, `namespace` and `enum` are 
 ## Submitting (only when the user asks)
 
 Follow *Submit* in `.agents/skills/solve/SKILL.md`. In short: `verify` shows 0 problems, the commit e-mail ends in
-`@users.noreply.github.com`, the work is on its own branch, and the pull request goes to `main` of
+`@users.noreply.github.com`, the work is on its own branch (a saved attempt goes in too), and the pull request goes to `main` of
 `mauselol/DrugDealerSim1Decomp` with the addresses in the title. Keep pull requests small, and do not merge your own.
 Fill in the checklist in `.github/pull_request_template.md` only with what you really checked.
 

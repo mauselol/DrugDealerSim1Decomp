@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT))
 import dds  # noqa: E402
 
 REPO = "https://github.com/mauselol/DrugDealerSim1Decomp.git"
-ALLOWED = re.compile(r"src/game/[0-9a-f]+\.cpp|src/include/(types|methods)/\w+\.h")
+ALLOWED = re.compile(r"src/game/[0-9a-f]+\.cpp|src/include/(types|methods)/\w+\.h|attempts/[0-9a-f]+\.cpp")
 
 
 def git(*args, cwd=ROOT, ok=True):
@@ -40,6 +40,23 @@ def lost_lines(old, new):
     return [line for line in known(old) if line not in rest]
 
 
+def worse_attempts(base, tree, attempts):
+    """A pull request may only add an attempt that works, or replace one with a closer one. Run after verify."""
+    funcs, game, out = dds.functions(), dds.load_game(), []
+    for action, path in attempts:
+        new = dds.check_file(tree / path, funcs, game)
+        if not new.score:
+            out.append(f"{path}: not a usable attempt: {new.status}")
+        elif action != "A":
+            with tempfile.TemporaryDirectory() as tmp:
+                before = Path(tmp) / Path(path).name
+                before.write_text(git("show", f"{base}:{path}"), "utf-8")
+                old = dds.check_file(before, funcs, game)
+            if old.score and new.score <= old.score:
+                out.append(f"{path}: not closer than the attempt on main ({new.summary}; was {old.summary})")
+    return out
+
+
 def main(what):
     if git("status", "--porcelain", "--untracked-files=no"):
         dds.die("this copy has unsaved changes, so its checker can't be trusted")
@@ -51,7 +68,7 @@ def main(what):
         git("fetch", "-q", REPO, f"pull/{what}/head")
         what = "FETCH_HEAD"
     head = git("rev-parse", "--verify", what + "^{commit}")
-    problems, changed = [], []
+    problems, changed, attempts = [], [], []
     with tempfile.TemporaryDirectory() as tmp:
         tree = Path(tmp) / "tree"
         git("worktree", "add", "-q", "--detach", str(tree), base)
@@ -62,8 +79,13 @@ def main(what):
                 info, path = line.split("\t", 1)
                 mode, action = info.split()[1], info.split()[4]
                 print(action, path)
-                if not ALLOWED.fullmatch(path) or mode != "100644":
+                if path.startswith("attempts/") and ALLOWED.fullmatch(path) and action == "D":
+                    if not (tree / "src" / "game" / Path(path).name).is_file():
+                        problems.append(f"{path}: deletes the attempt of a function that is not solved")
+                elif not ALLOWED.fullmatch(path) or mode != "100644":
                     problems.append(f"{path}: not a normal solved-function change, needs a careful look by hand")
+                elif path.startswith("attempts/"):
+                    attempts.append((action, path))
                 elif path.startswith("src/game/") and action != "A":
                     problems.append(f"{path}: changes a solved file, needs a careful look by hand")
                 elif action != "A":
@@ -75,6 +97,8 @@ def main(what):
                 dds.SRC = tree / "src"
                 if dds.cmd_verify(type("Args", (), {"ci": False})):
                     problems.append("the checker found problems")
+                else:
+                    problems += worse_attempts(base, tree, attempts)
         finally:
             git("worktree", "remove", "--force", str(tree))
     for p in problems:
