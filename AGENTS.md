@@ -24,7 +24,7 @@ Windows only. Run them in the project folder. Addresses look like `0x14047d610`.
 | `python dds.py show ADDR --callers` | The same, plus the listed functions that refer to it |
 | `python dds.py new ADDR` | Creates `src/game/<address>.cpp` |
 | `python dds.py check ADDR` | Compiles your file and compares it with the game |
-| `python dds.py class NAME` | Lists the functions of that class |
+| `python dds.py class NAME` | Lists the functions of that class, without the generated ones |
 | `python dds.py verify` | Checks every file in `src/game`, the shared headers, and that names agree |
 
 If the game is not set up, run `setup`. If it cannot find the game, ask the user where the exe is
@@ -35,7 +35,7 @@ If the game is not set up, run `setup`. If it cannot find the game, ask the user
 1. **Start clean.** Run `git status`. If it shows unfinished work, do not switch or pull: tell the user. Otherwise
    `git switch main`, then `git pull https://github.com/mauselol/DrugDealerSim1Decomp.git main`.
 2. **Pick one.** Use the address the user gave, or run `next`. Start small and prefer functions with a name. `next`
-   skips functions that are already in an open pull request, but if it says it could not check them, check
+   skips functions that are already in an open pull request, but if it says it could not check them (or not all), check
    https://github.com/mauselol/DrugDealerSim1Decomp/pulls yourself and skip addresses that are already there.
    If you cannot open that page either, tell the user you could not check.
 3. **Understand it.** Run `show ADDR --callers`, and `show` the small functions it calls. For small functions outside

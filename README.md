@@ -37,7 +37,7 @@ Make a branch, commit, push to your fork and open a pull request with the addres
 `mauselol/DrugDealerSim1Decomp` as the destination; GitHub may suggest another project. An AI agent can do all
 this for you: ask it to "submit it". On your first one, the automatic check waits until a maintainer allows it.
 Small pull requests are best. `next` skips functions that are already in an open pull
-request, but if it says it could not check them, look through the open ones yourself so you don't solve the
+request, but if it says it could not check them (or not all), look through the open ones yourself so you don't solve the
 same function twice. For a big function, open an issue to say you are working on it.
 
 GitHub checks the code bytes by itself. It has no copy of the game, so it can't check constants,

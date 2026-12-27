@@ -1,8 +1,9 @@
-﻿"""The checker must accept right answers and refuse everything else.
+"""The checker must accept right answers and refuse everything else.
 
   python -m unittest discover -s tests
 """
 import io
+import json
 import shutil
 import subprocess
 import sys
@@ -211,7 +212,7 @@ class Checker(unittest.TestCase):
 
     def test_next_does_not_claim_solved(self):
         out = io.StringIO()
-        with mock.patch.object(dds, "open_pr_addresses", return_value=set()):
+        with mock.patch.object(dds, "open_pr_addresses", return_value=(set(), None)):
             with redirect_stdout(out):
                 dds.cmd_next(mock.Mock(min=0, max=1 << 30, count=1))
         funcs = dds.functions()
@@ -219,94 +220,104 @@ class Checker(unittest.TestCase):
         self.assertIn(f"\n{have} have a file", out.getvalue())
         self.assertNotIn("solved", out.getvalue())
 
+    def run_next(self, **fetch):
+        """What 'next' prints for three made-up functions when GitHub answers as told."""
+        funcs = {va: {"address": hex(va), "size": "10", "name": "", "kind": "game"} for va in (0x100, 0x200, 0x300)}
+        out = io.StringIO()
+        with mock.patch.object(dds, "functions", return_value=funcs), \
+                mock.patch.object(dds, "solved_files", return_value=[]), \
+                mock.patch.object(dds, "fetch_json", **fetch), redirect_stdout(out):
+            dds.cmd_next(mock.Mock(min=0, max=100, count=8))
+        return out.getvalue()
+
     def test_next_skips_open_pull_requests(self):
-        funcs = dds.functions()
-        done = {int(p.stem, 16) for p in dds.solved_files()}
-        candidates = [va for va, r in funcs.items() if r["kind"] == "game" and va not in done]
-        addr, other = candidates[0], candidates[1]
-        pulls = [{"number": 7, "title": f"solve 0x{other:x} and 0xDEADBEEF"}]
-        files = [{"filename": f"src/game/{addr:x}.cpp"}, {"filename": "README.md"},
-                 {"filename": "src/game/nothex.cpp"}, {"filename": "src/game/14045ddf0.cpp.bak"}]
-
         def fake(url):
-            if url.endswith("/pulls?state=open&per_page=100"):
-                return pulls
-            if url.endswith("/pulls/7/files?per_page=100"):
-                return files
-            raise AssertionError(url)
+            if "?state=open" in url:
+                return [{"number": 7, "title": "EVIL <script> 0x200 and 0xDEAD http://bad.example"}]
+            return [{"filename": "src/game/100.cpp", "patch": "SECRET"}, {"filename": "src/game/300.cpp.bak"},
+                    {"filename": "README.md"}]
 
-        with mock.patch.object(dds, "_fetch_json", side_effect=fake):
-            got = dds.open_pr_addresses(funcs)
-        self.assertIn(addr, got)
-        self.assertIn(other, got)
-        self.assertNotIn(0xDEADBEEF, got)  # not in functions.csv
-
-        out = io.StringIO()
-        with mock.patch.object(dds, "_fetch_json", side_effect=fake), redirect_stdout(out):
-            dds.cmd_next(mock.Mock(min=0, max=1 << 30, count=200))
-        text = out.getvalue()
-        self.assertNotIn(f"0x{addr:x} ", text)
-        self.assertNotIn(f"0x{other:x} ", text)
-        self.assertIn("skipped because they are in open pull requests", text)
-        self.assertIn("have a file", text)
-
-    def test_next_open_pr_failure_and_strange(self):
-        out = io.StringIO()
-        with mock.patch.object(dds, "_fetch_json", side_effect=OSError("no net")), redirect_stdout(out):
-            dds.cmd_next(mock.Mock(min=0, max=1 << 30, count=1))
-        text = out.getvalue()
-        self.assertIn("could not check open pull requests", text)
-        self.assertIn("have a file", text)
-        self.assertNotIn("skipped because they are in open pull requests", text)
-
-        out = io.StringIO()
-        with mock.patch.object(dds, "_fetch_json", return_value={"message": "rate limit"}), redirect_stdout(out):
-            dds.cmd_next(mock.Mock(min=0, max=1 << 30, count=1))
-        self.assertIn("could not check open pull requests", out.getvalue())
-
-        out = io.StringIO()
-        with mock.patch.object(dds, "_fetch_json", return_value=[{"number": "bad"}]), redirect_stdout(out):
-            dds.cmd_next(mock.Mock(min=0, max=1 << 30, count=1))
-        self.assertIn("could not check open pull requests", out.getvalue())
-
-    def test_open_pr_text_never_printed(self):
-        funcs = dds.functions()
-        pulls = [{"number": 1, "title": "EVIL <script> 0x14045de50 http://bad.example"}]
-        files = [{"filename": "src/game/14045ddf0.cpp", "patch": "SECRET"}]
-
-        def fake(url):
-            if "pulls?" in url:
-                return pulls
-            return files
-        out = io.StringIO()
-        with mock.patch.object(dds, "_fetch_json", side_effect=fake), redirect_stdout(out):
-            dds.cmd_next(mock.Mock(min=0, max=1 << 30, count=1))
-        text = out.getvalue()
-        for bad in ("EVIL", "<script>", "http://bad.example", "SECRET", "bad.example"):
+        text = self.run_next(side_effect=fake)
+        self.assertNotIn("0x100 ", text)
+        self.assertNotIn("0x200 ", text)
+        self.assertIn("0x300 ", text)
+        self.assertIn("2 skipped because they are in open pull requests", text)
+        self.assertNotIn("could not check", text)
+        for bad in ("EVIL", "script", "bad.example", "SECRET", "README", "DEAD", "dead"):
             self.assertNotIn(bad, text)
 
+    def test_next_says_when_nothing_could_be_checked(self):
+        for fetch in ({"side_effect": OSError("no net")}, {"return_value": {"message": "rate limit"}}):
+            text = self.run_next(**fetch)
+            self.assertIn("could not check open pull requests", text)
+            self.assertIn("0x100 ", text)
+            self.assertNotIn("skipped", text)
+
+    def test_long_answers_are_read_whole(self):
+        pulls = [{"number": n, "title": "x", "body": "b" * 17000} for n in range(1, 101)]
+        pulls[-1]["title"] = "solve 0x200"
+        files = [{"filename": f"notes/{n}.md", "patch": "+" * 5000} for n in range(98)]
+        files.append({"filename": "src/game/100.cpp", "patch": "+" * 5000})
+
+        def urlopen(req, timeout):
+            data = json.dumps(pulls if "?state=open" in req.full_url else files).encode()
+            self.assertGreater(len(data), 400_000)
+            return io.BytesIO(data)
+
+        with mock.patch.object(dds.urllib.request, "urlopen", urlopen):
+            found, problem = dds.open_pr_addresses({0x100: {}, 0x200: {}})
+        self.assertEqual(found, {0x100, 0x200})
+        self.assertEqual(problem, "could not check all open pull requests")  # only 30 file lists are read
+
+    def test_next_says_when_not_all_were_checked(self):
+        one = {"filename": "src/game/100.cpp"}
+        many = [{"number": n, "title": "x"} for n in range(1, 32)]
+        many[-1]["title"] = "solve 0x200"  # past the limit: its title is still used
+        cases = {
+            "more pull requests than are read": (many, {1: [one]}),
+            "a full page of files": ([{"number": 1, "title": "0x200"}], {1: [one] * 100}),
+            "one file list fails": ([{"number": 1, "title": "0x200"}, {"number": 2, "title": "x"},
+                                     {"number": 3, "title": "x"}], {1: OSError("no"), 3: [one]}),
+            "a strange number": ([{"number": "../x", "title": "0x200"}, {"number": 3, "title": "x"}], {3: [one]}),
+        }
+        for case, (pulls, files) in cases.items():
+            with self.subTest(case):
+                def fake(url):
+                    if "?state=open" in url:
+                        return pulls
+                    answer = files.get(int(url.split("/")[-2]), [])
+                    if isinstance(answer, Exception):
+                        raise answer
+                    return answer
+
+                text = self.run_next(side_effect=fake)
+                self.assertEqual(text.count("could not check all open pull requests"), 1)
+                self.assertNotIn("0x100 ", text)
+                self.assertNotIn("0x200 ", text)
+                self.assertIn("0x300 ", text)
+
     def test_class_lists_functions(self):
-        funcs = dds.functions()
-        name = next((r["name"].split("::", 1)[0] for r in funcs.values() if "::" in (r["name"] or "")), None)
-        self.assertIsNotNone(name)
+        funcs = {va: {"size": "10", "name": name, "kind": kind} for va, name, kind in (
+            (0x300, "AThing::b", "game"), (0x100, "AThing::a", "game"), (0x200, "AThing::execa", "glue"),
+            (0x400, "AOther::c", "game"))}
         out = io.StringIO()
         a = mock.Mock()
-        a.name = name.lower()
-        with redirect_stdout(out):
+        a.name = "athing"
+        with mock.patch.object(dds, "functions", return_value=funcs), \
+                mock.patch.object(dds, "solved_files", return_value=[Path("300.cpp")]), redirect_stdout(out):
             dds.cmd_class(a)
-        text = out.getvalue()
-        rows = [l for l in text.splitlines() if l.startswith("0x")]
-        self.assertTrue(rows)
-        for line in rows:
-            self.assertRegex(line, r"^0x[0-9a-f]+ +\d+ bytes +(?:file|no file) +")
-        self.assertIn("functions,", text)
-        self.assertIn("have a file (verify says which match)", text)
-        addrs = [int(l.split()[0], 16) for l in rows]
-        self.assertEqual(addrs, sorted(addrs))
-        want = name.lower()
-        for va, r in funcs.items():
-            if (r["name"] or "").split("::", 1)[0].lower() == want:
-                self.assertIn(f"0x{va:x}", text)
+        self.assertEqual(out.getvalue().splitlines(), [
+            "0x100     10 bytes  no file  AThing::a",
+            "0x300     10 bytes  file     AThing::b",
+            "",
+            "2 functions, 1 have a file (verify says which match); 1 generated ones left out"])
+
+    def test_name_without_colons_is_no_class(self):
+        a = mock.Mock()
+        a.name = "Z_Construct_GetNextSingletonData"
+        with self.assertRaises(SystemExit) as e:
+            dds.cmd_class(a)
+        self.assertIn("no class", str(e.exception))
 
     def test_class_unknown_suggests_similar(self):
         a = mock.Mock()
