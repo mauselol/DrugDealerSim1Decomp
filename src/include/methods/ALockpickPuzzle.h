@@ -6,3 +6,4 @@
     float GetScrewDriverAngle();
     float GetCurrentResistance();
     void ResetPuzzle(bool generateNew);
+    bool IsScrewDriverInUnlockZone();
