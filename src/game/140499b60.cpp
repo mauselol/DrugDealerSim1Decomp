@@ -1,8 +1,9 @@
 // address: 0x140499b60
-// name: Unknown_140499b60
-#include "core.h"
+// name: SetBit_autoCleanup
+#include "types/UAddictionComp.h"
 
-void Unknown_140499b60(uint8* obj)
+// Unreal's generated setter for the bool property UAddictionComp::autoCleanup.
+void SetBit_autoCleanup(void* object)
 {
-    *(bool*)(obj + 0xf0) = true;
+    ((UAddictionComp*)object)->autoCleanup = true;
 }
