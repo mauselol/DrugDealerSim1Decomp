@@ -11,7 +11,7 @@ public:
     int32 targetFloatsCount;                                    // 0x108
     uint8 unknown_10c[0x1c];
     uint32 allocated;                                           // 0x128
-    uint8 unknown_12c[0x4];
+    float sunOrbit;                                             // 0x12c
     float sunOrbitAngle;                                        // 0x130
     float sunOrbitDistance;                                     // 0x134
     float sunLumens;                                            // 0x138
@@ -40,6 +40,7 @@ static_assert(offsetof(UWTACFactorsComponent, saveT1) == 0x100, "layout");
 static_assert(offsetof(UWTACFactorsComponent, serializedFloatsObjects) == 0x104, "layout");
 static_assert(offsetof(UWTACFactorsComponent, targetFloatsCount) == 0x108, "layout");
 static_assert(offsetof(UWTACFactorsComponent, allocated) == 0x128, "layout");
+static_assert(offsetof(UWTACFactorsComponent, sunOrbit) == 0x12c, "layout");
 static_assert(offsetof(UWTACFactorsComponent, sunOrbitAngle) == 0x130, "layout");
 static_assert(offsetof(UWTACFactorsComponent, sunOrbitDistance) == 0x134, "layout");
 static_assert(offsetof(UWTACFactorsComponent, sunLumens) == 0x138, "layout");

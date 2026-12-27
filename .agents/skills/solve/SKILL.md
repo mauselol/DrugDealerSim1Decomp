@@ -101,6 +101,9 @@ there. Use a bare offset only if no class fits, and say why in a comment.
 - A field read twice in the game: use it twice instead of keeping it in a local. Read once: the opposite.
   If that is not enough, the second read may come from an inline helper.
 - `mulss` by 0.0166667: the source multiplied by a constant such as `1.0f / 60.0f`; it did not divide.
+- `__security_cookie` and `__security_check_cookie`: the function has an array or a plain struct on the stack. The
+  compiler adds them itself; don't write or declare them. If yours has them and the game's doesn't, a local class may
+  hold an `unknown_` array that is only padding: remove the array if the layout checks still pass.
 - TMap lookup: define `struct FSetElementId { int32 Index; };` and pass it by pointer (see src/game/140475710.cpp).
 - Round float down to int32: `_mm_cvtss_si32(_mm_set_ss(v + v - 0.5f)) >> 1` (see src/game/140487a60.cpp).
 - `lea` of 0x140000000 and a `jmp` to a register: a `switch`. `show` lists where each case goes as `(table)` lines.

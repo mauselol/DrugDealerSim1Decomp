@@ -35,8 +35,10 @@ CSV = ROOT / "functions.csv"
 EXE_SHA = "304a6bcfa9d9cba5ac706618483eeb844fcef5a0fdfe76be91727c58f559ae17"
 EXE_REL = Path("steamapps/common/DrugDealerSimulator/DrugDealerSimulator/Binaries/Win64/"
                "DrugDealerSimulator-Win64-Shipping.exe")
-FLAGS = ["/nologo", "/c", "/O2", "/fp:fast", "/GS-", "/Gy", "/GR-", "/W3", "/std:c++14", "/Zc:inline-", "/utf-8"]
+FLAGS = ["/nologo", "/c", "/O2", "/fp:fast", "/GS", "/Gy", "/GR-", "/W3", "/std:c++14", "/Zc:inline-", "/utf-8"]
 BASE = 0x140000000
+# What the compiler refers to by itself: for a switch, and to guard a function with an array on the stack (/GS).
+RUNTIME = {"__ImageBase": BASE, "__security_cookie": 0x142d9ea00, "__security_check_cookie": 0x141e39ad0}
 # The only data a solved file may bring along is what the compiler makes from a value written in the code.
 CONSTANTS = ("??_C@", "__real@", "__xmm@", "__ymm@", "__zmm@", "__mask@")
 CORE_DEFINE = "#define offsetof(type, field) __builtin_offsetof(type, field)"
@@ -200,6 +202,8 @@ def describe(game, funcs, va, ours=None):
         return f"{ours[va]} (our name, not the game's)"
     if va in funcs:
         return funcs[va]["name"] or f"sub_{va:x}"
+    if va in RUNTIME.values():
+        return next(n for n, x in RUNTIME.items() if x == va)
     raw = game.read(va, 4096) or game.read(va, 160)  # the shorter one near the end of a section
     if raw:
         for text in (raw.split(b"\0\0")[0].replace(b"\0", b""), raw.split(b"\0")[0]):
@@ -549,8 +553,8 @@ def compare(src, funcs, game, warnings):
         bias = typ  # REL32 counts from the end of the field, REL32_1 one byte later, and so on
         thing = target if addend == 0 else target - addend
         s = obj.syms[sym]
-        if s[0] == "__ImageBase" and thing != BASE:
-            problems.append(f"+{off:x}: the game uses 0x{thing:x} here, not the start of the program")
+        if RUNTIME.get(s[0], thing) != thing:
+            problems.append(f"+{off:x}: the game uses 0x{thing:x} here, not {s[0]}")
         if s[2] <= 0 and off in scalars:
             problems.append(f"+{off:x}: the game reads the constant {scalars[off][2:]} here; "
                             "write the value in the code, not a name for it")
@@ -617,7 +621,7 @@ def undeclared(obj, relocs, uses):
         if sec == 0 and name == "__isa_available":
             out.append("the compiler turned your loop into vector code; the game's loop has another shape "
                        "(try a pointer loop)")
-        elif sec == 0 and name != "__ImageBase" and name not in uses and plain(name) not in uses:
+        elif sec == 0 and name not in RUNTIME and name not in uses and plain(name) not in uses:
             out.append(f"add '// uses: {plain(name)} = 0x...' with its address in the game")
     return sorted(set(out))
 
