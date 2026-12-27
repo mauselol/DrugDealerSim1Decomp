@@ -168,6 +168,11 @@ def main():
     real = implementations(game, funcs, names, classes)
     names = {va: classes.get(va, '') + ('::' if va in classes else '') + n for va, n in names.items()}
     names.update(real)
+    # The exe knows classes without Unreal's A/U prefix; the names of the class headers have it.
+    prefixed = {p.stem[1:]: p.stem for p in (dds.SRC / "include" / "types").glob("*.h") if p.stem[0] in "AU"}
+    for va, name in names.items():
+        cls, sep, fn = name.partition("::")
+        names[va] = prefixed.get(cls, cls) + sep + fn
     rows, skipped = [], 0
     for va, end in sorted(funcs.items()):
         code = game.read(va, end - va)

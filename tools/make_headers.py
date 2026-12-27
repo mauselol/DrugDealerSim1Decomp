@@ -3,10 +3,10 @@
 
   python tools/make_headers.py "path to CXXHeaderDump/DrugDealerSimulator.hpp"
 
-Existing files are never overwritten. Fields keep their real names and offsets. Methods are not generated, because the dump does not know
-their return types: people add those by hand in src/include/methods/<Class>.h (never overwritten).
+Existing files are never overwritten, and src/include/core.h is kept by hand. Fields keep their real names and offsets.
+Methods are not generated, because the dump does not know their return types: people add those by hand in
+src/include/methods/<Class>.h (never overwritten).
 """
-import csv
 import re
 import sys
 from pathlib import Path
@@ -15,50 +15,6 @@ ROOT = Path(__file__).resolve().parent.parent
 INC = ROOT / "src" / "include"
 BASIC = {"int32": 4, "uint32": 4, "float": 4, "bool": 1, "uint8": 1, "int8": 1, "int64": 8, "uint64": 8,
          "double": 8, "int16": 2, "uint16": 2}
-CORE = """#pragma once
-// The few Unreal types the generated headers need.
-#define offsetof(type, field) __builtin_offsetof(type, field)
-
-typedef signed char int8;
-typedef unsigned char uint8;
-typedef short int16;
-typedef unsigned short uint16;
-typedef int int32;
-typedef unsigned int uint32;
-typedef long long int64;
-typedef unsigned long long uint64;
-
-template <class T> struct TArray {
-    T* Data;
-    int32 Num;
-    int32 Max;
-};
-
-template <class T> struct TSubclassOf {
-    class UClass* Class;
-};
-
-struct FName {
-    int32 Index;
-    int32 Number;
-};
-
-struct FString {
-    TArray<wchar_t> Text;
-};
-
-struct FVector {
-    float X, Y, Z;
-};
-
-struct FRotator {
-    float Pitch, Yaw, Roll;
-};
-
-struct FLinearColor {
-    float R, G, B, A;
-};
-"""
 KNOWN = {"FName": 8, "FString": 16, "FVector": 12, "FRotator": 12, "FLinearColor": 16}
 
 
@@ -102,7 +58,6 @@ def main(dump):
     structs = {k: v for k, v in types.items() if k.startswith("F") and v["size"]}
     (INC / "types").mkdir(parents=True, exist_ok=True)
     (INC / "methods").mkdir(exist_ok=True)
-    (INC / "core.h").write_text(CORE, "utf-8", newline="\n")
     for name, t in types.items():
         fields, base = list(t["fields"]), types.get(t["base"])
         while base:
@@ -137,18 +92,6 @@ def main(dump):
         if methods and not (INC / "methods" / f"{name}.h").exists():
             (INC / "methods" / f"{name}.h").write_text(
                 f"// Methods of {name}, declared here as people solve them. Included inside the class.\n", "utf-8", newline="\n")
-    # The exe knows classes without Unreal's A/U prefix; put it back in the function list.
-    prefixed = {k[1:]: k for k in types if k[0] in "AU"}
-    path = ROOT / "functions.csv"
-    rows = list(csv.DictReader(open(path, encoding="utf-8", newline="")))
-    for r in rows:
-        cls, sep, fn = r["name"].partition("::")
-        if sep:
-            r["name"] = prefixed.get(cls, cls) + sep + fn
-    with open(path, "w", encoding="utf-8", newline="") as fh:
-        w = csv.DictWriter(fh, rows[0], lineterminator="\n")
-        w.writeheader()
-        w.writerows(rows)
     print(f"{len(types)} types")
 
 
