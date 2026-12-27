@@ -21,8 +21,7 @@ static inline float InverseLerpClamped(float from, float to, float value)
     {
         return 1.0f;
     }
-    // Only right for from == 0, the one way it is called here; writing out (value - from) / (to - from) does not match.
-    return value / to;
+    return (value - from) / (to - from);
 }
 
 float UCepWeatherComponent::YearPassed()

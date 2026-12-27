@@ -18,7 +18,7 @@ static inline float InverseLerpClamped(float from, float to, float value)
         return 0.0f;
     if (value >= to)
         return 1.0f;
-    return value / to;
+    return (value - from) / (to - from);
 }
 
 float AHumanoidActor::GetAddictionDataInFactor(int32 index, float value, float unused)

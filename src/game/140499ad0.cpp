@@ -1,0 +1,36 @@
+// address: 0x140499ad0
+// name: AWeatherProfile::yearPassed
+// uses: ATimeProfile::dayFloatResult = 0x140495e10
+// uses: InverseLerp = 0x140499230
+#include "types/AWeatherProfile.h"
+#include "types/ATimeProfile.h"
+
+float InverseLerp(float from, float to, float value, bool unbound);
+
+static inline float InverseLerpClamped(float from, float to, float value)
+{
+    if (!(to >= from))
+    {
+        return 1.0f - InverseLerp(to, from, value, false);
+    }
+    if (!(value > from))
+    {
+        return 0.0f;
+    }
+    if (value >= to)
+    {
+        return 1.0f;
+    }
+    return (value - from) / (to - from);
+}
+
+float AWeatherProfile::yearPassed()
+{
+    float curDay = currentTimeInstance->dayFloatResult();
+    float yearLen = (float)yearDaysLen;
+    while (curDay > yearLen)
+    {
+        curDay -= yearLen;
+    }
+    return InverseLerpClamped(0.0f, yearLen, curDay);
+}

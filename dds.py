@@ -34,7 +34,7 @@ CSV = ROOT / "functions.csv"
 EXE_SHA = "304a6bcfa9d9cba5ac706618483eeb844fcef5a0fdfe76be91727c58f559ae17"
 EXE_REL = Path("steamapps/common/DrugDealerSimulator/DrugDealerSimulator/Binaries/Win64/"
                "DrugDealerSimulator-Win64-Shipping.exe")
-FLAGS = ["/nologo", "/c", "/O2", "/GS-", "/Gy", "/GR-", "/W3", "/std:c++14", "/Zc:inline-", "/utf-8"]
+FLAGS = ["/nologo", "/c", "/O2", "/fp:fast", "/GS-", "/Gy", "/GR-", "/W3", "/std:c++14", "/Zc:inline-", "/utf-8"]
 BASE = 0x140000000
 # The only data a solved file may bring along is what the compiler makes from a value written in the code.
 CONSTANTS = ("??_C@", "__real@", "__xmm@", "__ymm@", "__zmm@", "__mask@")
