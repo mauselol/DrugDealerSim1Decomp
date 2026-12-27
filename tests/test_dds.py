@@ -2,10 +2,13 @@
 
   python -m unittest discover -s tests
 """
+import io
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -124,6 +127,74 @@ class Checker(unittest.TestCase):
         for trick in ("__asm { ret }", "#pragma optimize(\"\", off)", "int uVar1;", "#include \"C:/x/y.h\"",
                       "class UDayConditionsLogger_UE { int x; };", "__declspec(allocate(\".text\")) int x;"):
             self.assertEqual(self.check(SIMPLE, ("int32 U", trick + "\nint32 U"), ci=True), "REFUSED", trick)
+
+    def test_tricks_in_every_spelling(self):
+        for trick in ('__declspec(noalias, allocate("x")) int x;', '__declspec( naked ) void f();',
+                      '__declspec\n(\n/* a */ naked\n) void f();', '_declspec(code_seg(".x")) void f();',
+                      '__declspec(/*)*/ allocate("x")) int x;', '__decl\\\nspec(naked) void f();',
+                      '%:pragma optimize("", on)', '#prag\\\nma optimize("", on)', '# /* a */ pragma optimize("", on)',
+                      '_Pragma("optimize(\\"\\", on)")', '__pragma(optimize("", on))',
+                      '#define P __prag##ma\nP(optimize("", on))', '%:define A 1', '#undef A',
+                      '__declspec(_CRT_CONCATENATE(na, ked)) void f();',
+                      'int a = 1\'000; __declspec(naked) void f(); char b = \'b\';',
+                      'const char* a = "/*";\n#pragma optimize("", on)\nconst char* b = "*/";',
+                      'const char* a = "//"; __pragma(optimize("", on))',
+                      'const char* a = R"(")"; __pragma(optimize("", on))'):
+            self.assertTrue(dds.lint(trick), trick)
+
+    def test_ordinary_code_is_not_refused(self):
+        for fine in ("int allocate; int naked; int local_a; int code_seg;", 'const char* u = "http://a/b";',
+                     "// see https://example.com/a", "__declspec(align(16)) int x;", "#pragma pack(push, 1)",
+                     "#pragma  once", "int a = 1'000'000; char c = '\"';", 'const char* s = "#define (";'):
+            self.assertEqual(dds.lint(fine), [], fine)
+
+    def test_warnings_are_kept_and_do_not_fail(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / f"{SIMPLE}.cpp"
+            f.write_text((dds.SRC / "game" / f"{SIMPLE}.cpp").read_text("utf-8")
+                         + "\nstatic inline int unused_warning(double d) { return d; }\n", "utf-8")
+            r = dds.check_file(f, dds.functions())
+        self.assertEqual(r.status, "MATCH")
+        self.assertIn("warning C4244", " ".join(r.warnings))
+        out = io.StringIO()
+        with mock.patch.object(dds, "find_source", return_value=f), mock.patch.object(dds, "load_game"), \
+                mock.patch.object(dds, "check_file", return_value=r), redirect_stdout(out):
+            self.assertEqual(dds.cmd_check(mock.Mock()), 0)
+        self.assertEqual(out.getvalue().splitlines(), ["MATCH", *r.warnings])
+
+    def test_next_does_not_claim_solved(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            dds.cmd_next(mock.Mock(min=0, max=1 << 30, count=1))
+        self.assertIn("5 have a file", out.getvalue())
+        self.assertNotIn("solved", out.getvalue())
+
+    def test_worked_out_size(self):
+        size = lambda hexes: dds.worked_out_size(bytes.fromhex(hexes), 0x1000)
+        self.assertEqual(size("31c0 c3 cccc"), 3)
+        self.assertEqual(size("85c9 7401 c3 31c0 c3 cc"), 8)          # a ret that a branch goes past
+        self.assertEqual(size("ffe0 cccc"), 2)                        # indirect tail call
+        self.assertEqual(size("e900100000 cccc"), 5)                  # tail call far away
+        self.assertEqual(size("eb02 ffc0 85c0 75fa c3 cc"), 9)        # loop entered in the middle
+        self.assertIsNone(size("9090"))
+        self.assertIsNone(size("cccc"))
+
+    @unittest.skipUnless(GAME, "needs the game")
+    def test_show_small_engine_function(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            dds.cmd_show(mock.Mock(addr=0x140748810, callers=False))
+        self.assertIn("worked out", out.getvalue())
+        with self.assertRaisesRegex(SystemExit, "middle of the function at 0x14047b0d0"):
+            dds.cmd_show(mock.Mock(addr=0x14047b0d1, callers=False))
+
+    @unittest.skipUnless(GAME, "needs the game")
+    def test_instructions_are_counted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / f"{SIMPLE}.cpp"
+            f.write_text((dds.SRC / "game" / f"{SIMPLE}.cpp").read_text("utf-8").replace(" * ", " + "), "utf-8")
+            r = dds.check_file(f, dds.functions(), GAME)
+        self.assertRegex(r.detail, r"\d+ of \d+ instructions match")
 
     def test_file_must_name_its_function(self):
         self.assertEqual(self.check(SIMPLE, ("GetValuesLength\n", "Other\n"), ci=True), "BAD FILE")

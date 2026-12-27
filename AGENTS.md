@@ -20,7 +20,7 @@ Windows only. Run them in the project folder. Addresses look like `0x14047d610`.
 |---|---|
 | `python dds.py setup` | Once per PC: finds the game, downloads the compiler, tests both |
 | `python dds.py next --min 30 --max 90` | Suggests functions of that size in bytes that have no file yet |
-| `python dds.py show ADDR` | The game's code for a function, also for most engine functions it calls |
+| `python dds.py show ADDR` | The game's code for a function, also for engine functions it calls |
 | `python dds.py show ADDR --callers` | The same, plus the listed functions that refer to it |
 | `python dds.py new ADDR` | Creates `src/game/<address>.cpp` |
 | `python dds.py check ADDR` | Compiles your file and compares it with the game |
@@ -36,8 +36,8 @@ If the game is not set up, run `setup`. If it cannot find the game, ask the user
 2. **Pick one.** Use the address the user gave, or run `next`. Start small and prefer functions with a name. Skip
    addresses in the titles of open pull requests: https://github.com/mauselol/DrugDealerSim1Decomp/pulls
    (`next` does not know about them). If you cannot open that page, tell the user you could not check.
-3. **Understand it.** Run `show ADDR --callers`, and `show` the small functions it calls. Very small
-   functions outside `functions.csv` can't be shown. Read the solved files and method declarations of the same class. Before you write code, say in one sentence what the function does.
+3. **Understand it.** Run `show ADDR --callers`, and `show` the small functions it calls. For small functions outside
+   `functions.csv` the end is worked out from the code, and `show` says so. Read the solved files and method declarations of the same class. Before you write code, say in one sentence what the function does.
 4. **Create the file** with `new`. It is only a skeleton: fix the return type and arguments, replace `RenameMe` if it is
    there, and turn the `// target` notes you need into `// uses:` lines. Delete the other notes.
 5. **Declare it.** A method goes in `src/include/methods/<Class>.h` with the right return type, arguments and `static`.
@@ -51,8 +51,8 @@ If the game is not set up, run `setup`. If it cannot find the game, ask the user
 
 ## When to stop
 
-- **About 10 tries** on one function without getting closer: stop. "Closer" means fewer GAME/YOURS lines or more bytes
-  in the right place.
+- **About 10 tries** on one function without getting closer: stop. "Closer" means fewer GAME/YOURS lines or more
+  matching instructions.
 - `NOT SUPPORTED`: stop at once and pick another function.
 - The only way left is a forbidden trick, or a change to the checker: stop.
 - A command fails for a reason you do not understand (compiler, game file, download): tell the user. Do not work around it.
@@ -94,6 +94,9 @@ void ABU_UpgradeLineActor::RefreshDetails()
 - Names from `functions.csv` and `show` must be used exactly. If there is none, pick a name that says what the function
   does, or `Unknown_<address>` if you cannot tell.
 - Include only headers from `src/include`, or `<intrin.h>`.
+- The only other directives allowed are `#pragma once` and `#pragma pack`: no `#define`, no `#if`. Also refused:
+  lines continued with a backslash, raw strings, `_CRT_` macros, and `__declspec` other than `align`, `dllimport`,
+  `noalias`, `noinline`, `noreturn`, `nothrow`, `novtable` and `restrict`.
 
 ## Names and types: a match does not prove them
 

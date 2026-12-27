@@ -36,14 +36,20 @@ BASE = 0x140000000
 BANNED = [
     (r"\b_{1,2}asm\b", "assembly is not C++"),
     (r"\b_{1,2}emit\b|\.byte\b", "raw bytes are not C++"),
-    (r"#\s*pragma\s+(?!once\b|pack\b)|__pragma", "pragmas that steer the compiler"),
-    (r"\b__declspec\s*\(\s*(allocate|code_seg|naked)\b", "placing bytes by hand"),
+    (r"#\s*pragma\b(?!\s*(once|pack)\b)|__pragma|\b_Pragma\b", "pragmas that steer the compiler"),
+    (r"\b_CRT_\w+", "compiler macros that can put a forbidden word together"),
     (r"\b_(Read|Write|ReadWrite)Barrier\b", "barriers used to steer the compiler"),
     (r"\b(undefined[1248]|[ui]Var\d+|p[a-z]?Var\d+|param_\d+|local_[0-9a-f]*\d[0-9a-f]*|FUN_[0-9a-f]+)\b",
      "decompiler leftovers; give it a real name"),
-    (r"#\s*include\s*[<\"](?!intrin\.h>|[\w/]+\.h\")",
+    (r"#\s*include\b(?!\s*(<intrin\.h>|\"[\w/]+\.h\"))[^\n]*",
      "only headers from src/include, or <intrin.h>"),
 ]
+
+
+DECLSPECS = {"align", "dllimport", "noalias", "noinline", "noreturn", "nothrow", "novtable", "restrict"}
+# Comments, strings and characters; numbers and names are matched too, so that 1'000 does not open a character.
+TOKEN = re.compile(r"""(?P<comment>//[^\n]*|/\*.*?\*/)|(?P<text>"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')"""
+                   r"""|\.?\d(?:[eEpP][+-]|'?\w|\.)*|[^\W\d][\w$]*""", re.S)
 
 
 def die(msg):
@@ -231,9 +237,45 @@ def header(text):
     return int(m[1], 16), n[1], uses
 
 
-def lint(text):
-    no_comments = re.sub(r"//[^\n]*|/\*.*?\*/", " ", text, flags=re.S)
+def strip(text, strings=False):
+    """The text without comments, and without what is inside strings if asked. '%:' is another way to write '#'."""
+    def token(m):
+        if m["comment"]:
+            return " "
+        if m["text"]:
+            return '""' if strings else m[0]
+        return m[0]
+    return TOKEN.sub(token, text).replace("%:", "#")
+
+
+def tricks(text):
+    """What is refused in solved files and shared headers alike."""
+    no_comments, bare = strip(text), strip(text, strings=True)
     bad = [f"{why}: '{m[0].strip()}'" for pat, why in BANNED for m in [re.search(pat, no_comments)] if m]
+    if re.search(r"\\[ \t\f\v]*$", text, re.M):
+        bad.append("lines continued with a backslash")
+    if re.search(r'\bR"|\b(u8|u|U|L)R"', bare):
+        bad.append("raw strings")
+    for m in re.finditer(r"\b_{1,2}declspec\b", bare):
+        depth, args = 0, ""
+        for c in bare[m.end():]:
+            depth += (c == "(") - (c == ")")
+            args += c
+            if depth <= 0 and not c.isspace():
+                break
+        other = sorted(set(re.findall(r"[A-Za-z_]\w*", args)) - DECLSPECS)
+        if other:
+            bad.append(f"placing bytes by hand: __declspec {', '.join(other)}")
+    return bad
+
+
+def lint(text):
+    no_comments, bare = strip(text), strip(text, strings=True)
+    bad = tricks(text)
+    # Without macros, a forbidden word cannot be hidden or assembled.
+    m = re.search(r"#(?!\s*(include|pragma)\b)\s*\w*", bare)
+    if m:
+        bad.append(f"only #include and #pragma once/pack are allowed: '{m[0]}'")
     for m in re.finditer(r"\b(?:class|struct)\s+(\w+)\s*(?::[^{;]*)?\{", no_comments):
         if (SRC / "include" / "types" / f"{m[1]}.h").exists():
             bad.append(f"{m[1]} already exists: use #include \"types/{m[1]}.h\"")
@@ -247,9 +289,9 @@ def lint_headers():
     for f in sorted((SRC / "include").rglob("*")):
         if f.is_dir():
             continue
-        text = re.sub(r"//[^\n]*|/\*.*?\*/", " ", f.read_text("utf-8"), flags=re.S)
-        bad = [why for pat, why in BANNED if re.search(pat, text)]
-        if f.name != "core.h" and re.search(r"#\s*(define|undef)\b", text):
+        text = f.read_text("utf-8")
+        bad = tricks(text)
+        if f.name != "core.h" and re.search(r"#\s*(define|undef)\b", strip(text, strings=True)):
             bad.append("macros in shared headers")
         if f.suffix != ".h":
             bad.append("only .h files belong here")
@@ -272,6 +314,7 @@ def compile_file(src, obj):
 class Result:
     def __init__(self, status, detail="", lines=(), uses=None):
         self.status, self.detail, self.lines, self.uses = status, detail, list(lines), uses or {}
+        self.warnings = []
 
     @property
     def ok(self):
@@ -280,6 +323,13 @@ class Result:
 
 def check_file(src, funcs, game=None):
     """MATCH only if every byte equals the game's, and every address points at the declared thing."""
+    warnings = []
+    r = compare(src, funcs, game, warnings)
+    r.warnings = warnings
+    return r
+
+
+def compare(src, funcs, game, warnings):
     text = src.read_text("utf-8")
     try:
         va, name, uses = header(text)
@@ -298,6 +348,7 @@ def check_file(src, funcs, game=None):
         ok, out = compile_file(src, Path(tmp) / "a.obj")
         if not ok:
             return Result("DOES NOT COMPILE", out)
+        warnings += [line for line in out.splitlines() if re.search(r"\bwarning [A-Z]+\d+", line)]
         obj = Obj(Path(tmp) / "a.obj")
 
     hits = [s for s in obj.syms.values()
@@ -355,15 +406,17 @@ def check_file(src, funcs, game=None):
     a = show_lines(game, funcs, want, va, want_fields)
     b = show_lines(game, funcs, bytes(cand), va, {o: want_fields[o] for o, _, _ in relocs if o in want_fields})
     import difflib
-    strip = [re.sub(r"^  \+\w+", "", x) for x in a], [re.sub(r"^  \+\w+", "", x) for x in b]
-    lines = []
-    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, *strip, autojunk=False).get_opcodes():
+    bare = [re.sub(r"^  \+\w+", "", x) for x in a], [re.sub(r"^  \+\w+", "", x) for x in b]
+    lines, matching = [], 0
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, *bare, autojunk=False).get_opcodes():
         if tag == "equal":
+            matching += i2 - i1
             lines += ["      " + x for x in a[i1:i2]]
         else:
             lines += ["GAME  " + x for x in a[i1:i2]] + ["YOURS " + x for x in b[j1:j2]]
     same = sum(x == y for x, y in zip(cand, want))
-    return Result("DIFFERENT", f"{len(cand)} bytes, the game has {size}; {same} bytes in the right place"
+    return Result("DIFFERENT", f"{len(cand)} bytes, the game has {size}; {same} bytes in the right place, "
+                  f"{matching} of {len(a)} instructions match"
                   + ("".join("\n  " + p for p in problems)), lines)
 
 
@@ -435,21 +488,58 @@ def cmd_next(a):
     pick = sorted(random.sample(todo[:max(60, a.count)], min(a.count, len(todo))), key=lambda r: int(r["size"]))
     for r in pick:
         print(f"{r['address']}  {r['size']:>5} bytes  {r['name'] or '(no name known)'}")
-    print(f"\n{len(done & set(game))} solved, {len(game) - len(done & set(game))} left. Read one with: python dds.py show ADDR")
+    have = len(done & set(game))
+    print(f"\n{have} have a file (verify says which match), {len(game) - have} have none. "
+          "Read one with: python dds.py show ADDR")
 
 
-def outside(game, va):
-    """A function that is not on our list, such as engine code, from the exe's own table of functions."""
-    rva, size = game.pdata
-    for start, end, _ in struct.iter_unpack("<III", game.read(BASE + rva, size - size % 12)):
-        if BASE + start == va:
-            return {"size": end - start, "name": "(not on our list; its start only, if it is a long function)"}
+def worked_out_size(code, va):
+    """The length of a function nothing records: up to a ret or an outgoing jmp that no earlier
+    forward branch goes past. 'code' is everything it could be. None if the end is not in there."""
+    def another(t):  # outside what we may look at, or looks like the start of the next function
+        return not va <= t < va + len(code) or (t % 16 == 0 and t > va and code[t - va - 1] in (0xC3, 0xCC))
+
+    far = va  # the furthest place inside the function that something jumps to
+    for ins in disasm(code, va):
+        end = ins.address + ins.size
+        if ins.mnemonic == "int3" and ins.address >= far:
+            return ins.address - va or None
+        jump = ins.mnemonic.startswith("j")
+        target = ins.operands[0].imm if jump and ins.op_str.startswith("0x") else None
+        # An unconditional jmp with padding after it is the last instruction, wherever it goes.
+        last = ins.mnemonic == "jmp" and (target is None or another(target) or code[end - va:end - va + 1] == b"\xcc")
+        if target is not None and not last and not another(target):
+            far = max(far, target)
+        if (last or ins.mnemonic == "ret") and end > far:
+            return end - va
     return None
+
+
+def outside(game, funcs, va):
+    """A function that is not on our list, such as engine code."""
+    rva, size = game.pdata
+    table = [(BASE + s, BASE + e) for s, e, _ in struct.iter_unpack("<III", game.read(BASE + rva, size - size % 12))]
+    known = table + [(v, v + int(r["size"])) for v, r in funcs.items()]
+    for start, end in known:
+        if start < va < end:
+            die(f"0x{va:x} is in the middle of the function at 0x{start:x}; show that one")
+    for start, end in table:
+        if start == va:
+            return {"size": end - start, "name": "(not on our list; its start only, if it is a long function)"}
+    vsize, start, raw, _ = game.secs[0]  # the code
+    if not BASE + start <= va < BASE + start + min(vsize, raw):
+        return None
+    # A small function without an entry in the exe's table. It cannot reach into the next known one.
+    stop = min([va + 4096, BASE + start + min(vsize, raw)] + [s for s, _ in known if s > va])
+    size = worked_out_size(game.read(va, stop - va), va)
+    if not size:
+        return None
+    return {"size": size, "name": "(not on our list; where it ends is worked out from the code, not known)"}
 
 
 def cmd_show(a):
     funcs, game = functions(), load_game()
-    r = funcs.get(a.addr) or outside(game, a.addr)
+    r = funcs.get(a.addr) or outside(game, funcs, a.addr)
     if not r:
         die("no function known at that address")
     print(f"0x{a.addr:x}  {r['size']} bytes  {r['name'] or '(no name known)'}")
@@ -494,6 +584,8 @@ def cmd_check(a):
     print(r.status + (f": {r.detail}" if r.detail else ""))
     if r.lines:
         print("\n".join(r.lines))
+    if r.warnings:
+        print("\n".join(r.warnings))
     return 0 if r.ok else 1
 
 
