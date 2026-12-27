@@ -112,7 +112,8 @@ def solved(root):
         out.append({"address": addr, "name": game[addr]["name"], "size": int(game[addr]["size"]),
                     "who": person(author["name"], author["email"]),
                     "date": landed["date"], "order": landed["order"]})
-    return out, len(game), sum(int(r["size"]) for r in game.values())
+    all_sizes = [int(r["size"]) for r in game.values()]
+    return out, len(game), sum(all_sizes), all_sizes
 
 
 def ranking(functions):
@@ -131,6 +132,30 @@ def ranking(functions):
             last, rank = (size, count), i
         out.append((rank, shown, user, count, size))
     return out
+
+
+SIZE_RANGES = [
+    (1, 16, "1\u201316"),
+    (17, 32, "17\u201332"),
+    (33, 64, "33\u201364"),
+    (65, 128, "65\u2013128"),
+    (129, 256, "129\u2013256"),
+    (257, 512, "257\u2013512"),
+    (513, 1024, "513\u20131,024"),
+    (1025, 2048, "1,025\u20132,048"),
+    (2049, None, "Over 2,048"),
+]
+
+
+def size_rows(functions, all_sizes):
+    rows = []
+    for lo, hi, label in SIZE_RANGES:
+        total = sum(1 for s in all_sizes if s >= lo and (hi is None or s <= hi))
+        if not total:
+            continue
+        done = sum(1 for f in functions if f["size"] >= lo and (hi is None or f["size"] <= hi))
+        rows.append((label, done, total))
+    return rows
 
 
 def who(shown, user):
@@ -218,6 +243,10 @@ pull request. You need your own copy of the game.</p>
 <h2>Progress</h2>
 @PROGRESS@</section>
 <section>
+<h2>By size</h2>
+<p>Small functions are usually easier to do first. This shows how many are done in each size group.</p>
+@SIZES@</section>
+<section>
 <h2>Ranking</h2>
 @RANKING@</section>
 <section>
@@ -230,10 +259,18 @@ pull request. You need your own copy of the game.</p>
 """
 
 
-def page(functions, total, total_bytes):
+def page(functions, total, total_bytes, all_sizes):
     number = ' class="n"'
     progress = (bar("Functions", len(functions), total)
                 + bar("Bytes", sum(f["size"] for f in functions), total_bytes))
+    sizes = table([("Size in bytes", ""), ("Solved", number), ("%", number)],
+                  [(label, f"{done:,} of {n:,}",
+                    f'{done / n:.1%}'
+                    f'<div class="bar" role="progressbar" aria-label="{html.escape(label)} bytes: functions solved" '
+                    f'aria-valuemin="0" aria-valuemax="{n}" aria-valuenow="{done}">'
+                    f'<i style="width:{done / n:.2%}"></i></div>')
+                   for label, done, n in size_rows(functions, all_sizes)],
+                  "No functions yet.")
     ranks = table([("Rank", number), ("Name", ""), ("Functions", number), ("Bytes", number)],
                   [(rank, who(shown, user), f"{count:,}", f"{size:,}")
                    for rank, shown, user, count, size in ranking(functions)], "Nothing solved yet.")
@@ -248,15 +285,15 @@ def page(functions, total, total_bytes):
             "author like any other.</small></p>\n" if examples else "")
     out = PAGE.replace("@REPO@", REPO)
     # One pass, so that a name holding a placeholder stays as it is.
-    parts = {"@PROGRESS@": progress, "@RANKING@": ranks, "@LATEST@": latest, "@NOTE@": note}
+    parts = {"@PROGRESS@": progress, "@SIZES@": sizes, "@RANKING@": ranks, "@LATEST@": latest, "@NOTE@": note}
     return re.sub("|".join(parts), lambda m: parts[m[0]], out)
 
 
 def build(root, folder):
-    functions, total, total_bytes = solved(root)
+    functions, total, total_bytes, all_sizes = solved(root)
     out = Path(folder) / "index.html"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(page(functions, total, total_bytes), "utf-8", newline="\n")
+    out.write_text(page(functions, total, total_bytes, all_sizes), "utf-8", newline="\n")
     return out, len(functions), total
 
 
