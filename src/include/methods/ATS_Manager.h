@@ -7,3 +7,6 @@
     void AfterRaidRelease();
     void OnAfterRaidRelease(int32 connectionLoss, int32 entrancesLoss, int32 upgradeLoss);
     void RecalcProgressReports();
+    float GetConnectionMeterRate(int32 connectionIndex);
+    int32 GetEntrenceInnerIndexByActor(class ATS_TunnelEntrence* const& entranceActor);
+    void LogRaidAction(float timestamp, int32 typeIndex, int32 indexA, int32 indexB, float adtValue);
