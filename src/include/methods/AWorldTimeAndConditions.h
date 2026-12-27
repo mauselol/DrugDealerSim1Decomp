@@ -18,3 +18,13 @@
     void RecoverDataSnapshot(bool nativeRecover);
     float GetCurrentBrightness();
     bool IsCurrentlyRaining();
+    void StartFog();
+    bool HasFog();
+    float GetCurrentSunPower();
+    float GetCurrentSunAngle();
+    float GetMoonOrbitAngle();
+    float GetMoonOrbitProgress();
+    float GetCalcSunDistanceFactor();
+    class UDayConditionsLogger_UE* GetCloudLogger(int32 index);
+    float GetCurrentSunDistance();
+    void EndFog();

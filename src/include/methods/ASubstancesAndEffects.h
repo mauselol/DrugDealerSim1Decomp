@@ -2,3 +2,4 @@
     class AActiveSubstance* GetSubstanceByIndex(int32 index);
     float GetSubstanceGenericData(int32 substanceIndex, int32 dataType, float defaultValue);
     void DoBasicEffectTick(class ATriggeredDrugEffect*& effect, float deltaTime);
+    void NoticeDrugTook(class ATriggeredDrugEffect* effect, class AActiveSubstance* substance, float mass);

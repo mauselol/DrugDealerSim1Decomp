@@ -17,7 +17,7 @@ public:
     float sunLumens;                                            // 0x138
     float brightnessLevel;                                      // 0x13c
     float moonOrbit;                                            // 0x140
-    uint8 unknown_144[0x4];
+    float moonOrbitAngle;                                       // 0x144
     float orbitPhase;                                           // 0x148
     float atmosphereSunReflections;                             // 0x14c
     float sunPower;                                             // 0x150
@@ -45,6 +45,7 @@ static_assert(offsetof(UWTACFactorsComponent, sunOrbitDistance) == 0x134, "layou
 static_assert(offsetof(UWTACFactorsComponent, sunLumens) == 0x138, "layout");
 static_assert(offsetof(UWTACFactorsComponent, brightnessLevel) == 0x13c, "layout");
 static_assert(offsetof(UWTACFactorsComponent, moonOrbit) == 0x140, "layout");
+static_assert(offsetof(UWTACFactorsComponent, moonOrbitAngle) == 0x144, "layout");
 static_assert(offsetof(UWTACFactorsComponent, orbitPhase) == 0x148, "layout");
 static_assert(offsetof(UWTACFactorsComponent, atmosphereSunReflections) == 0x14c, "layout");
 static_assert(offsetof(UWTACFactorsComponent, sunPower) == 0x150, "layout");
