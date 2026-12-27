@@ -806,5 +806,13 @@ class Checker(unittest.TestCase):
                 self.assertEqual(field(0x800), ["no known field starts at 0x800"])
 
 
+class JumpText(unittest.TestCase):
+    def test_a_jump_inside_the_function_shows_the_line_it_goes_to(self):
+        code = bytes.fromhex("01c0" "78fc" "7510" "c3")  # add; js to the add; jne out of the function; ret
+        lines = dds.show_lines(None, {}, code, 0x1000, fields={})
+        self.assertEqual(lines[1].split(), ["+002", "js", "+000"])
+        self.assertEqual(lines[2].split(), ["+004", "jne", "0x1016"])
+
+
 if __name__ == "__main__":
     unittest.main()

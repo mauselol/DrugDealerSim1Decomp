@@ -194,7 +194,10 @@ def show_lines(game, funcs, code, va, fields=None, ours=None):
         for off, target in fields.items():
             if ins.address - va <= off < ins.address - va + ins.size:
                 note = f"   ; 0x{target:x} {constant(game, ins, target) or describe(game, funcs, target, ours)}"
-        lines.append(f"  +{ins.address - va:03x}  {ins.mnemonic:8}{ins.op_str}{note}")
+        ops = ins.op_str
+        if ins.mnemonic[0] == "j" and ops.startswith("0x") and va <= int(ops, 16) < va + len(code):
+            ops = f"+{int(ops, 16) - va:03x}"  # a jump inside the function: the same form as the line it goes to
+        lines.append(f"  +{ins.address - va:03x}  {ins.mnemonic:8}{ops}{note}")
     return lines
 
 
