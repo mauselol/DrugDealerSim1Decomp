@@ -10,7 +10,14 @@ public:
     int32 serializedFloatsObjects;                              // 0x104
     uint8 unknown_108[0x20];
     uint32 allocated;                                           // 0x128
-    uint8 unknown_12c[0x39];
+    uint8 unknown_12c[0x20];
+    float atmosphereSunReflections;                             // 0x14c
+    float sunPower;                                             // 0x150
+    float starsIntensity;                                       // 0x154
+    float rainValue;                                            // 0x158
+    float cloudsLevel;                                          // 0x15c
+    float sunRaysAngle;                                         // 0x160
+    uint8 unknown_164[0x1];
     bool fogState;                                              // 0x165
     uint8 unknown_166[0x6];
     bool sunVisibility;                                         // 0x16c
@@ -23,6 +30,12 @@ static_assert(offsetof(UWTACFactorsComponent, factorFloats) == 0xf0, "layout");
 static_assert(offsetof(UWTACFactorsComponent, saveT1) == 0x100, "layout");
 static_assert(offsetof(UWTACFactorsComponent, serializedFloatsObjects) == 0x104, "layout");
 static_assert(offsetof(UWTACFactorsComponent, allocated) == 0x128, "layout");
+static_assert(offsetof(UWTACFactorsComponent, atmosphereSunReflections) == 0x14c, "layout");
+static_assert(offsetof(UWTACFactorsComponent, sunPower) == 0x150, "layout");
+static_assert(offsetof(UWTACFactorsComponent, starsIntensity) == 0x154, "layout");
+static_assert(offsetof(UWTACFactorsComponent, rainValue) == 0x158, "layout");
+static_assert(offsetof(UWTACFactorsComponent, cloudsLevel) == 0x15c, "layout");
+static_assert(offsetof(UWTACFactorsComponent, sunRaysAngle) == 0x160, "layout");
 static_assert(offsetof(UWTACFactorsComponent, fogState) == 0x165, "layout");
 static_assert(offsetof(UWTACFactorsComponent, sunVisibility) == 0x16c, "layout");
 static_assert(sizeof(UWTACFactorsComponent) == 0x170, "layout");
