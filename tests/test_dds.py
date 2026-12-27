@@ -634,6 +634,40 @@ class Checker(unittest.TestCase):
         self.assertEqual(self.texts(narrow, longer), "WRONG TARGET")
         self.assertEqual(self.texts(own, longer), "WRONG TARGET")
 
+    def test_addresses_behind_a_66_prefix_are_checked(self):
+        """capstone gives the wrong size for the address in 'mov word ptr [rip], 1' or 'movdqa xmm0, [rip]'."""
+        va, targets = 0x140001000, {"Small": 0x140002000, "From": 0x140002010, "To": 0x140002020}
+        text = (f"// address: 0x{va:x}\n// name: T\n"
+                + "".join(f"// uses: {n} = 0x{a:x}\n" for n, a in targets.items())
+                + "#include <intrin.h>\nextern short Small;\nextern __m128i From, To;\n"
+                "void T() { Small = 1; To = From; }\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / f"{va:x}.cpp"
+            f.write_text(text, "utf-8")
+            ok, out = dds.compile_file(f, Path(tmp) / "a.obj")
+            self.assertTrue(ok, out)
+            obj = dds.Obj(Path(tmp) / "a.obj")
+            _, start, sec, _, _ = next(s for s in obj.syms.values() if dds.plain(s[0]) == "T" and s[2] > 0)
+            code = bytearray(obj.data(sec)[start:])
+            for off, sym, typ in obj.secs[sec - 1][3]:  # link it, as the game is linked
+                add = int.from_bytes(code[off:off + 4], "little", signed=True)
+                to = targets[dds.plain(obj.syms[sym][0])] + add
+                code[off:off + 4] = (to - (va + off + typ)).to_bytes(4, "little", signed=True)
+            code = bytes(code)
+            self.assertIn(bytes.fromhex("668905"), code)
+            self.assertIn(bytes.fromhex("660f6f05"), code)
+            # The fingerprint as tools/make_functions.py makes it.
+            funcs = {va: {"size": str(len(code)), "name": "",
+                          "sha256": dds.masked_hash(code, dds.address_fields(code, va))}}
+            game = self.fake_game(va, code, [])
+            for mode in (game, None):
+                self.assertEqual(dds.check_file(f, funcs, mode).status, "MATCH")
+            for name, address in targets.items():
+                f.write_text(text.replace(f"0x{address:x}", f"0x{address + 0x100:x}"), "utf-8")
+                self.assertEqual(dds.check_file(f, funcs, game).status, "WRONG TARGET", name)
+        # mov word ptr [rip + 0x100], 1: a number follows the address.
+        self.assertEqual(dds.address_fields(bytes.fromhex("66c705000100000100"), va), {3: va + 9 + 0x100})
+
     def test_review_of_a_pull_request(self):
         sys.path.insert(0, str(ROOT / "tools"))
         import review_pr
