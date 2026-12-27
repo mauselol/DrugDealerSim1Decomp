@@ -42,3 +42,5 @@
     void StoreInSaveSpace(int32 index, float value);
     float GetFromSaveSpace(int32 index);
     float GetSunLigthPower();
+    void EndRain();
+    float GetAnyTimeCloudsLevel(int32 index, float hour);

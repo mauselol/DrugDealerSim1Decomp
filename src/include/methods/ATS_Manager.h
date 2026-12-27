@@ -10,3 +10,5 @@
     float GetConnectionMeterRate(int32 connectionIndex);
     int32 GetEntrenceInnerIndexByActor(class ATS_TunnelEntrence* const& entranceActor);
     void LogRaidAction(float timestamp, int32 typeIndex, int32 indexA, int32 indexB, float adtValue);
+    void GlobalRaidStart(int32 entranceIndex, int32 raidLevel, float raidTime);
+    void StartDEARaid(int32 entranceIndex, int32 seekDeep, float raidTime);

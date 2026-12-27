@@ -8,3 +8,4 @@
     float GetValueByHour(float hour, bool interpolate);
     void ClassInit();
     int32 GetNextIndex(int32 index, int32 step);
+    void StartCommitSession(float startTime);
