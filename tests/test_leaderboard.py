@@ -1,0 +1,155 @@
+"""The leaderboard must credit the right people and publish nothing private.
+
+Uses small repositories of its own, so it does not depend on what is solved here.
+"""
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import make_leaderboard as board  # noqa: E402
+
+ALICE = ("Alice A", "1+Alice@users.noreply.github.com")
+BOB = ("Bob B", "bob@users.noreply.github.com")
+MAINTAINER = ("Maintainer", "2+boss@users.noreply.github.com")
+
+
+class Repo:
+    def __init__(self, path, sizes):
+        self.path = Path(path)
+        self.path.mkdir()
+        self.git("init", "-q")
+        self.git("symbolic-ref", "HEAD", "refs/heads/main")
+        rows = "".join(f"0x{a},{size},x,{name},game\n" for a, (size, name) in sizes.items())
+        self.write("functions.csv", "address,size,sha256,name,kind\n" + rows + "0xfff,7,x,,glue\n")
+        self.commit(MAINTAINER, "start")
+
+    def git(self, *args, who=MAINTAINER):
+        env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
+               "GIT_AUTHOR_NAME": who[0], "GIT_AUTHOR_EMAIL": who[1],
+               "GIT_COMMITTER_NAME": who[0], "GIT_COMMITTER_EMAIL": who[1]}
+        subprocess.run(["git", "-C", str(self.path), *args], check=True, capture_output=True, env=env)
+
+    def write(self, name, text):
+        f = self.path / name
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(text, "utf-8")
+
+    def commit(self, who, message="change"):
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", message, who=who)
+
+    def solve(self, addr, who, text=None):
+        self.write(f"src/game/{addr}.cpp", text or f"// {addr}\n")
+        self.commit(who)
+
+    def merge(self, branch):
+        self.git("merge", "-q", "--no-ff", "-m", "merge", branch)
+
+    def credits(self):
+        return {f["address"]: f["who"][1] for f in board.solved(self.path)[0]}
+
+
+class Leaderboard(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.repo = Repo(self.tmp / "repo", {a: (size, "") for a, size in
+                                             [("a1", 10), ("a2", 20), ("a3", 30), ("a4", 40)]})
+
+    def test_the_adder_gets_the_credit_not_the_merger_or_a_later_editor(self):
+        r = self.repo
+        r.git("checkout", "-q", "-b", "pr")
+        r.solve("a1", ALICE)
+        r.solve("a1", BOB, "// edited\n")
+        r.git("checkout", "-q", "main")
+        r.merge("pr")
+        r.solve("a1", MAINTAINER, "// edited again\n")
+        self.assertEqual(r.credits(), {"a1": "Alice"})
+
+    def test_only_main_counts(self):
+        self.repo.git("checkout", "-q", "-b", "pr")
+        self.repo.solve("a1", ALICE)
+        self.assertEqual(self.repo.credits(), {})
+
+    def test_first_merged_keeps_a_function_solved_twice(self):
+        r = self.repo
+        r.git("branch", "second")
+        r.git("checkout", "-q", "-b", "first")
+        r.solve("a1", ALICE)
+        r.git("checkout", "-q", "second")
+        r.solve("a1", BOB)
+        r.git("checkout", "-q", "main")
+        r.merge("first")
+        r.git("merge", "-q", "--no-ff", "-X", "theirs", "-m", "merge", "second")
+        self.assertEqual(r.credits(), {"a1": "Alice"})
+
+    def test_a_re_add_and_a_rename_start_again(self):
+        r = self.repo
+        r.solve("a1", ALICE)
+        r.solve("a2", ALICE)
+        (r.path / "src/game/a1.cpp").unlink()
+        r.commit(MAINTAINER)
+        r.solve("a1", BOB)
+        r.git("mv", "src/game/a2.cpp", "src/game/a3.cpp")
+        r.commit(BOB)
+        self.assertEqual(r.credits(), {"a1": "bob", "a3": "bob"})
+
+    def test_names_are_escaped_and_no_address_gets_out(self):
+        r = Repo(self.tmp / "hostile", {"a1": (10, "<script>alert(1)</script>"), "a2": (20, "@NOTE@")})
+        r.solve("a1", ('A"&\'B', "private.person@example.com"))
+        r.solve("a2", ("leak@example.com", "leak@example.com"))
+        out = board.build(r.path, self.tmp / "out")[0].read_text("utf-8")
+        self.assertIn("A&quot;&amp;&#x27;B", out)
+        self.assertIn("&lt;script&gt;", out)
+        self.assertNotIn("<script", out)
+        self.assertNotIn("example.com", out)
+        self.assertNotIn("users.noreply", out)
+        self.assertIn("Anonymous", out)
+        self.assertNotIn("<script>", board.who("<script>", None))
+
+    def test_identity(self):
+        self.assertEqual(board.person(*ALICE), (("github", "alice"), "Alice", "Alice"))
+        self.assertEqual(board.person(*BOB)[2], "bob")
+        for name in ("-x", "x-", "a--b", "a_b", "x" * 40, 'a"b', "name[bot]"):
+            self.assertIsNone(board.person("N", f"{name}@users.noreply.github.com")[2], name)
+        self.assertEqual(board.person("N\u202e", "n@example.com"), (("name", "N"), "N", None))
+
+    def test_usernames_group_without_case_and_ties_share_a_rank(self):
+        r = self.repo
+        r.solve("a1", ALICE)
+        r.solve("a3", ("x", "alice@users.noreply.github.com"))
+        r.solve("a4", BOB)          # 40 bytes like Alice, but in one function
+        functions = board.solved(r.path)[0]
+        self.assertEqual([(x[0], x[2], x[3], x[4]) for x in board.ranking(functions)],
+                         [(1, "alice", 2, 40), (2, "bob", 1, 40)])
+        who = lambda user, size: {"who": (user, user, None), "size": size, "order": 0, "address": user}
+        self.assertEqual([x[0] for x in board.ranking([who("a", 5), who("b", 5), who("c", 1)])], [1, 1, 3])
+
+    def test_shallow_clone_fetches_the_history_or_fails(self):
+        self.repo.solve("a1", ALICE)
+        self.repo.solve("a1", BOB, "// edited\n")
+        url = self.repo.path.as_uri()
+        for name in ("fetches", "stuck"):
+            subprocess.run(["git", "clone", "-q", "--depth", "1", url, str(self.tmp / name)],
+                           check=True, capture_output=True)
+        self.assertEqual({f["who"][1] for f in board.solved(self.tmp / "fetches")[0]}, {"Alice"})
+        subprocess.run(["git", "-C", str(self.tmp / "stuck"), "remote", "set-url", "origin",
+                        (self.tmp / "gone").as_uri()], check=True)
+        with self.assertRaisesRegex(SystemExit, "shallow"):
+            board.solved(self.tmp / "stuck")
+
+    def test_an_empty_project_still_builds(self):
+        out = board.build(self.repo.path, self.tmp / "out")[0].read_text("utf-8")
+        self.assertIn("0 of 4", out)
+        self.assertIn("Nothing solved yet.", out)
+
+
+if __name__ == "__main__":
+    unittest.main()
