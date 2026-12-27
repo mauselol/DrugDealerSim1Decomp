@@ -4,3 +4,4 @@
     float GetBobbyPinAngle();
     float GetBobbyPinHealth();
     float GetCurrentResistance();
+    void ResetPuzzle(bool generateNew);

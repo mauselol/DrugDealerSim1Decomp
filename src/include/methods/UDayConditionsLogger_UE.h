@@ -6,3 +6,4 @@
     void SetValueByHour(float hour, float value);
     void SetValueByIndex(int32 index, float value);
     float GetValueByHour(float hour, bool interpolate);
+    void ClassInit();

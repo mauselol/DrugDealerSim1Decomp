@@ -5,3 +5,4 @@
     void DeepCopyBrainFuncs(class UEB_BrainFunctions* source);
     void DeepCopyPhysical(class UEB_Physical* source);
     void DeepCopySpirit(class UEB_Spirit* source);
+    void DeepCopyBaseF(class UEB_BaseFactors* source);
