@@ -1,1 +1,2 @@
 // Methods of AHumanoidActor, declared here as people solve them. Included inside the class.
+void SetTestInt(int32 newVal);
