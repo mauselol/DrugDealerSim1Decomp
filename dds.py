@@ -453,8 +453,9 @@ def check_types():
     """All the class headers together must compile, also the ones no solved file uses yet."""
     with tempfile.TemporaryDirectory() as tmp:
         src = Path(tmp) / "all_types.cpp"
-        src.write_text("".join(f'#include "types/{p.name}"\n' for p in sorted((SRC / "include/types").glob("*.h"))),
-                       "utf-8")
+        headers = sorted((SRC / "include/types").glob("*.h"))
+        includes = "".join(f'#include "types/{p.name}"\n' for p in headers)
+        src.write_text(includes * 2, "utf-8")
         ok, out = compile_file(src, Path(tmp) / "a.obj")
     return None if ok else out
 
