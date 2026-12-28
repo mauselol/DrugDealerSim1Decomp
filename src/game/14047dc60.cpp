@@ -1,13 +1,20 @@
 // address: 0x14047dc60
 // name: ATS_Manager::IsUpgradeBoughtInConn
-// attempt: 24 of 302 bytes right, 52 of 78 instructions match
-// uses: DestroyIntSetElements = 0x140465c10
+// uses: DestroySetElements = 0x140465c10
 // uses: ATS_Manager::GetUpgradeByIndex = 0x14047ad80
 // uses: ATS_Manager::HasUpgradeByIndex = 0x14047b390
 // uses: FMemoryFree = 0x1404ec100
 #include "types/ATS_Manager.h"
 
-struct FSetElementId { int32 Index; };
+namespace
+{
+struct FSetElementId
+{
+    int32 Index;
+    FSetElementId() {}
+    FSetElementId(int32 i) : Index(i) {}
+};
+}
 
 struct IntSetElement
 {
@@ -26,7 +33,7 @@ struct IntSet
     int32 HashSize;
 };
 
-void DestroyIntSetElements(IntSet* set);
+void DestroySetElements(IntSet* set);
 void FMemoryFree(void* ptr);
 
 static inline FSetElementId FindConnection(const IntSet& set, const int32& index)
@@ -45,7 +52,7 @@ static inline FSetElementId FindConnection(const IntSet& set, const int32& index
             id = element.HashNextId;
         }
     }
-    return {-1};
+    return FSetElementId(-1);
 }
 
 static inline bool UsesConnection(const FTS_ConnectionWorkUpgrade& upgrade, const int32& connectionIndex)
@@ -66,7 +73,7 @@ bool ATS_Manager::IsUpgradeBoughtInConn(int32 connectionIndex, int32 upgradeInde
     IntSet& connections = *reinterpret_cast<IntSet*>(upgrade.WorkingInConnections_raw);
     connections.HashSize = 0;
     if (connections.Hash) FMemoryFree(connections.Hash);
-    DestroyIntSetElements(&connections);
+    DestroySetElements(&connections);
     if (upgrade.UpgradeName.Text.Data) FMemoryFree(upgrade.UpgradeName.Text.Data);
     return bought;
 }

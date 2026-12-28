@@ -56,3 +56,30 @@ on a local, and `inline` on a small `static` function.
 
 The questions behind several of these come from the MIT-licensed
 [open-decomp-library](https://github.com/chaosen3/open-decomp-library); the results here are our own.
+
+## TMap and TSet
+
+Write them as Unreal does, inside `namespace { }` (member functions elsewhere are refused by `check`).
+
+```cpp
+struct FSetElementId
+{
+    int32 Index;
+    __forceinline FSetElementId() {}                 // the constructors matter
+    __forceinline FSetElementId(int32 i) : Index(i) {}
+    __forceinline bool IsValidId() const { return Index != -1; }
+};
+// in the set: FindId(key) returns FSetElementId by value
+if (Elements.Num - NumFreeIndices)
+    for (FSetElementId id = Hash.GetAllocation()[h & (HashSize - 1)]; id.IsValidId(); id = Elements.Data[id.Index].HashNextId)
+        if (Elements.Data[id.Index].Key == key) return id;
+return FSetElementId(-1);
+// Contains(key): FindId(key).IsValidId(). Find: element pointer or 0. map[key]: Find(key)->Value, no null test.
+```
+
+- The constructors alone turned `ATS_Manager::IsUpgradeBoughtInConn` from 52/78 instructions into `MATCH`.
+- `Hash` is its own struct (`int32 Inline[2]; FSetElementId* Secondary;`) with a `GetAllocation()` member.
+- A map element is `{ struct { K Key; V Value; } Pair; FSetElementId HashNextId; int32 HashIndex; }`: with an
+  `FString` in the pair, `HashNextId` is at 0x18, not 0x14.
+- An `FString` copied out of a map and kept in registers: copy it, then move it into the key with a move
+  constructor that assigns `Data`, `Num`, `Max` one by one (a whole `Text = other.Text` gives `movaps`).
