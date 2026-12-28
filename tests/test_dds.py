@@ -430,6 +430,7 @@ class Checker(unittest.TestCase):
         out = io.StringIO()
         with mock.patch.object(dds, "find_source", return_value=Path("fake.cpp")), \
                 mock.patch.object(dds, "lint_headers", return_value=[]), \
+                mock.patch.object(dds, "attempts_dir", return_value=Path("no-attempts")), \
                 mock.patch.object(dds, "functions", return_value=funcs), \
                 mock.patch.object(dds, "load_game"), \
                 mock.patch.object(dds, "check_file", return_value=r), \
@@ -598,6 +599,7 @@ class Checker(unittest.TestCase):
         files = [dds.SRC / "game" / f"{a}.cpp" for a in (SIMPLE, CALLS)]
         out = io.StringIO()
         with mock.patch.object(dds, "solved_files", return_value=files), redirect_stdout(out), \
+                mock.patch.object(dds, "attempts_dir", return_value=Path("no-attempts")), \
                 mock.patch.object(dds, "check_file", side_effect=lambda p, *_: results[files.index(p)]):
             self.assertEqual(dds.cmd_verify(mock.Mock(ci=True)), 1)
         self.assertIn("0x1 is B here but A elsewhere", out.getvalue())

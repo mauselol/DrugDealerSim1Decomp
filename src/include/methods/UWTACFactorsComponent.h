@@ -19,3 +19,4 @@
     float GetFactorFloatData(int32 index);
     void SetRainState(bool state);
     bool NeedsReinitialization();
+    void SetFactorFloatData(int32 index, float value);
