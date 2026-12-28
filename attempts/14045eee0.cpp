@@ -1,6 +1,6 @@
 // address: 0x14045eee0
 // name: Unknown_14045eee0
-// attempt: 45 of 168 bytes right, 8 of 41 instructions match
+// attempt: 46 of 168 bytes right, 12 of 41 instructions match
 // A constructor of an unknown class: vtable 0x141fa36d8, same base call and flag clear as Unknown_14045e5a0.
 // uses: Unknown_141174200 = 0x141174200
 // uses: VTable_141fa36d8 = 0x141fa36d8
@@ -41,8 +41,7 @@ static inline void Assign(TArray<void*>& to, const TArray<void*>& from)
 void* Unknown_14045eee0(void* self)
 {
     uint8* p = (uint8*)self;
-    FPair emptyPair;
-    TArray<void*> emptyList;
+    struct { FPair Pair; TArray<void*> List; } empty;
     Unknown_141174200(self);
     p[0x34] &= 0xfd;
     *(void**)p = &VTable_141fa36d8;
@@ -58,12 +57,12 @@ void* Unknown_14045eee0(void* self)
     FPair& pair = *(FPair*)(p + 0x358);
     pair.A = 0;
     pair.B = 0;
-    emptyPair.A = 0;
-    emptyPair.B = 0;
-    Assign(pair, emptyPair);
-    emptyList.Data = 0;
-    emptyList.Num = 0;
-    emptyList.Max = 0;
-    Assign(list, emptyList);
+    empty.Pair.A = 0;
+    empty.Pair.B = 0;
+    Assign(pair, empty.Pair);
+    empty.List.Data = 0;
+    empty.List.Num = 0;
+    empty.List.Max = 0;
+    Assign(list, empty.List);
     return p;
 }
