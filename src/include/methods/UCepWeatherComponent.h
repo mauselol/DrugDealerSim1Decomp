@@ -5,3 +5,4 @@
     int32 YearDay();
     void init();
     void InitIfReady();
+    float Unknown_140478580(int32 day, int32 type, float progress);
