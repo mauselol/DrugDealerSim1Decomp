@@ -9,3 +9,4 @@
     void Unknown_14047e110(class UDayConditionsLogger_UE* logger, class UDayConditionsLogger_UE* nextLogger, int32 column, int32 index);
     void RecoverDataSnapshot();
     void SaveDataSnapshot();
+    void Unknown_14048e7d0(int32 day);
