@@ -6,3 +6,5 @@
     float GetUpgradeCost(int32 level);
     float GetLevelPrice(int32 level);
     int32 NextUpgradeLevel();
+    bool IsAvailable();
+    bool IsAvailableForUpgrade();

@@ -10,3 +10,5 @@
     void ReInitWTAC();
     void WTACStoreInSaveSpace();
     bool ValidateWorld();
+    bool OptSystemOperational();
+    void WTACRecover();
