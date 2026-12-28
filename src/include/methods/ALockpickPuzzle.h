@@ -9,3 +9,4 @@
     float GetDifficultyMeta(int32 metaIndex);
     bool IsScrewDriverInUnlockZone();
     void PushMouseInput(float delta);
+    void RandomizeShake();
