@@ -2,3 +2,4 @@
     int32 GetDataIndex();
     void SetManagerIndex(int32 index);
     bool NeedStartManage();
+    TArray<class ATS_TunnelEntrence*> GetAvailableDestinations();
