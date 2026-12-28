@@ -27,3 +27,4 @@
     bool IsUpgradeVisibleInConn(int32 connectionIndex, int32 upgradeIndex);
     int32 AddMoneyToConnection(int32 connectionIndex, float amount);
     bool IsUpgradeAvailableForConn(int32 connectionIndex, int32 upgradeIndex);
+    void PrintEntData();
