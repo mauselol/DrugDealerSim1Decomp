@@ -1,6 +1,5 @@
 // address: 0x1404745f0
 // name: sub_1404745f0
-// attempt: 210 of 213 bytes right, 65 of 66 instructions match
 // uses: FreeStringIntMap = 0x14029e4d0
 // uses: Unknown_1402a3f20 = 0x1402a3f20
 #include <intrin.h>
@@ -32,7 +31,6 @@ struct FHashBuckets
 {
     int32 Inline[2];
     int32* Secondary;
-
 };
 
 static inline int32* IfAThenAElseB(int32* a, int32* b)
@@ -58,12 +56,19 @@ static inline int32* GetAllocation(FHashBuckets* hash)
     return IfAThenAElseB(hash->Secondary, (int32*)hash);
 }
 
+struct FSet
+{
+    uint8 unknown_000[0x38];
+    FHashBuckets Hash;
+    int32 HashSize;
+};
+
 void sub_1404745f0(void* map, int32 expected)
 {
-    uint8* raw = (uint8*)map;
+    FSet* set = (FSet*)map;
     FreeStringIntMap(map, expected);
     int32 desired = GetNumberOfHashBuckets(expected);
-    int32& hashSize = *(int32*)(raw + 0x48);
+    int32& hashSize = set->HashSize;
     if (ShouldRehash(expected, hashSize, desired))
     {
         hashSize = desired;
@@ -72,6 +77,6 @@ void sub_1404745f0(void* map, int32 expected)
     else
     {
         for (int32 i = 0, count = hashSize; i < count; ++i)
-            GetAllocation((FHashBuckets*)(raw + 0x38))[i & (hashSize - 1)] = -1;
+            GetAllocation(&set->Hash)[i & (hashSize - 1)] = -1;
     }
 }

@@ -1,6 +1,5 @@
 // address: 0x140467a50
 // name: Unknown_140467a50
-// attempt: 249 of 262 bytes right, 61 of 62 instructions match
 // uses: FMemoryFree = 0x1404ec100
 // uses: Unknown_1402b1ce0 = 0x1402b1ce0
 // uses: sub_1404748d0 = 0x1404748d0
@@ -43,7 +42,8 @@ static inline void Release(void* ptr)
 static inline void Empty(int32*& data, int32& num)
 {
     num = 0;
-    Release(data);
+    if (data)
+        FMemoryFree(data);
 }
 
 Unknown_140467a50_This* Unknown_140467a50(Unknown_140467a50_This* self, int32 flags)
