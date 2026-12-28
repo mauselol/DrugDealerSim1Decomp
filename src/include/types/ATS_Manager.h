@@ -57,7 +57,8 @@ public:
     float DEARaidReportStepProgress;                            // 0x5c8
     uint8 unknown_5cc[0x4];
     TArray<FTS_RaidLog> RaidLog;                                // 0x5d0
-    uint8 unknown_5e0[0x10];
+    double workStartDayFraction;                                // 0x5e0
+    double workEndDayFraction;                                  // 0x5e8
     double lastRecalcDay;                                       // 0x5f0
     float fRDT;                                                 // 0x5f8
     float TempDigDistancePerc;                                  // 0x5fc
@@ -83,6 +84,8 @@ public:
 
 #include "methods/ATS_Manager.h"
 };
+static_assert(offsetof(ATS_Manager, workStartDayFraction) == 0x5e0, "layout");
+static_assert(offsetof(ATS_Manager, workEndDayFraction) == 0x5e8, "layout");
 
 static_assert(offsetof(ATS_Manager, EntrancesIndex_raw) == 0x328, "layout");
 static_assert(offsetof(ATS_Manager, EntDataIndex_raw) == 0x378, "layout");
