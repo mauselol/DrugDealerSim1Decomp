@@ -4,3 +4,5 @@
     void DoBasicEffectTick(class ATriggeredDrugEffect*& effect, float deltaTime);
     void NoticeDrugTook(class ATriggeredDrugEffect* effect, class AActiveSubstance* substance, float mass);
     void ClassInit();
+    void GetTriggeredEffectsByIndex(int32 index, struct FTriggeredEffectSet& effects);
+    void CheckEffectTriggers(struct FTriggeredEffectSet& effects, int32 index);
