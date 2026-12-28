@@ -1,6 +1,6 @@
 // address: 0x140483120
 // name: UHumanoidComponent::NoticeDrugTook
-// attempt: 1509 of 1548 bytes right, 328 of 331 instructions match
+// attempt: 1537 of 1548 bytes right, 329 of 331 instructions match
 // uses: FNameConstruct = 0x1405b4190
 // uses: NewObjectEmptyNameError = 0x140731190
 // uses: StaticConstructObject_Internal = 0x1407462c0
@@ -64,8 +64,9 @@ static __forceinline T* NewSub(void* outer, const wchar_t* nameStr, void* (*stat
 
 static __forceinline void CopyBase(UAbsorbedSubstance* self, UEB_BaseFactors* source)
 {
-    if (!self->takenBase)
-        self->takenBase = NewSub<UEB_BaseFactors>(self, L"TempBaseFactors", EB_BaseFactors_StaticClass);
+    UEB_BaseFactors*& target = self->takenBase;
+    if (!target)
+        target = NewSub<UEB_BaseFactors>(self, L"TempBaseFactors", EB_BaseFactors_StaticClass);
     self->takenBase->Strength = source->Strength;
     self->takenBase->purity = source->purity;
     self->takenBase->Quality = source->Quality;

@@ -1,6 +1,6 @@
 // address: 0x140471650
 // name: ATS_Manager::CreateNewConnection
-// attempt: 221 of 646 bytes right, 93 of 164 instructions match
+// attempt: 229 of 646 bytes right, 133 of 164 instructions match
 // Returns the connection between two entrances, adding one if there is none yet.
 // uses: ATS_Manager::ValidateActorIndex = 0x140493dd0
 // uses: ATS_Manager::TranslateActorToDataIndex = 0x140493300
@@ -19,19 +19,17 @@ void TArray168ResizeGrow(void* arr, int32 prevNum);
 FTS_ConnectionData* CopyConnectionData(FTS_ConnectionData* dst, const FTS_ConnectionData* src);
 void FMemoryFree(void* ptr);
 
-
-
 struct FEntranceCopy
 {
     double xy;
     int32 z;
     FString name;
+    int32 actorIndex;
 };
 
 static inline void CopyEntrance(FEntranceCopy& to, const FTS_EntrenceData& from)
 {
-    to.xy = *(const double*)&from.EntrenaceLoc;
-    to.z = *(const int32*)&from.EntrenaceLoc.Z;
+    *(FVector*)&to = from.EntrenaceLoc;
     FStringCopyConstruct(&to.name, from.EntrenceName);
 }
 
@@ -54,7 +52,6 @@ static inline void InitConnection(FTS_ConnectionData& conn)
     conn.UpgradesLog.Data = 0;
     conn.UpgradesLog.Num = 0;
     conn.UpgradesLog.Max = 0;
-    conn.Done = false;
     conn.RaidedCount = 0;
     conn.LastReportedProgress = 0.0f;
     conn.LastReportedRaidProgress = 0.0f;
@@ -111,11 +108,11 @@ int32 ATS_Manager::CreateNewConnection(int32 indexA, int32 indexB)
     {
         int32 dataA = TranslateActorToDataIndex(indexA);
         int32 dataB = TranslateActorToDataIndex(indexB);
-        FTS_ConnectionData conn;
         FEntranceCopy entranceA;
         CopyEntrance(entranceA, EntrencesData.Data[dataA]);
         FEntranceCopy entranceB;
         CopyEntrance(entranceB, EntrencesData.Data[dataB]);
+        FTS_ConnectionData conn;
         InitConnection(conn);
         conn.CreationTime = GetCurrentGameTime();
         conn.BaseWorkersCount = BaseStartWorkers;
@@ -123,6 +120,7 @@ int32 ATS_Manager::CreateNewConnection(int32 indexA, int32 indexB)
         conn.EntIndexB = indexB;
         conn.TotalDistance = Distance(*(const FVector*)&entranceA, *(const FVector*)&entranceB);
 
+        conn.Done = false;
         index = AddConnection(EntConnections, conn);
         EntConnections.Data[index].ConnectionIndex = index;
         RecalcTunnelsRates();

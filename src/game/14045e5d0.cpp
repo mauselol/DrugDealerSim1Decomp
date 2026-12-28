@@ -1,6 +1,5 @@
 // address: 0x14045e5d0
 // name: sub_14045e5d0
-// attempt: 1345 of 1435 bytes right, 297 of 298 instructions match
 // uses: Unknown_141174200 = 0x141174200
 // uses: VTable_141fa1968 = 0x141fa1968
 // uses: FNameConstruct = 0x1405b4190
@@ -42,8 +41,10 @@ AActiveSubstance* sub_14045e5d0(AActiveSubstance* self)
     ((uint8*)self)[0x34] &= 0xfd;
     *(void**)self = &VTable_141fa1968;
     self->substanceName = FName();
-    self->innerIndex = 0;
-    self->neutralPurityPoint = 0.5f;
+    auto& innerIndex = self->innerIndex;
+    innerIndex = 0;
+    float& neutralPurityPoint = self->neutralPurityPoint;
+    neutralPurityPoint = 0.5f;
     self->goodPurityPoint = 0.85f;
     self->neutralQualityPoint = 0.5f;
     self->goodQualityPoint = 0.85f;

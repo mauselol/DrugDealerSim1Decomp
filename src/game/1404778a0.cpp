@@ -1,6 +1,5 @@
 // address: 0x1404778a0
 // name: Unknown_14047b1a0Class::Unknown_1404778a0
-// attempt: 10 of 413 bytes right, 95 of 128 instructions match
 // uses: Unknown_14047b1a0Class::Unknown_14047b1a0 = 0x14047b1a0
 // uses: sub_140467110 = 0x140467110
 // uses: sub_140466a60 = 0x140466a60
@@ -40,15 +39,15 @@ struct FIndexMap
     uint8 unknown_4c[0x4];
 };
 
-
-void sub_140467110(void* to, void* from);
-void sub_140466a60(void* to, const void* from);
+struct FTriggeredEffectSet;
+void sub_140467110(FTriggeredEffectSet* to, FTriggeredEffectSet* from);
+void sub_140466a60(FTriggeredEffectSet* to, const void* from);
 void FMemoryFree(void* ptr);
 void DestroyEffectSetElements(void* set);
 
-struct Unknown_Set
+struct FTriggeredEffectSet
 {
-    TArray<FIndexPair> Elements;                                // 0x0
+    TArray<uint8> Elements; // Element type is unknown; the set helpers manage the storage.
     uint8 inlineFlags[0x10];                                    // 0x10
     void* secondaryFlags;                                       // 0x20
     int32 NumBits;                                              // 0x28
@@ -59,38 +58,59 @@ struct Unknown_Set
     void* heapHash;                                             // 0x40
     int32 HashSize;                                             // 0x48
     uint8 unknown_4c[0x4];
+
+    __forceinline FTriggeredEffectSet()
+    {
+        Elements.Data = 0;
+        int32& count = Elements.Num;
+        count = 0;
+        Elements.Max = 0;
+        secondaryFlags = 0;
+        NumBits = 0;
+        MaxBits = 0;
+        FirstFreeIndex = -1;
+        NumFreeIndices = 0;
+        heapHash = 0;
+        HashSize = 0;
+    }
+
+    __forceinline FTriggeredEffectSet(FTriggeredEffectSet&& fallback) : FTriggeredEffectSet()
+    {
+        sub_140467110(this, &fallback);
+        if (!fallback.heapHash)
+            inlineHash = fallback.inlineHash;
+        if (heapHash)
+            FMemoryFree(heapHash);
+        heapHash = fallback.heapHash;
+        void*& sourceHash = fallback.heapHash;
+        sourceHash = 0;
+        HashSize = fallback.HashSize;
+    }
+
+    __forceinline FTriggeredEffectSet(const FTriggeredEffectSet& value) : FTriggeredEffectSet()
+    {
+        sub_140466a60(this, &value);
+    }
+
+    __forceinline ~FTriggeredEffectSet()
+    {
+        HashSize = 0;
+        void*& allocation = heapHash;
+        if (allocation)
+            FMemoryFree(allocation);
+        DestroyEffectSetElements(this);
+    }
 };
 
-static __forceinline void Init(Unknown_Set* set)
-{
-    set->Elements.Data = 0;
-    set->Elements.Num = 0;
-    set->Elements.Max = 0;
-    set->secondaryFlags = 0;
-    set->NumBits = 0;
-    set->MaxBits = 0;
-    set->FirstFreeIndex = -1;
-    set->NumFreeIndices = 0;
-    set->heapHash = 0;
-    set->HashSize = 0;
-}
-
-static __forceinline void Destroy(Unknown_Set* set)
-{
-    set->HashSize = 0;
-    if (set->heapHash)
-        FMemoryFree(set->heapHash);
-    DestroyEffectSetElements(set);
-}
 struct Unknown_14047b1a0Class
 {
     FIndexMap rows;                                             // 0x0
     TArray<FIndexMap> columns;                                  // 0x50
     uint8 unknown_60[0x50];
-    TArray<Unknown_Set> values;                                 // 0xb0
+    TArray<FTriggeredEffectSet> values;                                 // 0xb0
 
     bool Unknown_14047b1a0(int32 first, int32 second);
-    Unknown_Set* Unknown_1404778a0(Unknown_Set* result, int32 first, int32 second, Unknown_Set* fallback);
+    FTriggeredEffectSet Unknown_1404778a0(int32 first, int32 second, FTriggeredEffectSet fallback);
 };
 
 static inline const FSetElementId* GetAllocation(const FHashAllocator& hash)
@@ -118,31 +138,10 @@ static inline const FIndexPair* FindPair(const FIndexMap& map, int32 key)
     return 0;
 }
 
-
-// The hidden result pointer and the by-value fallback are written out: a class with constructors and a
-// destructor would emit them as separate functions, which a solved file may not define.
-Unknown_Set* Unknown_14047b1a0Class::Unknown_1404778a0(Unknown_Set* result, int32 first, int32 second,
-                                                       Unknown_Set* fallback)
+FTriggeredEffectSet Unknown_14047b1a0Class::Unknown_1404778a0(int32 first, int32 second, FTriggeredEffectSet fallback)
 {
     if (!Unknown_14047b1a0(first, second))
-    {
-        Init(result);
-        sub_140467110(result, fallback);
-        if (!fallback->heapHash)
-            result->inlineHash = fallback->inlineHash;
-        if (result->heapHash)
-            FMemoryFree(result->heapHash);
-        result->heapHash = fallback->heapHash;
-        fallback->heapHash = 0;
-        result->HashSize = fallback->HashSize;
-    }
-    else
-    {
-        int32 row = FindPair(rows, first)->Value;
-        const Unknown_Set* value = &values.Data[FindPair(columns.Data[row], second)->Value];
-        Init(result);
-        sub_140466a60(result, value);
-    }
-    Destroy(fallback);
-    return result;
+        return fallback;
+    int32 row = FindPair(rows, first)->Value;
+    return values.Data[FindPair(columns.Data[row], second)->Value];
 }
