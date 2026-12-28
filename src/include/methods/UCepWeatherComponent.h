@@ -8,3 +8,4 @@
     float Unknown_140478580(int32 day, int32 type, float progress);
     void Unknown_14047e110(class UDayConditionsLogger_UE* logger, class UDayConditionsLogger_UE* nextLogger, int32 column, int32 index);
     void RecoverDataSnapshot();
+    void SaveDataSnapshot();
