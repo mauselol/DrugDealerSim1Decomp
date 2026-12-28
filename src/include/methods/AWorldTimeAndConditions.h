@@ -59,3 +59,5 @@
     void ReInitLoggers();
     void BeginPlay();
     void Calc();
+    float GetCurrentNigthBrightness();
+    float GetCurrentMoonBrigthness();

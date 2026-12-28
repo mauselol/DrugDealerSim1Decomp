@@ -70,7 +70,12 @@ public:
     class UAirComponent* tempAirProfileB;                       // 0x4b0
     class USeasonAstralComponent* tempSeasonAstralA;            // 0x4b8
     class USeasonAstralComponent* tempSeasonAstralB;            // 0x4c0
-    uint8 unknown_4c8[0x30];
+    TArray<float> cloudSampleHours;                             // 0x4c8
+    TArray<float> cloudSampleLevels;                            // 0x4d8
+    int32 cloudSampleIndex;                                     // 0x4e8
+    int32 cloudSampleLimit;                                     // 0x4ec
+    uint8 unknown_4f0[0x4];
+    float moonPhaseMidpointDistance;                            // 0x4f4
     float* shadowCurveValues;                                   // 0x4f8
     float* shadowCurveTimes;                                    // 0x500
     uint8 unknown_508[0x5];
@@ -141,4 +146,9 @@ static_assert(offsetof(AWorldTimeAndConditions, shadowCurveValues) == 0x4f8, "la
 static_assert(offsetof(AWorldTimeAndConditions, shadowCurveTimes) == 0x500, "layout");
 static_assert(offsetof(AWorldTimeAndConditions, ultraSkyInited) == 0x50d, "layout");
 static_assert(offsetof(AWorldTimeAndConditions, initiationState) == 0x50e, "layout");
+static_assert(offsetof(AWorldTimeAndConditions, moonPhaseMidpointDistance) == 0x4f4, "layout");
+static_assert(offsetof(AWorldTimeAndConditions, cloudSampleHours) == 0x4c8, "layout");
+static_assert(offsetof(AWorldTimeAndConditions, cloudSampleLevels) == 0x4d8, "layout");
+static_assert(offsetof(AWorldTimeAndConditions, cloudSampleIndex) == 0x4e8, "layout");
+static_assert(offsetof(AWorldTimeAndConditions, cloudSampleLimit) == 0x4ec, "layout");
 static_assert(sizeof(AWorldTimeAndConditions) == 0x518, "layout");
