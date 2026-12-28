@@ -1,6 +1,6 @@
 // address: 0x14047ec30
 // name: Unknown_14047ec30
-// attempt: 138 of 650 bytes right, 87 of 132 instructions match
+// attempt: 137 of 650 bytes right, 92 of 132 instructions match
 // Adds the source brain function values, scaled by the factor, onto the target.
 #include "core.h"
 #include "types/ASubstancesAndEffects.h"
@@ -18,7 +18,7 @@ static inline float MergeValue(float source, float current, float factorDefault,
         if (factor > 1.0f)
             scale = sqrtf(sqrtf(factor));
         source *= scale;
-        if (factorDefault != value)
+        if (value != factorDefault)
             factorDefault = value;
         value = source + factorDefault;
         if (clamp == true)

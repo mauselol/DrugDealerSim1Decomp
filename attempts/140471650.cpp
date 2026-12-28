@@ -1,6 +1,6 @@
 // address: 0x140471650
 // name: ATS_Manager::CreateNewConnection
-// attempt: 229 of 646 bytes right, 133 of 164 instructions match
+// attempt: 602 of 646 bytes right, 156 of 164 instructions match
 // Returns the connection between two entrances, adding one if there is none yet.
 // uses: ATS_Manager::ValidateActorIndex = 0x140493dd0
 // uses: ATS_Manager::TranslateActorToDataIndex = 0x140493300
@@ -107,7 +107,7 @@ int32 ATS_Manager::CreateNewConnection(int32 indexA, int32 indexB)
     if (validA == true && validB == true)
     {
         int32 dataA = TranslateActorToDataIndex(indexA);
-        int32 dataB = TranslateActorToDataIndex(indexB);
+        int64 dataB = TranslateActorToDataIndex(indexB);
         FEntranceCopy entranceA;
         CopyEntrance(entranceA, EntrencesData.Data[dataA]);
         FEntranceCopy entranceB;

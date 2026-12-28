@@ -1,6 +1,6 @@
 // address: 0x14045ec20
 // name: Unknown_14045ec20
-// attempt: 31 of 634 bytes right, 37 of 165 instructions match
+// attempt: 35 of 634 bytes right, 37 of 165 instructions match
 // A constructor: base constructor 0x141174200, then two maps and two arrays that are reset in the body.
 // uses: Unknown_141174200 = 0x141174200
 // uses: VTable_141fa30e0 = 0x141fa30e0
@@ -53,9 +53,9 @@ static __forceinline void Init(FMap& m)
     m.Num = 0;
     m.Max = 0;
     m.SecondaryBits = nullptr;
+    m.FirstFreeIndex = -1;
     m.NumBits = 0;
     m.MaxBits = 0;
-    m.FirstFreeIndex = -1;
     m.NumFreeIndices = 0;
     m.Hash = nullptr;
     m.HashSize = 0;
