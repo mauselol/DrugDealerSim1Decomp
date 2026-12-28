@@ -66,3 +66,4 @@
     void PoliceArrestTimeShift();
     float GetAnyTimeCloudsSunFactor(int32 index, float hour);
     void Tick(float deltaTime);
+    void CalcInteraction();
