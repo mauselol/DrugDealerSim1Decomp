@@ -1,6 +1,6 @@
 // address: 0x1404855d0
 // name: AWorldTimeAndConditions::PureInit
-// attempt: 146 of 1614 bytes right, 134 of 348 instructions match
+// attempt: 147 of 1614 bytes right, 144 of 348 instructions match
 // uses: TArrayFloatResizeGrow = 0x1402468e0
 // uses: UCepWeatherComponent::init = 0x140496ec0
 // uses: ATimeProfile::NormalizeTime = 0x1404999d0
@@ -21,7 +21,7 @@
 struct FClassBaseChain { FClassBaseChain** Bases; int32 Depth; };
 class UClass
 {
-public:
+    public:
     uint8 unknown_000[0x30];
     UClass* Super;
     uint8 unknown_038[0x50];
@@ -38,22 +38,22 @@ struct SpawnParameters
 };
 // Own constructors, as in Unreal: a plain struct of floats on the stack would get a /GS cookie.
 namespace {
-struct FVectorValue
-{
-    float X, Y, Z;
-    __forceinline FVectorValue() {}
-    __forceinline operator const FVector&() const { return reinterpret_cast<const FVector&>(*this); }
-};
-struct FRotatorValue
-{
-    float Pitch, Yaw, Roll;
-    __forceinline FRotatorValue() {}
-    __forceinline operator const FRotator&() const { return reinterpret_cast<const FRotator&>(*this); }
-};
+    struct FVectorValue
+    {
+        float X, Y, Z;
+        __forceinline FVectorValue() {}
+        __forceinline operator const FVector&() const { return reinterpret_cast<const FVector&>(*this); }
+    };
+    struct FRotatorValue
+    {
+        float Pitch, Yaw, Roll;
+        __forceinline FRotatorValue() {}
+        __forceinline operator const FRotator&() const { return reinterpret_cast<const FRotator&>(*this); }
+    };
 }
 class USceneComponent
 {
-public:
+    public:
     uint8 unknown_000[0x180];
     float Rotation[4], Translation[4];
     uint8 unknown_1a0[0x20];
@@ -71,24 +71,38 @@ FRotatorValue* QuatRotator(const __m128*, FRotatorValue*);
 void InitSpawnParameters(SpawnParameters*);
 FUObjectBase* SpawnActor(void*, UClass*, const FVector*, const FRotator*, const SpawnParameters&);
 
-static inline void Append(TArray<float>& samples, float value)
+static inline auto samplesResult(TArray<float>& samples)
 {
-    int32 index = samples.Num++;
-    if (samples.Num > samples.Max) TArrayFloatResizeGrow(&samples, index);
+    return samples.Num > samples.Max;
+}
+
+static __forceinline void Append(TArray<float>& samples, float value)
+{
+    size_t index = samples.Num++;
+    if (samplesResult(samples)) TArrayFloatResizeGrow(&samples, index);
     samples.Data[index] = value;
 }
 
 template<class T>
 static __forceinline UClass* ProfileClass(const TSubclassOf<T>& type, UClass* base)
 {
-    for (auto c = type.Class; c; c = c->Super)
-        if (c == base) return type.Class;
+    {
+        auto c = type.Class;
+        if (c)
+        {
+            do
+            {
+                if (c == base) return type.Class;
+                c = c->Super;
+            } while (c);
+        }
+    }
     return nullptr;
 }
 
 template<class T>
 static __forceinline T* SpawnProfile(void* world, UClass* cls, const FVector& location, const FRotator& rotation,
-                                    const SpawnParameters& params, UClass* (*base)())
+const SpawnParameters& params, UClass* (*base)())
 {
     auto actor = SpawnActor(world, cls, &location, &rotation, params);
     if (!actor) return nullptr;
@@ -123,10 +137,17 @@ static inline FRotatorValue Rotation(USceneComponent* root)
 
 void AWorldTimeAndConditions::PureInit()
 {
-    for (int32 i = 0; i < cloudSampleLimit; ++i)
     {
-        Append(cloudSampleHours, 0.f);
-        Append(cloudSampleLevels, -1.f);
+        int32 i = 0;
+        if (i < cloudSampleLimit)
+        {
+            do
+            {
+                ++i;
+                Append(cloudSampleHours, 0.f);
+                Append(cloudSampleLevels, -1.f);
+            } while (i < cloudSampleLimit);
+        }
     }
     shadowCurveValues = (float*)FMemory_Malloc(5 * sizeof(float), 0);
     shadowCurveTimes = (float*)FMemory_Malloc(5 * sizeof(float), 0);
@@ -149,34 +170,38 @@ void AWorldTimeAndConditions::PureInit()
     params.CollisionHandling = 1;
     actorLocation = Location(RootComponent);
     actorRotation = Rotation(RootComponent);
-    if (debugMode == true)
+    if (debugMode)
     {
         timeProfileInstance = SpawnProfile<ATimeProfile>(world, sub_1404a7190(), actorLocation, actorRotation, params, sub_1404a7190);
         timeProfileInstance->iTimeMultiplier = debTimeSpeed;
-        ultraSkyInited = false;
-        timeProfileInstance->iDay = debDay;
+
         timeProfileInstance->iHour = debHour;
+        timeProfileInstance->iDay = debDay;
         timeProfileInstance->iMinute = debMinute;
+
+        ultraSkyInited = false;
         timeProfileInstance->iSec = 0.f;
         timeProfileInstance->NormalizeTime();
     }
     else if (!timeProfileInstance)
     {
         auto cls = myTimeProfile.Class && ProfileClass(myTimeProfile, sub_1404a7190())
-            ? ProfileClass(myTimeProfile, sub_1404a7190()) : sub_1404a7190();
+        ? ProfileClass(myTimeProfile, sub_1404a7190()) : sub_1404a7190();
         timeProfileInstance = SpawnProfile<ATimeProfile>(world, cls, actorLocation, actorRotation, params, sub_1404a7190);
     }
     timeProfileInstance->instanceTime = 0.f;
     if (!sunBaseInstance)
     {
         auto cls = sunAstralProfile.Class && ProfileClass(sunAstralProfile, sub_14049aa30())
-            ? ProfileClass(sunAstralProfile, sub_14049aa30()) : sub_14049aa30();
+        ? ProfileClass(sunAstralProfile, sub_14049aa30()) : sub_14049aa30();
         sunBaseInstance = SpawnProfile<AAstralProfile>(world, cls, actorLocation, actorRotation, params, sub_14049aa30);
     }
-    if (!moonInstance && moonAstralProfile.Class && ProfileClass(moonAstralProfile, sub_14049aa30()))
+    if (!moonInstance)
     {
-        auto cls = ProfileClass(moonAstralProfile, sub_14049aa30());
-        moonInstance = SpawnProfile<AAstralProfile>(world, cls, actorLocation, actorRotation, params, sub_14049aa30);
+        if (moonAstralProfile.Class && ProfileClass(moonAstralProfile, sub_14049aa30()))
+        {
+            moonInstance = SpawnProfile<AAstralProfile>(world, (ProfileClass(moonAstralProfile, sub_14049aa30())), actorLocation, actorRotation, params, sub_14049aa30);
+        }
     }
     if (!disableWeatherSystem)
     {

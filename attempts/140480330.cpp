@@ -1,6 +1,6 @@
 // address: 0x140480330
 // name: Unknown_140480330
-// attempt: 106 of 938 bytes right, 83 of 190 instructions match
+// attempt: 151 of 938 bytes right, 85 of 190 instructions match
 // The name is ours, from another solved file, not the game's.
 
 #include "types/ASubstancesAndEffects.h"
@@ -10,7 +10,7 @@
 extern "C" float sqrtf(float);
 
 static inline float MergeValue(float current, float source, float defaultValue, const float& minValue, const float& maxValue,
-                               float factor, bool clamp)
+float factor, bool clamp)
 {
     float scale = factor;
     if (source != defaultValue) {
@@ -19,7 +19,8 @@ static inline float MergeValue(float current, float source, float defaultValue, 
         source *= scale;
         if (defaultValue != current)
             defaultValue = current;
-        current = source + defaultValue;
+        auto defaultValueValue = source + defaultValue;
+        current = defaultValueValue;
         if (clamp == true) {
             current = current > minValue ? current : minValue;
             current = current < maxValue ? current : maxValue;
@@ -31,15 +32,16 @@ static inline float MergeValue(float current, float source, float defaultValue, 
 void Unknown_140480330(UEB_Spirit** target, UEB_Spirit* source, ASubstancesAndEffects* sae, float factor, bool clamp)
 {
     (*target)->Afraid = MergeValue((*target)->Afraid, source->Afraid, sae->FactorDefaults->Spirit->Afraid, sae->MinValues->Spirit->Afraid,
-        sae->MaxValues->Spirit->Afraid, factor, clamp);
+    sae->MaxValues->Spirit->Afraid, factor, clamp);
     (*target)->Agrresive = MergeValue((*target)->Agrresive, source->Agrresive, sae->FactorDefaults->Spirit->Agrresive, sae->MinValues->Spirit->Agrresive,
-        sae->MaxValues->Spirit->Agrresive, factor, clamp);
+    sae->MaxValues->Spirit->Agrresive, factor, clamp);
     (*target)->Sad = MergeValue((*target)->Sad, source->Sad, sae->FactorDefaults->Spirit->Sad, sae->MinValues->Spirit->Sad,
-        sae->MaxValues->Spirit->Sad, factor, clamp);
+    sae->MaxValues->Spirit->Sad, factor, clamp);
+    auto maxValuesValue = sae->MaxValues;
     (*target)->Happy = MergeValue((*target)->Happy, source->Happy, sae->FactorDefaults->Spirit->Happy, sae->MinValues->Spirit->Happy,
-        sae->MaxValues->Spirit->Happy, factor, clamp);
+    sae->MaxValues->Spirit->Happy, factor, clamp);
     (*target)->Calm = MergeValue((*target)->Calm, source->Calm, sae->FactorDefaults->Spirit->Calm, sae->MinValues->Spirit->Calm,
-        sae->MaxValues->Spirit->Calm, factor, clamp);
+    sae->MaxValues->Spirit->Calm, factor, clamp);
     (*target)->Enraged = MergeValue((*target)->Enraged, source->Enraged, sae->FactorDefaults->Spirit->Enraged, sae->MinValues->Spirit->Enraged,
-        sae->MaxValues->Spirit->Enraged, factor, clamp);
+    sae->MaxValues->Spirit->Enraged, factor, clamp);
 }

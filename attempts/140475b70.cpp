@@ -1,6 +1,6 @@
 // address: 0x140475b70
 // name: ATS_Manager::GetAvailableDigDestinations
-// attempt: 44 of 841 bytes right, 53 of 188 instructions match
+// attempt: 95 of 841 bytes right, 64 of 188 instructions match
 // uses: ATS_Manager::ValidateActorIndex = 0x140493dd0
 // uses: ATS_Manager::TranslateActorToDataIndex = 0x140493300
 // uses: FStringCopyConstruct = 0x14024f5d0
@@ -25,12 +25,12 @@ extern "C" void* FMemoryMove(void* dest, const void* source, uint64 size);
 
 static __forceinline void AddDestination(TArray<FTS_AvailableDestinations>& list, int32 start, int32 end, float length)
 {
-    uint32 index = list.Num++;
+    int32 index = list.Num++;
     if (list.Num > list.Max)
         TArray12ResizeGrow(reinterpret_cast<TArray<FElem12>*>(&list), index);
+    list.Data[index].EndEntrenceIndex = end;
     list.Data[index].StartEntrenceIndex = start;
     list.Data[index].TunnelLength = length;
-    list.Data[index].EndEntrenceIndex = end;
 }
 
 static __forceinline int32 FindConnection(const TArray<FTS_ConnectionData>& connections, int32 indexA, int32 indexB)
@@ -40,8 +40,8 @@ static __forceinline int32 FindConnection(const TArray<FTS_ConnectionData>& conn
     for (const FTS_ConnectionData& connection : connections)
     {
         if ((connection.EntIndexA == indexA && connection.EntIndexB == indexB) ||
-            (connection.EntIndexB == indexA && connection.EntIndexA == indexB))
-            return connection.ConnectionIndex;
+        (connection.EntIndexB == indexA && connection.EntIndexA == indexB))
+        return connection.ConnectionIndex;
     }
     return -1;
 }
@@ -62,24 +62,34 @@ bool ATS_Manager::GetAvailableDigDestinations(int32 actorIndex, TArray<FTS_Avail
     if (dataIndex >= EntrencesData.Num)
         return false;
 
-    FVector startLocation = EntrencesData.Data[dataIndex].EntrenaceLoc;
     FString startName;
+
+    TArray<FTS_AvailableDestinations> found;
+
+    found.Max = 0;
+    FVector startLocation = EntrencesData.Data[dataIndex].EntrenaceLoc;
+
     FStringCopyConstruct(&startName, EntrencesData.Data[dataIndex].EntrenceName);
     int32 count = 0;
-    TArray<FTS_AvailableDestinations> found;
+
     found.Data = 0;
     found.Num = 0;
-    found.Max = 0;
-    for (int32 i = 0; i < EntrencesData.Num; ++i)
+
+    for (int32 i = 0; !(i >= EntrencesData.Num); ++i)
     {
         FVector location = EntrencesData.Data[i].EntrenaceLoc;
         FString name;
-        FStringCopyConstruct(&name, EntrencesData.Data[i].EntrenceName);
-        int32 otherIndex = EntrencesData.Data[i].EntranceActorIndex;
-        if (i != dataIndex && FindConnection(EntConnections, actorIndex, otherIndex) == -1)
+        auto iValue = EntrencesData.Data[i];
+        FStringCopyConstruct(&name, iValue.EntrenceName);
+        int64 otherIndex = EntrencesData.Data[i].EntranceActorIndex;
+        if (i != dataIndex)
         {
-            AddDestination(found, actorIndex, otherIndex, Distance(location, startLocation));
-            ++count;
+            if (FindConnection(EntConnections, actorIndex, otherIndex) == -1)
+            {
+                auto& iValue3 = EntrencesData.Data[i];
+                AddDestination(found, actorIndex, otherIndex, Distance((iValue3.EntrenaceLoc), startLocation));
+                ++count;
+            }
         }
         if (name.Text.Data)
             FMemoryFree(name.Text.Data);
@@ -90,15 +100,15 @@ bool ATS_Manager::GetAvailableDigDestinations(int32 actorIndex, TArray<FTS_Avail
     {
         if (&destinations != &found)
         {
-            int32 previousMax = destinations.Max;
             destinations.Num = found.Num;
-            if (found.Num || previousMax)
+            int32 previousMax = destinations.Max;
+            if (!(found.Num || previousMax))
+                destinations.Max = found.Num;
+            else
             {
                 TArray12ResizeForCopy(reinterpret_cast<TArray<FElem12>*>(&destinations), found.Num, previousMax);
                 FMemoryMove(destinations.Data, found.Data, (uint64)((int64)found.Num * 12));
             }
-            else
-                destinations.Max = found.Num;
         }
         result = true;
     }

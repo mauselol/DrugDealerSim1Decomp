@@ -1,6 +1,6 @@
 // address: 0x140467770
 // name: Unknown_140467770_Type::Unknown_140467770
-// attempt: 196 of 211 bytes right, 45 of 60 instructions match
+// attempt: 203 of 211 bytes right, 59 of 60 instructions match
 // uses: TArray2CResizeForCopy = 0x14048b6a0
 #include "core.h"
 
@@ -21,7 +21,9 @@ static inline void CopyElements(FElem2C* dest, const FElem2C* source, int32 coun
     {
         dest->Id = source->Id;
         dest->A = source->A;
-        dest->B = source->B;
+        auto bValue = source->B;
+        dest->B = bValue;
+
         dest->C = source->C;
         dest->Flag = source->Flag;
         ++dest;

@@ -1,6 +1,6 @@
 // address: 0x1404959e0
 // name: UShiroBlueprint::calculateSky
-// attempt: 164 of 937 bytes right, 88 of 206 instructions match
+// attempt: 328 of 937 bytes right, 107 of 206 instructions match
 // uses: Unknown_1404990e0 = 0x1404990e0
 // uses: FrictionCurve = 0x140495d90
 // uses: Lerp = 0x140495e80
@@ -36,58 +36,92 @@ static inline float Fraction(int32 from, int32 to, int32 value)
 static inline float SeasonFraction(int32 value)
 {
     float result = 0.0f;
-    if (value > 22) result = Fraction(22, 44, value);
-    else if (value < 22) result = Fraction(0, 22, value);
-    else if (value == 22) result = 1.0f;
+    if (!(!(value <= 22)))
+    {
+        if (value < 22)
+            result = Fraction(0, 22, value);
+        else
+        {
+            auto valueValue = value == 22;
+            if (valueValue) result = 1.0f;
+        }
+    }
+    else
+        result = Fraction(22, 44, value);
     return result;
 }
 
-void UShiroBlueprint::calculateSky(int32 day, int32 hour, int32 minute, bool& outIsDay, float& outSunAngle,
-                                   float& outTwilight, float& outIntensity, bool& outFlag, float& outMicroseconds)
+static inline auto timeResult(float time, float dawn, float dusk)
 {
-    outFlag = false;
+    return time >= dawn && time <= dusk;
+}
+
+static inline auto dayResult(int32 day)
+{
+    return day % 44;
+}
+
+static inline auto endResult(long long end, Unknown_Timer timer)
+{
+    return end - timer.start;
+}
+
+static inline auto minuteResult(int32 minute)
+{
+    return minute / 60.0f;
+}
+
+void UShiroBlueprint::calculateSky(int32 day, int32 hour, int32 minute, bool& outIsDay, float& outSunAngle,
+float& outTwilight, float& outIntensity, bool& outFlag, float& outMicroseconds)
+{
     Unknown_Timer timer;
+    outFlag = false;
     timer.out = &outMicroseconds;
     Unknown_1404990e0(&timer.start);
 
-    float season = FrictionCurve(SeasonFraction(day % 44), 3);
-    float inverse = 1.0f - season;
+    float season = FrictionCurve(SeasonFraction((day % 44)), 3);
+
+    float time = minuteResult(minute);
     float sunrise = BlendValues(5.2f, 7.5f, season);
+    float inverse = 1.0f - season;
     float sunset = BlendValues(22.5f, 20.5f, season);
     float peak = BlendValues(1.9f, 1.65f, season);
     outTwilight = BlendValues(-10.0f, 10.0f, inverse);
-
-    float time = minute / 60.0f;
-    time += hour;
+    time = time + hour;
     float margin = (sunset - sunrise) * 0.15f;
-    float dawn = sunrise - margin;
-    dawn = dawn > 0.0f ? dawn : 0.0f;
-    float dusk = sunset + margin;
-    dusk = dusk < 24.0f ? dusk : 24.0f;
 
-    float sunriseEnd = sunrise + margin;
-    float sunsetStart = sunset - margin;
+    float dusk = sunset + margin;
+    float dawn = sunrise - margin;
 
     float angle;
-    if (time >= dawn && time <= dusk)
+    dawn = 0.0f < dawn ? dawn : 0.0f;
+
+    dusk = !(dusk < 24.0f) ? 24.0f : dusk;
+
+    if ((time >= dawn && time <= dusk))
     {
-        outIsDay = true;
-        float times[] = { dawn, sunrise, sunriseEnd, sunsetStart, sunset, dusk };
+        float times[] = { dawn, sunrise, (sunrise + margin), (sunset - margin), sunset, dusk };
+
         float values[] = { 0.0f, 0.4f, peak, peak, 0.4f, 0.0f };
         outIntensity = EvalTimeCurve(time, 0.0f, 0.0f, times, values, 6);
         float angleTimes[] = { dawn, sunrise, sunset, dusk };
         float angleValues[] = { -20.0f, 0.0f, 180.0f, 200.0f };
+        outIsDay = true;
+
         angle = EvalTimeCurve(time, -20.0f, 200.0f, angleTimes, angleValues, 4);
     }
     else
     {
+        angle = time < dawn ? -20.0f : 200.0f;
         outIsDay = false;
         outIntensity = 0.0f;
-        angle = time < dawn ? -20.0f : 200.0f;
+
     }
-    outSunAngle = angle - 90.0f;
+    auto angleValue = angle - 90.0f;
 
     long long end;
     Unknown_1404990e0(&end);
-    *timer.out = (float)(int32)((end - timer.start) / 1000);
+    outSunAngle = angleValue;
+
+    *timer.out = (float)(uint64)((endResult(end, timer)) / 1000);
 }

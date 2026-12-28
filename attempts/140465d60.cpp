@@ -1,6 +1,6 @@
 // address: 0x140465d60
 // name: Unknown_140465d60
-// attempt: 71 of 398 bytes right, 47 of 95 instructions match
+// attempt: 83 of 398 bytes right, 72 of 95 instructions match
 // uses: ResizeSetElements = 0x140246e60
 // uses: ResizeBitArray = 0x140245dd0
 // uses: DestroyEffectSetElements = 0x140465c80
@@ -11,11 +11,11 @@
 
 namespace
 {
-struct FSetElementId
-{
-    int32 Index;
-    __forceinline FSetElementId() : Index(-1) {}
-};
+    struct FSetElementId
+    {
+        int32 Index;
+        __forceinline FSetElementId() : Index(-1) {}
+    };
 }
 
 struct FSetBits
@@ -87,8 +87,8 @@ static inline void EmptyBits(FSetBits* bits)
 
 static inline void ClearName(FName& name)
 {
-    name.Index = 0;
     name.Number = 0;
+    name.Index = 0;
 }
 
 static inline void EmptySet(FEffectSet* set)
@@ -96,12 +96,15 @@ static inline void EmptySet(FEffectSet* set)
     set->Num = 0;
     if (set->Max != 0)
         ResizeSetElements(set, 0);
-    int32& first = set->FirstFreeIndex;
     int32& count = set->NumFreeIndices;
+
+    int32& first = set->FirstFreeIndex;
     first = -1;
     count = 0;
     EmptyBits(&set->Flags);
-    for (int32 i = 0, count = set->HashSize; i < count; ++i)
+
+    EmptyBits(&set->Flags);
+    for (int32 i = 0, count = set->HashSize; !(i >= count); ++i)
         set->GetTypedHash(i) = FSetElementId();
 }
 
@@ -131,7 +134,8 @@ void Unknown_140465d60(Unknown_140465d60_Object* self)
     FreeList(self->list_3d0);
     FreeList(self->list_3c0);
     set->HashSize = 0;
-    if (set->Hash.Secondary)
+    auto& hashValue = set->Hash;
+    if (hashValue.Secondary)
         FMemoryFree(set->Hash.Secondary);
     DestroyEffectSetElements(set);
     Unknown_1402b1ce0(self);

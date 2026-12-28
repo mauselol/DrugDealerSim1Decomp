@@ -1,6 +1,6 @@
 // address: 0x140467850
 // name: Unknown_140467850
-// attempt: 26 of 398 bytes right, 42 of 123 instructions match
+// attempt: 112 of 398 bytes right, 77 of 123 instructions match
 // Copy assignment of a struct of four lists, each with a flag and a number behind it.
 // uses: sub_140467770 = 0x140467770
 // uses: TArray80ResizeForCopy = 0x14048b610
@@ -70,34 +70,38 @@ static inline void CopyElement(FElem80& to, const FElem80& from)
     to.Values[8] = from.Values[8];
     to.Values[9] = from.Values[9];
     to.Values[10] = from.Values[10];
-    to.Values[11] = from.Values[11];
+    auto valuesValue = from.Values[11];
+    to.Values[11] = valuesValue;
     to.Flag = from.Flag;
 }
 
 static inline void CopyElement(FElem20& to, const FElem20& from)
 {
+    to.Values[0] = from.Values[0];
+    to.Flag = from.Flag;
+
     to.Id = from.Id;
     to.Values[0] = from.Values[0];
     to.Values[1] = from.Values[1];
     to.Values[2] = from.Values[2];
-    to.Flag = from.Flag;
+
 }
 
 template <class T>
 static inline void CopyToEmpty(TArray<T>& to, const T* source, int32 num, int32 prevMax,
-                               void (*resize)(TArray<T>*, int32, int32))
+void (*resize)(TArray<T>*, int32, int32))
 {
     to.Num = num;
-    if (num == 0 && prevMax == 0)
-    {
-        to.Max = num;
-    }
-    else
+    if (!(num == 0 && prevMax == 0))
     {
         resize(&to, num, prevMax);
         T* dest = to.Data;
         for (int32 count = num; count != 0; --count)
             CopyElement(*dest++, *source++);
+    }
+    else
+    {
+        to.Max = num;
     }
 }
 static inline void CopyList(FList80& to, const FList80& from)
