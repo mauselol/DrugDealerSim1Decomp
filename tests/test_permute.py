@@ -1,13 +1,20 @@
 import io
+import json
 import random
+import subprocess
 import tempfile
 import unittest
+from collections import Counter
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
 from tools import permute
 from tools.permute import variants
+
+
+def verdict(score, summary, cost):
+    return permute.Verdict(score, summary, cost, Counter(), 0)
 
 
 def rewrites(body, kind):
@@ -73,8 +80,8 @@ void Reset(Sample* obj)
             self.assertNotIn(permute.key(text), seen)
             seen.add(permute.key(text))
             if "int a;" in text and "int b;" in text:
-                return (float("inf"),), "MATCH"
-            return (1,), "tie"
+                return verdict((float("inf"),), "MATCH", 0)
+            return verdict((1,), "tie", 10)
 
         with tempfile.TemporaryDirectory() as tmp, patch("dds.LOCAL", Path(tmp)):
             path = Path(tmp) / "1.cpp"
@@ -86,3 +93,75 @@ void Reset(Sample* obj)
             self.assertIn("MATCH  <- split", log.getvalue())
             self.assertEqual(source, path.read_text())
             self.assertTrue((Path(tmp) / "permute/1.cpp").is_file())
+            run, *tries = [json.loads(line) for line in (Path(tmp) / "permute/1.jsonl").read_text().splitlines()]
+            self.assertEqual(run["seed"], 42)
+            self.assertIn("MATCH", [row["score"] for row in tries])
+            self.assertFalse(list(Path(tmp).rglob("*.tmp")))
+
+    def test_operands_trade_places_only_between_delimiters(self):
+        self.assertIn("if (b > a)", rewrites("if (a < b) Work();", "operands")[0])
+        self.assertIn("x = o->n + 2;", rewrites("x = 2 + o->n;", "operands")[0])
+        for body in ("x = a - b + c;", "x = a == b & c;", "x = Read() + b;", "x = a - b;"):
+            self.assertFalse(rewrites(body, "operands"), body)
+
+    def test_nest_keeps_else_and_or(self):
+        self.assertIn("if (a)\n    {\n    if (b)\n    Work();", rewrites("if (a && b) Work();", "nest")[0])
+        self.assertIn("if ((a || b) && c)", rewrites("if (a || b) { if (c) Work(); }", "nest")[0])
+        for body in ("if (a && b) Work(); else Rest();", "if (a && b || c) Work();"):
+            self.assertFalse(rewrites(body, "nest"), body)
+
+    def test_early_return_only_in_void_functions(self):
+        body = "Begin();\n    if (a)\n    {\n        Work();\n    }"
+        self.assertIn("if (!(a)) return;\n    Work();", rewrites(body, "early")[0])
+        text = f"int example()\n{{\n    {body}\n}}\n"
+        self.assertFalse([k for k, _ in variants(text, random.Random(1)) if k == "early"])
+
+    def test_swap_needs_independent_statements(self):
+        self.assertTrue(rewrites("a->x = 1; b->y = c;", "swap"))
+        for body in ("x = 1; y = x;", "v[i] = 1; y = v[j];", "Work(); Rest();", "Work(); a->x = 1;", "x = 1; return;"):
+            self.assertFalse(rewrites(body, "swap"), body)
+
+    def test_named_argument_is_marked_loose(self):
+        body = "struct Item {\n    int32 id;\n};\n    Work(a->id);"
+        self.assertTrue(rewrites(body, "argument"))
+        self.assertFalse(rewrites(body, "temporary"))
+        self.assertIn("argument", permute.LOOSE)
+        self.assertFalse(rewrites(body.replace("a->id", "&a->id"), "argument"))
+
+    def test_cost_weighs_the_kind_of_difference(self):
+        def cost(*lines):
+            return permute.distance(lines)
+
+        def pair(a, b):
+            return cost("GAME    +000  " + a, "YOURS   +000  " + b)
+
+        self.assertEqual(cost("        +000  ret     "), (0, Counter()))
+        self.assertEqual(pair("mov     rbx, rcx", "mov     rdi, rcx")[1], Counter(register=1))
+        self.assertEqual(pair("mov     eax, [rsp + 0x20]", "mov     eax, [rsp + 0x28]")[1], Counter({"stack slot": 1}))
+        self.assertEqual(pair("mov     eax, ecx", "mov     rax, rcx")[1], Counter(width=1))
+        self.assertEqual(pair("je      +010", "jne     +010")[1], Counter(branch=1))
+        self.assertLess(pair("mov     rbx, rcx", "mov     rdi, rcx")[0], pair("add     rbx, 1", "add     rbx, 2")[0])
+        # One missing instruction must not make everything after it wrong.
+        self.assertEqual(cost("GAME    +000  push    rbx", "GAME    +001  mov     rbx, rcx", "GAME    +004  ret     ",
+                              "YOURS   +000  mov     rdi, rcx", "YOURS   +003  ret     ")[1],
+                         Counter(missing=1, register=1))
+
+    def test_compiler_timeout_only_loses_the_variant(self):
+        with patch("dds.check_file", side_effect=subprocess.TimeoutExpired("cl", 1)):
+            self.assertIsNone(permute.score("", 1, {}, None).score)
+
+    def test_match_needs_the_same_exception_table(self):
+        match = patch("dds.check_file", return_value=permute.dds.Result("MATCH"))
+        for wrong, summary in ((None, "MATCH"), ("its exception table differs", "the bytes match but")):
+            with match, patch.object(permute, "unwind_problem", return_value=wrong):
+                v = permute.score("", 1, {1: {"size": 1}}, None)
+            self.assertEqual(bool(v.score), wrong is None)
+            self.assertIn(summary, v.summary)
+
+    def test_unwind_info(self):
+        gs = bytes([0x19, 4, 1, 0, 4, 0x42, 0, 0]) + bytes(4) + b"\x30\0\0\0"
+        read = lambda at, n: gs[at:at + n]  # noqa: E731
+        self.assertEqual(permute.unwind_info(read, lambda at: permute.GS_HANDLER, 0),
+                         (gs[:6], permute.GS_HANDLER, b"\x30\0\0\0"))
+        self.assertNotEqual(permute.unwind_info(read, lambda at: "__CxxFrameHandler4", 0),
+                            permute.unwind_info(read, lambda at: permute.GS_HANDLER, 0))
