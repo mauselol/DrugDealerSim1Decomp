@@ -57,6 +57,12 @@ on a local, and `inline` on a small `static` function.
 The questions behind several of these come from the MIT-licensed
 [open-decomp-library](https://github.com/chaosen3/open-decomp-library); the results here are our own.
 
+## Filling or growing a TArray
+
+- Read `Num` into a local first, guard on it and start the loop from it: `const int32 num = data.Num; if (num < needed)
+  for (int32 i = num; i < needed; ++i) Add(data, 0.0f);`. Using `data.Num` directly in the loop gave 50 of 54 instructions
+  in `0x140491220`; with the local it matches.
+
 ## TMap and TSet
 
 Write them as Unreal does, inside `namespace { }`. Outside it, `check` allows unused copies
