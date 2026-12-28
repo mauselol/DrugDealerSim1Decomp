@@ -18,3 +18,4 @@
     void PrintRaidMessage(int32 messageType, int32 unused, const FString& nameA, const FString& nameB);
     void ConnectionRaided(int32 connectionIndex, float startTime, float gameTime, int32 depth);
     int32 FindConnectionIndex(int32 indexA, int32 indexB);
+    int32 GetRaidDeepSeek(int32 index);
