@@ -27,10 +27,10 @@ public:
     uint8 unknown_3ec[0x4f5c];                                  // 0x3ec
     bool isInitialized;                                         // 0x5348, our name: set by initOnWorld
     uint8 unknown_5349[0x7];                                    // 0x5349
-    float forwardEnginePower;                                   // 0x5350
-    float backwardEnginePower;                                  // 0x5354
+    float forwardEnginePower;                                   // 0x5350, our name: set by calcSingleSegment
+    float backwardEnginePower;                                  // 0x5354, our name: set by calcSingleSegment
     uint8 unknown_5358[0x8];                                    // 0x5358
-    float totalWeigth;                                          // 0x5360
+    float totalWeigth;                                          // 0x5360, our name: spelled as in calcTotalWeigthAndPower
     uint8 unknown_5364[0xc];                                    // 0x5364
 
 #include "methods/ATrainControllerCode.h"

@@ -13,6 +13,7 @@ void Unknown_14047f3a0(class UEB_Perception** target, class UEB_Perception* sour
 void Unknown_14047ec30(class UEB_BrainFunctions** target, class UEB_BrainFunctions* source, class ASubstancesAndEffects* sae, float factor, bool clamp);
 void Unknown_14047fff0(class UEB_Physical** target, class UEB_Physical* source, class ASubstancesAndEffects* sae, float factor, bool clamp);
 
+// The parameter names factor and scale are ours; the game only shows two floats.
 void UAbsorbedSubstanceComp::MergeTakenEffects(UAbsorbedSubstanceComp* source, ASubstancesAndEffects* sae, float factor, float scale)
 {
     float amount = (1.0f - scale) * factor;

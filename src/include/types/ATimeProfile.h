@@ -11,13 +11,13 @@ public:
     int32 iMinute;                                              // 0x334
     float iSec;                                                 // 0x338
     float iTimeMultiplier;                                      // 0x33c
-    bool timeMultiplierTransitionActive;                        // 0x340
+    bool timeMultiplierTransitionActive;                        // 0x340, our name: set by SetTimeMulptiplier
     uint8 unknown_341[0x3];
-    float timeMultiplierTransitionTime;                         // 0x344
-    float timeMultiplierTransitionStartTime;                    // 0x348
-    float timeMultiplierTransitionEndTime;                      // 0x34c
-    float timeMultiplierTransitionFrom;                         // 0x350
-    float timeMultiplierTransitionTo;                           // 0x354
+    float timeMultiplierTransitionTime;                         // 0x344, our name: transition end time
+    float timeMultiplierTransitionStartTime;                    // 0x348, our name: previous end time
+    float timeMultiplierTransitionEndTime;                      // 0x34c, our name: same value as 0x344
+    float timeMultiplierTransitionFrom;                         // 0x350, our name: old iTimeMultiplier
+    float timeMultiplierTransitionTo;                           // 0x354, our name: new multiplier
 
 #include "methods/ATimeProfile.h"
 };

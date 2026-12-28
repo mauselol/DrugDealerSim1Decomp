@@ -32,6 +32,7 @@ bool IsValidLowLevelFast(const void* obj);
 
 static inline bool IsChildOf(const FUObjectBase* obj, const uint8* targetClass)
 {
+    // 0x88 is UClass's base-chain data; no typed view of the engine class is available here.
     const FClassBaseChain* objChain = (const FClassBaseChain*)(obj->ClassPrivate + 0x88);
     const FClassBaseChain* targetChain = (const FClassBaseChain*)(targetClass + 0x88);
     int32 numBases = targetChain->NumClassBasesInChainMinusOne;

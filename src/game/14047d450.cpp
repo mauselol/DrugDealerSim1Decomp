@@ -25,6 +25,7 @@ static inline FLineNamePair* FindLineEntry(uint8* map, FString* key)
 }
 
 // Same body as ABU_ManagerActor::GetMainLineUpgradeLevel, which the game inlined here.
+// NOTE: the game does not check FindLineEntry's result for null here.
 static __forceinline int32 GetMainLineLevel(ABU_ManagerActor* manager)
 {
     if (manager->ReadyToUse == true)

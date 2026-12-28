@@ -6,6 +6,8 @@
 #include "types/UNextSingleton.h"
 #include <intrin.h>
 
+// Layout copy of FVector used so this attempt keeps the game's stack shape;
+// the global at 0x142ddaac0 is the engine's FVector.
 struct FLocation
 {
     float X, Y, Z;
