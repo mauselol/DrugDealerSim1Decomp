@@ -7,6 +7,8 @@ small functions or the attempts named below. A large function can behave differe
 |---|---|---|
 | `maxss` then `minss` (clamp) | two steps: `float m = x < lo ? lo : x; return m < hi ? m : hi;` | one nested `?:` or early returns: `comiss` and a jump |
 | `xor eax, eax`, then `mov qword ptr [..], rax`, not `mov qword ptr [..], 0` | two `int32` zero stores next to each other: `a = 0; b = 0;` | one 8-byte `= 0`: stores the constant directly |
+| a store lands after the next field's load | free-and-clear written through a second helper | test and free directly in the one inline helper |
+| a constant sits in the wrong register inside a hash mix | `a += b`, where `b` holds the constant | `a += 0x9e3779b9`: add the literal itself |
 | `minss` alone | `a < b ? a : b` | `if (b < a) return b; return a;`: `comiss` and a jump |
 | `cmov` | `?:`, or `if`/`else` that stores in both branches | |
 | a jump around one store | `if (a > 0) *o = a;` | |
