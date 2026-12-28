@@ -1,6 +1,6 @@
 // address: 0x140485000
 // name: ASubstancesAndEffects::CheckEffectTriggers
-// attempt: 715 of 961 bytes right, 227 of 248 instructions match
+// attempt: 757 of 961 bytes right, 232 of 248 instructions match
 // uses: FindFirstSetBit = 0x14023f060
 // uses: Unknown_14045a650 = 0x14045a650
 // uses: DestroyEffectSetElements = 0x140465c80
@@ -60,13 +60,13 @@ struct FEffectSet : FTriggeredEffectSet
 {
     __forceinline FEffectSet()
     {
+        FirstFreeIndex = -1;
         Elements.Data = 0;
         Elements.Num = 0;
         Elements.Max = 0;
         Bits.Secondary = 0;
         Bits.NumBits = 0;
         Bits.MaxBits = 0;
-        FirstFreeIndex = -1;
         NumFreeIndices = 0;
         Hash.Secondary = 0;
         HashSize = 0;
