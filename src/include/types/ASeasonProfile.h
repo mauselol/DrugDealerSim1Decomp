@@ -13,7 +13,10 @@ public:
     float rainChance;                                           // 0x344
     int32 worldIndex;                                           // 0x348
     float seasonMargin;                                         // 0x34c
-    uint8 unknown_350[0x328];
+    float unknown_350[100];                                     // 0x350
+    float unknown_4e0[100];                                     // 0x4e0
+    bool unknown_670;                                           // 0x670
+    uint8 unknown_671[0x7];
 
 #include "methods/ASeasonProfile.h"
 };
@@ -25,4 +28,7 @@ static_assert(offsetof(ASeasonProfile, seasonConditionsImpactance) == 0x340, "la
 static_assert(offsetof(ASeasonProfile, rainChance) == 0x344, "layout");
 static_assert(offsetof(ASeasonProfile, worldIndex) == 0x348, "layout");
 static_assert(offsetof(ASeasonProfile, seasonMargin) == 0x34c, "layout");
+static_assert(offsetof(ASeasonProfile, unknown_350) == 0x350, "layout");
+static_assert(offsetof(ASeasonProfile, unknown_4e0) == 0x4e0, "layout");
+static_assert(offsetof(ASeasonProfile, unknown_670) == 0x670, "layout");
 static_assert(sizeof(ASeasonProfile) == 0x678, "layout");
