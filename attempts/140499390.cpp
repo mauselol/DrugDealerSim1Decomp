@@ -1,6 +1,6 @@
 // address: 0x140499390
 // name: ATrainControllerCode::SpawnTrainSegments
-// attempt: 127 of 1524 bytes right, 135 of 323 instructions match
+// attempt: 126 of 1524 bytes right, 137 of 323 instructions match
 // uses: Unknown_140495460 = 0x140495460
 // uses: sub_1404aa280 = 0x1404aa280
 // uses: RotatorVector = 0x140557e60
@@ -62,7 +62,7 @@ static __forceinline ATrainRealSegment* SpawnSegment(void* world, const TSubclas
     if (!actor) return nullptr;
     auto& target = sub_1404aa280()->Chain;
     auto& chain = actor->Class->Chain;
-    return target.Depth <= chain.Depth && chain.Bases[target.Depth] == &target ? (ATrainRealSegment*)actor : nullptr;
+    return chain.Depth >= target.Depth && chain.Bases[target.Depth] == &target ? (ATrainRealSegment*)actor : nullptr;
 }
 
 static inline int32 Min(int32 a, int32 b) { return a <= b ? a : b; }
@@ -127,8 +127,8 @@ void ATrainControllerCode::SpawnTrainSegments()
         AddSegmentPowerAndWeight(this, segments[i]);
     if (forwardEnginePower > 1.f) hasForwardPower = true;
     if (backwardEnginePower > 1.f) hasBackwardPower = true;
-    unknown_3d0 = 0.f;
     unknown_3dc = unknown_3e0 = 0.f;
+    unknown_3d0 = 0.f;
     slopeAngle = unknown_3ec = unknown_3f0 = 0.f;
     IsRunning = true;
     unknown_3f4 = true;

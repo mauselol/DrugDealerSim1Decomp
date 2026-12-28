@@ -1,6 +1,6 @@
 // address: 0x140471140
 // name: Unknown_140471140
-// attempt: 112 of 1281 bytes right, 119 of 294 instructions match
+// attempt: 115 of 1281 bytes right, 157 of 294 instructions match
 // uses: TArrayVectorResizeForCopy = 0x1403288a0
 // uses: Unknown_140470910 = 0x140470910
 // uses: Unknown_140471a50 = 0x140471a50
@@ -72,7 +72,7 @@ static inline int32 CellIndex(float value, float low, float high, float step)
     if (offset == 0.f) return 0;
     float remainder = Unknown_141e3e440(offset, step);
     float index = (offset - remainder) / step;
-    int32 rounded = _mm_cvtss_si32(_mm_set_ss(index + index + 0.5f)) >> 1;
+    uint64 rounded = _mm_cvtss_si32(_mm_set_ss(index + index + 0.5f)) >> 1;
     if (remainder == 0.f) --rounded;
     return rounded;
 }
@@ -88,7 +88,7 @@ bool Unknown_140471140(FGridParams* grid)
     {
         auto source = grid->sources[i];
         if (source->maxX > grid->maxX) grid->maxX = source->maxX;
-        if (source->maxY > grid->maxY) grid->maxY = source->maxY;
+        if (grid->maxY < source->maxY) grid->maxY = source->maxY;
         if (source->maxZ > grid->maxZ) grid->maxZ = source->maxZ;
         if (source->minX < grid->minX) grid->minX = source->minX;
         if (source->minY < grid->minY) grid->minY = source->minY;
@@ -113,8 +113,8 @@ bool Unknown_140471140(FGridParams* grid)
                 Unknown_140470910(cell);
                 cell->cellX = x;
                 cell->cellY = y;
-                cell->startX = (float)x;
                 cell->startY = (float)y;
+                cell->startX = (float)x;
             }
             grid->cells[x][y] = cell;
             cell->grid = grid;
