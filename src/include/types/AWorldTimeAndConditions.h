@@ -65,9 +65,11 @@ public:
     FRotator actorRotation;                                     // 0x468
     uint32 unknown_474;                                         // 0x474 (cleared when a calc phase ends; no reader in the listed functions)
     uint32 unknown_478;                                         // 0x478
-    uint8 unknown_47c[0x4];
+    int32 skippedCalcFrames;                                    // 0x47c
     uint8 calcPhase;                                            // 0x480
-    uint8 unknown_481[0x17];
+    uint8 unknown_481[0x7];
+    bool calcRunning;                                           // 0x488
+    uint8 unknown_489[0xf];
     class ASeasonProfile* tempSeasonProfileA;                   // 0x498
     class ASeasonProfile* tempSeasonProfileB;                   // 0x4a0
     class UAirComponent* tempAirProfileA;                       // 0x4a8
@@ -159,3 +161,5 @@ static_assert(offsetof(AWorldTimeAndConditions, cloudSampleLevels) == 0x4d8, "la
 static_assert(offsetof(AWorldTimeAndConditions, cloudSampleIndex) == 0x4e8, "layout");
 static_assert(offsetof(AWorldTimeAndConditions, cloudSampleLimit) == 0x4ec, "layout");
 static_assert(sizeof(AWorldTimeAndConditions) == 0x518, "layout");
+static_assert(offsetof(AWorldTimeAndConditions, skippedCalcFrames) == 0x47c, "layout");
+static_assert(offsetof(AWorldTimeAndConditions, calcRunning) == 0x488, "layout");

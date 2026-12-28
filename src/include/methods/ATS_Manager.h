@@ -30,3 +30,10 @@
     void RecalcProgressReportsForConn(int32 connectionIndex);
     bool RegisterNewEntrance(class ATS_TunnelEntrence* entranceActor);
     void RegisterOnLoadTunnel(class ATS_TunnelEntrence* const& entranceActor);
+    void PrintEntData();
+    bool HasEntrenceRegistered(FString name);
+    FTS_ConnectionWorkUpgrade& GetUpgradeDataReferenced(int32 upgradeIndex);
+    int32 GetEntrenceInnerIndex(FString name);
+    FString GetEntranceName(int32 entranceIndex);
+    void Unknown_140492880(float deltaTime);
+    void CreateUpgradesIndex();

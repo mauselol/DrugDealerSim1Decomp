@@ -1,0 +1,35 @@
+// address: 0x14045de50
+// name: Unknown_14045de50
+// uses: sub_14045e5d0 = 0x14045e5d0
+// uses: FNameConstruct = 0x1405b4190
+// uses: Unknown_141192150 = 0x141192150
+// uses: VTable_141fa1968 = 0x141fa1968
+#include "types/AAS_Amfetamina.h"
+#include "types/UEB_BaseFactors.h"
+#include "types/UEB_Perception.h"
+#include "core.h"
+
+// Class evidence: the stored name string "Amfetamina" matches AAS_Amfetamina.
+FName* FNameConstruct(FName*, const wchar_t*, int32);
+extern void sub_14045e5d0(AAS_Amfetamina*);
+extern void Unknown_141192150(AAS_Amfetamina*, int32);
+extern char VTable_141fa1968;
+
+AAS_Amfetamina* Unknown_14045de50(AAS_Amfetamina* aThis)
+{
+    sub_14045e5d0(aThis);
+    void* vtbl = &VTable_141fa1968;
+    aThis->innerIndex = 3;
+    *(void**)aThis = vtbl;
+    FName localName;
+    aThis->substanceName = *FNameConstruct(&localName, L"Amfetamina", 1);
+    *(uint8*)((uint8*)aThis + 0x34) &= 0xf9;   // offset 0x34: flags byte (no known field)
+    Unknown_141192150(aThis, 0);
+    aThis->PerceptionFastImpact->Amfetamina = 0.8f;
+    aThis->BaseFactors->addictiveness = 0.7f;
+    aThis->BaseFactors->toleranceFactor = 0.5f;
+    aThis->BaseFactors->rateAbsorption = 0.05f;
+    aThis->BaseFactors->rateDecomposition = 3.0f;
+    aThis->BaseFactors->rateExcretion = 12.0f;
+    return aThis;
+}

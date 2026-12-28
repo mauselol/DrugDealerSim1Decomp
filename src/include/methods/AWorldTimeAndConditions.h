@@ -63,3 +63,8 @@
     float GetCurrentMoonBrigthness();
     void NoticeCalcPhaseDone();
     void SetTimeMulptiplier(float multiplier, float transitionTime);
+    void PoliceArrestTimeShift();
+    float GetAnyTimeCloudsSunFactor(int32 index, float hour);
+    void Tick(float deltaTime);
+    void CalcInteraction();
+    float GetAnyTimeSunPower(int32 index, float hour);

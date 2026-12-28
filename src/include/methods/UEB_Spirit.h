@@ -2,3 +2,5 @@
     void InitAsMaxClamp();
     void InitAsValuesStorage();
     void SetClassBasics();
+    void StoreSelfData(TArray<float>& data, int32 offset);
+    void RestoreFromData(TArray<float>& data, int32 index);
