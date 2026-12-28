@@ -37,7 +37,8 @@ public:
     class UAirComponent* tempAirProfileB;                       // 0x440
     class USeasonAstralComponent* tempSeasonAstralA;            // 0x448
     class USeasonAstralComponent* tempSeasonAstralB;            // 0x450
-    uint8 unknown_458[0x8];
+    int32 unknown_458;                                          // 0x458
+    int32 unknown_45c;                                          // 0x45c
 
 #include "methods/ACepWeatherProfile.h"
 };
@@ -69,4 +70,6 @@ static_assert(offsetof(ACepWeatherProfile, tempAirProfileA) == 0x438, "layout");
 static_assert(offsetof(ACepWeatherProfile, tempAirProfileB) == 0x440, "layout");
 static_assert(offsetof(ACepWeatherProfile, tempSeasonAstralA) == 0x448, "layout");
 static_assert(offsetof(ACepWeatherProfile, tempSeasonAstralB) == 0x450, "layout");
+static_assert(offsetof(ACepWeatherProfile, unknown_458) == 0x458, "layout");
+static_assert(offsetof(ACepWeatherProfile, unknown_45c) == 0x45c, "layout");
 static_assert(sizeof(ACepWeatherProfile) == 0x460, "layout");
