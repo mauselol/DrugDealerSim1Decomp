@@ -7,7 +7,7 @@
 // Runs an engine init on the object, then hands off to ASubstancesAndEffects::ClassInit.
 // Kept as Unknown_1404699d0: no name is known and no caller clarifies its purpose beyond
 // delegating to ClassInit.
-void Unknown_141178e40(ASubstancesAndEffects* a1);
+void Unknown_141178e40(void* self);
 
 void Unknown_1404699d0(ASubstancesAndEffects* a1)
 {

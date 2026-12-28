@@ -14,7 +14,7 @@
 // uses: FMemoryFree = 0x1404ec100
 #include "types/ATS_Manager.h"
 
-void TArrayFloatResizeGrow(TArray<int32>* arr, int32 prevNum);
+void TArrayFloatResizeGrow(void* arr, int32 prevNum);
 void TArrayWCharResizeGrow(TArray<wchar_t>* arr, int32 prevNum);
 void* FMemoryCopy(void* dst, const wchar_t* src, int32 size);
 void FStringResize(TArray<wchar_t>* arr, int32 newNum, int32 oldMax);

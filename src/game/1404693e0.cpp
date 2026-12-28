@@ -6,7 +6,7 @@
 // uses: ATS_Manager::OnAfterRaidRelease = 0x1404ac980
 #include "types/ATS_Manager.h"
 
-void TArrayIntResizeTo(TArray<int32>* arr, int32 newMax);
+void TArrayIntResizeTo(void* arr, int32 newMax);
 void TArrayRaidLogResizeGrow(TArray<FTS_RaidLog>* arr, int32 prevNum);
 
 static inline void EmptyIntArray(TArray<int32>* arr)

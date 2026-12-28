@@ -3,7 +3,7 @@
 // uses: TArrayFloatResizeGrow = 0x1402468e0
 #include "types/UAddictionComp.h"
 
-void TArrayFloatResizeGrow(TArray<float>* arr, int32 prevNum);
+void TArrayFloatResizeGrow(void* arr, int32 prevNum);
 
 static inline void AddFloat(TArray<float>* arr, float value)
 {
