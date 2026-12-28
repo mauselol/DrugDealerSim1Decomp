@@ -257,14 +257,23 @@ class Obj:
         nsec, _, symoff, nsym = struct.unpack_from("<HIII", d, 2)
         strings = symoff + 18 * nsym
         self.secs = []
+        references = set()
+        unwind = set()
         for i in range(nsec):
             o = 20 + 40 * i
             size, raw, rel, _, nrel = struct.unpack_from("<IIIIH", d, o + 16)
             if struct.unpack_from("<I", d, o + 36)[0] & 0x01000000:
                 die("object has too many relocations")
-            self.secs.append((struct.unpack_from("<I", d, o + 36)[0], size, raw,
-                              [struct.unpack_from("<IIH", d, rel + 10 * j) for j in range(nrel)]))
+            relocs = [struct.unpack_from("<IIH", d, rel + 10 * j) for j in range(nrel)]
+            self.secs.append((struct.unpack_from("<I", d, o + 36)[0], size, raw, relocs))
+            section = d[o:o + 8].rstrip(b"\0")
+            # .pdata records function boundaries, not uses of a helper.
+            if section != b".pdata":
+                references.update(s for _, s, _ in relocs)
+            if section == b".xdata":
+                unwind.update(s for _, s, _ in relocs)
         self.syms, i = {}, 0
+        self.inline_copies = set()
         while i < nsym:
             o = symoff + 18 * i
             if d[o:o + 4] == b"\0\0\0\0":
@@ -274,7 +283,16 @@ class Obj:
                 name = d[o:o + 8].rstrip(b"\0").decode()
             value, sec, typ, cls, aux = struct.unpack_from("<IhHBB", d, o + 8)
             self.syms[i] = (name, value, sec, typ, cls)
+            # MSVC /Gy: the section definition's auxiliary record says SELECT_ANY
+            # for inline copies, NODUPLICATES for ordinary out-of-line definitions.
+            if name == ".text$mn" and cls == 3 and aux and d[o + 18 + 14] == 2:
+                self.inline_copies.add(sec)
             i += 1 + aux
+
+        self.inline_copies.difference_update(self.syms[s][2] for s in references)
+        # We check /GS in the target, but cannot verify separate exception cleanups.
+        if any(self.syms[s][0] != "__GSHandlerCheck" for s in unwind):
+            self.inline_copies.clear()
 
     def data(self, sec):
         _, size, raw, _ = self.secs[sec - 1]
@@ -510,11 +528,13 @@ def compare(src, funcs, game, warnings):
         have = sorted({plain(s[0]) for s in obj.syms.values() if s[2] > 0 and s[3] == 0x20})
         return Result("BAD FILE", f"'// name: {name}' must name exactly one function; the file has {have}")
     _, start, sec, _, _ = hits[0]
-    # Helpers must be 'static inline': anything else the file defines is visible from outside (storage class 2).
+    # /Zc:inline- retains public copies even after inlining every constructor/destructor call.
     extra = sorted(plain(s[0]) for s in obj.syms.values()
-                   if s[2] > 0 and s[3] == 0x20 and s[4] == 2 and s is not hits[0])
+                   if s[2] > 0 and s[3] == 0x20 and s[4] == 2 and s is not hits[0]
+                   and not (s[2] != sec and s[2] in obj.inline_copies and s[0].startswith(("??0", "??1"))))
     if extra:
-        return Result("REFUSED", f"other functions in the file must be 'static inline': {', '.join(extra)}")
+        return Result("REFUSED", "helpers must be 'static inline' or fully inlined constructors/destructors: "
+                      + ", ".join(extra))
     cand = bytearray(obj.data(sec)[start:])
     relocs = [(off - start, sym, typ) for off, sym, typ in obj.secs[sec - 1][3] if off >= start]
     # A function calling itself: fill in the real distance, so it can only match the same call in the game.
