@@ -25,3 +25,4 @@
     FTS_ConnectionWorkUpgrade GetUpgradeByIndex(int32 upgradeIndex);
     bool IsUpgradeBoughtInConn(int32 connectionIndex, int32 upgradeIndex);
     bool IsUpgradeVisibleInConn(int32 connectionIndex, int32 upgradeIndex);
+    int32 AddMoneyToConnection(int32 connectionIndex, float amount);
