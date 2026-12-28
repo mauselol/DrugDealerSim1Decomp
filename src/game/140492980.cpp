@@ -1,6 +1,5 @@
 // address: 0x140492980
 // name: ATimeProfile::Unknown_140492980
-// attempt: 145 of 240 bytes right, 44 of 50 instructions match
 // uses: Unknown_1411954d0 = 0x1411954d0
 // uses: ATimeProfile::NormalizeTime = 0x1404999d0
 // uses: Lerp = 0x140495e80
@@ -19,24 +18,21 @@ void ATimeProfile::Unknown_140492980(float deltaSeconds)
     {
         if (TransitionTimeAccumulator > TransitionTimeStart)
         {
+            float target = TransitionTargetMultiplier;
             if (TransitionTimeAccumulator >= TransitionTimeEnd)
             {
-                iTimeMultiplier = TransitionTargetMultiplier;
+                iTimeMultiplier = target;
                 bTimeMultiplierTransition = false;
                 TransitionTimeStart = 0.0f;
                 TransitionTimeEnd = 0.0f;
                 TransitionStartMultiplier = 0.0f;
                 TransitionTargetMultiplier = 0.0f;
+                return;
             }
-            else
-            {
-                iTimeMultiplier = Lerp(TransitionStartMultiplier, TransitionTargetMultiplier,
-                    (TransitionTimeAccumulator - TransitionTimeStart) / (TransitionTimeEnd - TransitionTimeStart));
-            }
+            iTimeMultiplier = Lerp(TransitionStartMultiplier, target,
+                (TransitionTimeAccumulator - TransitionTimeStart) / (TransitionTimeEnd - TransitionTimeStart));
+            return;
         }
-        else
-        {
-            iTimeMultiplier = TransitionStartMultiplier;
-        }
+        iTimeMultiplier = TransitionStartMultiplier;
     }
 }
