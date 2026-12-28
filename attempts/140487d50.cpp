@@ -1,53 +1,64 @@
 // address: 0x140487d50
 // name: ATS_Manager::RecalcTunnelsRates
-// attempt: 313 of 727 bytes right, 111 of 155 instructions match
+// attempt: 314 of 727 bytes right, 114 of 155 instructions match
 // uses: ATS_Manager::RecalcProgressReports = 0x140487a60
 #include "types/ATS_Manager.h"
 
+namespace
+{
+struct FSetElementId
+{
+    int32 Index;
+    __forceinline FSetElementId() : Index(-1) {}
+    __forceinline FSetElementId(int32 i) : Index(i) {}
+    __forceinline bool IsValidId() const { return Index != -1; }
+    __forceinline operator int32() const { return Index; }
+};
+struct IntSetElement
+{
+    int32 Value;
+    FSetElementId HashNextId;
+    int32 HashIndex;
+};
+template <class T> __forceinline T* IfAThenAElseB(T* A, T* B)
+{
+    return reinterpret_cast<T*>(reinterpret_cast<int64>(A) | (-(int64)!A & reinterpret_cast<int64>(B)));
+}
 struct FHashAllocator
 {
-    int32 Inline;
-    int32 unknown_4;
-    int32* Secondary;
+    int32 InlineData[2];
+    FSetElementId* SecondaryData;
+    __forceinline FSetElementId* GetAllocation() const
+    {
+        return IfAThenAElseB<FSetElementId>(SecondaryData, (FSetElementId*)InlineData);
+    }
 };
-
-static inline int32* GetData(const FHashAllocator& hash)
+struct IntSet
 {
-    return (int32*)((uint64)hash.Secondary | (-(int64)!hash.Secondary & (uint64)&hash.Inline));
-}
-
-// The shared upgrade layout stores its TSet<int32> as raw storage.
-struct FConnectionSet
-{
-    struct FElement { int32 Value; int32 NextId; int32 HashIndex; } * Elements;
-    int32 Num;
-    int32 Max;
+    TArray<IntSetElement> Elements;
     uint8 AllocationFlags[0x20];
-    int32 FirstFreeIndex;
-    int32 NumFreeIndices;
+    int32 FirstFreeIndex, NumFreeIndices;
     FHashAllocator Hash;
     int32 HashSize;
-};
 
-static __forceinline int32 FindId(const FConnectionSet& set, int32 key)
-{
-    if (set.Num - set.NumFreeIndices != 0)
+    __forceinline int32 Num() const { return Elements.Num - NumFreeIndices; }
+    __forceinline FSetElementId GetTypedHash(int32 HashIndex) const
     {
-        int64 bucket = (int64)(set.HashSize - 1) & key;
-        int32 id = GetData(set.Hash)[bucket];
-        while (id != -1)
-        {
-            if (set.Elements[id].Value == key)
-                return id;
-            id = set.Elements[id].NextId;
-        }
+        return Hash.GetAllocation()[HashIndex & (HashSize - 1)];
     }
-    return -1;
-}
-
-static inline bool Contains(const FConnectionSet& set, int32 key)
-{
-    return FindId(set, key) != -1;
+    __forceinline FSetElementId FindId(int32 Key) const
+    {
+        if (Num())
+        {
+            for (FSetElementId ElementId = GetTypedHash(Key); ElementId.IsValidId(); ElementId = Elements.Data[ElementId].HashNextId)
+            {
+                if (Elements.Data[ElementId].Value == Key) return ElementId;
+            }
+        }
+        return FSetElementId();
+    }
+    __forceinline bool Contains(int32 Key) const { FSetElementId Id = FindId(Key); return Id.IsValidId(); }
+};
 }
 
 void ATS_Manager::RecalcTunnelsRates()
@@ -75,7 +86,7 @@ void ATS_Manager::RecalcTunnelsRates()
                         continue;
                     if (upgrade.CanUpgradeBeUsedParallel == true)
                     {
-                        if (!Contains(*reinterpret_cast<const FConnectionSet*>(upgrade.WorkingInConnections_raw), conn.ConnectionIndex))
+                        if (!reinterpret_cast<const IntSet*>(upgrade.WorkingInConnections_raw)->Contains(conn.ConnectionIndex))
                             continue;
                     }
                     else if (upgrade.UsingConnectionIndex != conn.ConnectionIndex)
