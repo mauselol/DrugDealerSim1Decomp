@@ -10,3 +10,4 @@
     bool IsScrewDriverInUnlockZone();
     void PushMouseInput(float delta);
     void RandomizeShake();
+    void BeginPlay();
