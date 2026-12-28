@@ -10,3 +10,4 @@
     void DeepCopySpirit(class UEB_Spirit* source);
     float GetPurityFactor();
     float GetDecompositedAmunt(float time);
+    float GetExcretedAmount(float time);

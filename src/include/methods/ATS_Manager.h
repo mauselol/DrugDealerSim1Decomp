@@ -24,3 +24,4 @@
     bool HasUpgradeByIndex(int32 upgradeIndex);
     FTS_ConnectionWorkUpgrade GetUpgradeByIndex(int32 upgradeIndex);
     bool IsUpgradeBoughtInConn(int32 connectionIndex, int32 upgradeIndex);
+    bool IsUpgradeVisibleInConn(int32 connectionIndex, int32 upgradeIndex);

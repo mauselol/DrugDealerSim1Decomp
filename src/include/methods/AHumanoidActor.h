@@ -7,3 +7,4 @@
     float GetAddictionDataLevel(int32 index, float level);
     float GetToleranceDataLevel(int32 index, float level);
     float GetAddictionDataInFactor(int32 index, float value, float unused);
+    float GetToleranceDataFactor(int32 index, float time);
