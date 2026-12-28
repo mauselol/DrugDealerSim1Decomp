@@ -1,0 +1,42 @@
+# Codegen patterns
+
+Look here when a diff will not close. Each line was tested with the project's compiler (MSVC 19.38, x64) and flags, on
+small functions. A large function can behave differently, so `check` decides.
+
+| The game has | Write | Not |
+|---|---|---|
+| `maxss` then `minss` (clamp) | two steps: `float m = x < lo ? lo : x; return m < hi ? m : hi;` | one nested `?:` or early returns: `comiss` and a jump |
+| `minss` alone | `a < b ? a : b` | `if (b < a) return b; return a;`: `comiss` and a jump |
+| `cmov` | `?:`, or `if`/`else` that stores in both branches | |
+| a jump around one store | `if (a > 0) *o = a;` | |
+| `mov eax, 0`, `sub`, `cmovs` | `d < 0 ? 0 : d` | `d > 0 ? d : 0`: `xor`, `test`, `cmovg` |
+| `delete`, then 0 stored once, skipped when null | `if (p) { delete p; p = nullptr; }` | `delete p; p = nullptr;`: 0 is stored on both paths |
+| a list loop tested at the top, with a `jmp` back | `while (Skip(n))`, `Skip` a `static inline bool` helper | the condition written in the `while` |
+| `call qword ptr [rbx]` after another call | call through the field | a local copy of the pointer: `call rbx` |
+| `xmm6` saved, value loaded before a call | keep it in a local | read it after the call: the pointer is kept in `rbx` |
+| `mov [rsp+8], ecx` before `sub rsp` | pass `&` of the parameter itself | `&` of a copy: stored after `sub rsp` |
+| a smaller frame: two locals share a stack slot | put each in its own `{ }` block | |
+| two struct locals in each other's stack slots | change whose address is used first | reordering the declarations: no effect |
+| `lea` base and index the other way round | change which local gets its value first | |
+| `call`, then `ret`, instead of a tail `jmp` | a local whose address is passed on, or one with a destructor, still lives | |
+| a large result built straight through `rcx` | return one named local on every path | two different locals: copied with `movups` |
+
+No effect in these tests, so do not spend tries on it: swapping the two sides of `+` or `*` (locals or fields), `const`
+on a local, and `inline` on a small `static` function.
+
+## Reading hints
+
+- `/fp:fast` turns a division by a constant into `mulss`: `x / 60.0f` and `x * (1.0f / 60.0f)` gave the same code.
+  Write the one that says what is meant.
+- `lea rax, [rax+rax*2]` and friends are also array strides: 12 and 36 bytes gave `lea`, 28 gave `imul`.
+- `mov eax, 0x66666667` and `imul`: signed `/ 10`. `0xCCCCCCCD` and `mul`: unsigned `/ 10`. `cdq`, `and`, `add`,
+  `sar`: signed division by a power of two; unsigned is only `shr`.
+- `sub ecx, 1` / `je` chains are a `switch`: 3 to 5 cases gave a chain, 6 a jump table. An `if`/`else if` chain
+  uses `cmp ecx, 1`, `cmp ecx, 2` with `jne`.
+- Four byte stores of constants become one `mov dword ptr`.
+- Stores of values already in registers keep the source order.
+- `/GS` cookie: added for `char[5]`, `short[3]`, `int[3]`, `void*[4]` and structs of 12 or 16 bytes of numbers. Not
+  for `char[4]`, `short[2]`, `int[2]`, an 8-byte struct, a `double`, or a 16-byte struct with a pointer in it.
+
+The questions behind several of these come from the MIT-licensed
+[open-decomp-library](https://github.com/chaosen3/open-decomp-library); the results here are our own.

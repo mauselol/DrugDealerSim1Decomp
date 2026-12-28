@@ -113,6 +113,8 @@ there. Use a bare offset only if no class fits, and say why in a comment.
 
 ## Getting from close to MATCH
 
+More tested patterns, such as clamps, loops and stack layout: [codegen.md](codegen.md).
+
 - Swapped blocks, `je` where the game has `jne`: turn the `if` around or return early the other way.
 - `jae` where the game has `jbe`: swap the sides of the comparison (`a >= b` becomes `b <= a`) or test the opposite.
 - Different registers or order: change the order of operands or statements, or add or remove a local variable.
@@ -123,7 +125,7 @@ there. Use a bare offset only if no class fits, and say why in a comment.
   before the loop.
 - A field read twice in the game: use it twice instead of keeping it in a local. Read once: the opposite.
   If that is not enough, the second read may come from an inline helper.
-- `mulss` by 0.0166667: the source multiplied by a constant such as `1.0f / 60.0f`; it did not divide.
+- `mulss` by 0.0166667: `x / 60.0f` or `x * (1.0f / 60.0f)`; with `/fp:fast` both compile the same.
 - `__security_cookie` and `__security_check_cookie`: the function has an array or a plain struct on the stack. The
   compiler adds them itself; don't write or declare them. If yours has them and the game's doesn't, a local class may
   hold an `unknown_` array that is only padding: remove the array if the layout checks still pass.
