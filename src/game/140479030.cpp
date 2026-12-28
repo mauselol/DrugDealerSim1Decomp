@@ -1,6 +1,5 @@
 // address: 0x140479030
 // name: UNextSingleton::GetPlayerLocation
-// attempt: 15 of 149 bytes right, 24 of 38 instructions match
 // uses: GetPlayerCharacter = 0x141383660
 // uses: ZeroVector = 0x142ddaac0
 #include "types/UNextSingleton.h"
@@ -27,10 +26,18 @@ struct ACharacter
 extern FVector ZeroVector;
 struct ACharacter* GetPlayerCharacter(const void* worldContext, int32 playerIndex);
 
-static inline FVector GetComponentLocation(const USceneComponent* component)
+namespace {
+struct FVectorValue
+{
+    float X, Y, Z;
+    __forceinline FVectorValue() {}
+    __forceinline operator const FVector&() const { return reinterpret_cast<const FVector&>(*this); }
+};
+}
+static __forceinline FVectorValue GetComponentLocation(const USceneComponent* component)
 {
     __m128 v = _mm_loadu_ps(&component->ComponentToWorld.Translation.X);
-    FVector location;
+    FVectorValue location;
     _mm_store_ss(&location.X, v);
     _mm_store_ss(&location.Y, _mm_shuffle_ps(v, v, 0x55));
     _mm_store_ss(&location.Z, _mm_shuffle_ps(v, v, 0xaa));
@@ -40,10 +47,12 @@ static inline FVector GetComponentLocation(const USceneComponent* component)
 FVector UNextSingleton::GetPlayerLocation()
 {
     ACharacter* player = GetPlayerCharacter(loadData_0e0, 0);
-    if (player == nullptr)
-        return FVector{0.0f, 0.0f, 1000.0f};
-    FVector location = player->RootComponent != nullptr
-                           ? GetComponentLocation(player->RootComponent)
-                           : ZeroVector;
-    return location;
+    if (player != nullptr)
+    {
+        FVectorValue location = player->RootComponent != nullptr
+                                    ? GetComponentLocation(player->RootComponent)
+                                    : reinterpret_cast<const FVectorValue&>(ZeroVector);
+        return location;
+    }
+    return FVector{0.0f, 0.0f, 1000.0f};
 }
