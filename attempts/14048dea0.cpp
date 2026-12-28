@@ -1,6 +1,6 @@
 // address: 0x14048dea0
 // name: ANextSingletonWorldHelper::Unknown_14048dea0
-// attempt: 203 of 978 bytes right, 132 of 250 instructions match
+// attempt: 213 of 978 bytes right, 139 of 250 instructions match
 // uses: Unknown_1402396a0 = 0x1402396a0
 // uses: InitActorState = 0x1402e0ad0
 // uses: AdvanceActor = 0x1402e14f0
@@ -79,8 +79,8 @@ static inline bool IsA(Actor* actor, ActorClass* type)
 
 static __forceinline bool ActiveLevel(Level* level)
 {
-    bool visible = (level->Visible & 16) || (level->Associating & 16);
     auto group = level->Group;
+    bool visible = (level->Visible & 16) || (level->Associating & 16);
     auto active = level->Owner ? ActiveCollection(level->Owner) : nullptr;
     bool current = !active || group == active;
     bool shared = !group || group->Type == 2;
@@ -103,7 +103,7 @@ static __forceinline void Next(ActorIterator& it)
         {
             int32 index = actor->Index;
             int32 chunk = index / 65536;
-            int32 offset = index - chunk * 65536;
+            uint32 offset = index - chunk * 65536;
             auto item = index < ObjectCount ? &ObjectChunks[chunk][offset] : nullptr;
             if ((item->Flags >> 29) & 1) continue;
         }

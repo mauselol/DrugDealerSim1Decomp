@@ -1,6 +1,6 @@
 // address: 0x14048f1f0
 // name: ATS_Manager::SpawnEntranceAndRegister
-// attempt: 67 of 966 bytes right, 86 of 218 instructions match
+// attempt: 69 of 966 bytes right, 87 of 218 instructions match
 // uses: StrihashDeprecated = 0x14023a210
 // uses: FCString_Stricmp = 0x1402e0990
 // uses: ATS_Manager::RegisterOnLoadTunnel = 0x140488770
@@ -129,7 +129,7 @@ static inline const wchar_t* Chars(const FString& text)
 
 static inline bool Contains(const FEntranceMap& map, const FString& key)
 {
-    if (map.Elements.Num != map.NumFreeIndices)
+    if (map.NumFreeIndices != map.Elements.Num)
     {
         int32 hash = StrihashDeprecated(Chars(key));
         uint64 address = (uint64)map.Secondary;
@@ -144,8 +144,8 @@ void ATS_Manager::SpawnEntranceAndRegister()
 {
     TempDebA = false;
     TempDebB = false;
-    TempDebC = false;
     FVector location = PlayerLocation();
+    TempDebC = false;
     SpawnParameters params;
     InitSpawnParameters(&params);
     params.CollisionHandling = 1;
