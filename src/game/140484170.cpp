@@ -1,6 +1,5 @@
 // address: 0x140484170
 // name: ABU_ManagerActor::PrepareDataForUse
-// attempt: 60 of 738 bytes right, 105 of 186 instructions match
 // uses: ABU_UpgradeLineActor::AdaptMaxLevel = 0x1404686e0
 // uses: ABU_UpgradeLineActor::ProcessForLevel = 0x1404848c0
 // uses: FNameToString = 0x1405cb260
@@ -30,9 +29,9 @@ struct FLineNamePair
 };
 
 // The object name, at 0x18 of every UObject.
-static inline FString* GetName(const ABU_UpgradeLineActor* line, FString* out)
+static inline FString* GetName(const ABU_UpgradeLineActor* line, FString* out, FName& name)
 {
-    FName name = *(const FName*)(line->unknown_000 + 0x18);
+    name = *(const FName*)(line->unknown_000 + 0x18);
     return FNameToString(&name, out);
 }
 
@@ -49,17 +48,18 @@ static inline void Move(FString& out, FString& in)
         Free(out);
         out.Text.Data = in.Text.Data;
         in.Text.Data = 0;
-        out.Text.Num = in.Text.Num;
+        auto& source = in.Text.Num;
+        out.Text.Num = source;
         out.Text.Max = in.Text.Max;
         in.Text.Num = 0;
         in.Text.Max = 0;
     }
 }
 
-static inline int32 FindLine(void* map, const ABU_UpgradeLineActor* line, FString& name)
+static inline int32 FindLine(void* map, const ABU_UpgradeLineActor* line, FString& name, FName& key)
 {
     int32 id;
-    int32 result = *TMapFindId(map, &id, GetName(line, &name));
+    int32 result = *TMapFindId(map, &id, GetName(line, &name, key));
     Free(name);
     return result;
 }
@@ -73,30 +73,28 @@ static inline FLineNamePair* FindEntry(uint8* map, FString* key)
     return 0;
 }
 
-static inline void SetMainLineName(ABU_ManagerActor* manager, const ABU_UpgradeLineActor* line)
+static inline void SetMainLineName(ABU_ManagerActor* manager, const ABU_UpgradeLineActor* line, FName& key, FString& name)
 {
-    FString name;
-    Move(manager->MainLineName, *GetName(line, &name));
+    Move(manager->MainLineName, *GetName(line, &name, key));
     Free(name);
 }
 
 void ABU_ManagerActor::PrepareDataForUse()
 {
-    FString findName;
-    FString addName;
-    FString setName;
+    FName findKey, addKey, setKey, mainKey;
     HasMainLine = false;
     if (UpgradeLines.Num >= 1)
     {
+        FString findName, addName, setName, mainName;
         for (ABU_UpgradeLineActor* const& line : UpgradeLines)
         {
             line->BuildingUpgradeManagerPtr = this;
             line->AdaptMaxLevel();
 
-            if (FindLine(LineNameIndex_raw, line, findName) == -1)
+            if (FindLine(LineNameIndex_raw, line, findName, findKey) == -1)
             {
                 FLinePairInit pair;
-                pair.Key = GetName(line, &addName);
+                pair.Key = GetName(line, &addName, addKey);
                 pair.Value = &line;
                 int32 id;
                 Unknown_14045b460(LineNameIndex_raw, &id, &pair, 0);
@@ -104,20 +102,21 @@ void ABU_ManagerActor::PrepareDataForUse()
             }
             else
             {
-                FindEntry(LineNameIndex_raw, GetName(line, &setName))->Value = line;
+                FindEntry(LineNameIndex_raw, GetName(line, &setName, setKey))->Value = line;
                 Free(setName);
             }
 
             ABU_UpgradeLineActor* current = line;
             if (current->MaxLevelAutoAdaptAfterLoad)
                 current->AdaptMaxLevel();
-            for (int32 level = 0; level <= current->CurrentLevel; ++level)
-                current->ProcessForLevel(level);
+            if (current->CurrentLevel >= 0)
+                for (int32 level = 0; level <= current->CurrentLevel; ++level)
+                    current->ProcessForLevel(level);
 
             if (line->IsMainUpgradeLine == true && !HasMainLine)
             {
                 HasMainLine = true;
-                SetMainLineName(this, line);
+                SetMainLineName(this, line, mainKey, mainName);
             }
         }
     }
@@ -133,7 +132,9 @@ void ABU_ManagerActor::PrepareDataForUse()
             line->IsMainUpgradeLine = true;
             HasMainLine = true;
             ReadyToUse = true;
-            SetMainLineName(this, line);
+            FName onlyKey;
+            FString onlyName;
+            SetMainLineName(this, line, onlyKey, onlyName);
         }
     }
     else
