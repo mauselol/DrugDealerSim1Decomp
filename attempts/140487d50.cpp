@@ -1,6 +1,6 @@
 // address: 0x140487d50
 // name: ATS_Manager::RecalcTunnelsRates
-// attempt: 314 of 727 bytes right, 114 of 155 instructions match
+// attempt: 410 of 727 bytes right, 135 of 155 instructions match
 // uses: ATS_Manager::RecalcProgressReports = 0x140487a60
 #include "types/ATS_Manager.h"
 
@@ -9,10 +9,9 @@ namespace
 struct FSetElementId
 {
     int32 Index;
-    __forceinline FSetElementId() : Index(-1) {}
+    __forceinline FSetElementId() {}
     __forceinline FSetElementId(int32 i) : Index(i) {}
     __forceinline bool IsValidId() const { return Index != -1; }
-    __forceinline operator int32() const { return Index; }
 };
 struct IntSetElement
 {
@@ -50,15 +49,25 @@ struct IntSet
     {
         if (Num())
         {
-            for (FSetElementId ElementId = GetTypedHash(Key); ElementId.IsValidId(); ElementId = Elements.Data[ElementId].HashNextId)
+            for (FSetElementId ElementId = GetTypedHash(Key); ElementId.IsValidId(); ElementId = Elements.Data[ElementId.Index].HashNextId)
             {
-                if (Elements.Data[ElementId].Value == Key) return ElementId;
+                if (Elements.Data[ElementId.Index].Value == Key) return ElementId;
             }
         }
-        return FSetElementId();
+        return FSetElementId(-1);
     }
-    __forceinline bool Contains(int32 Key) const { FSetElementId Id = FindId(Key); return Id.IsValidId(); }
+    __forceinline bool Contains(int32 Key) const { return FindId(Key).IsValidId(); }
 };
+
+}
+
+static inline bool IsWorkingOn(const FTS_ConnectionWorkUpgrade& upgrade, int32 connectionIndex)
+{
+    if (!upgrade.Enabled)
+        return false;
+    if (upgrade.CanUpgradeBeUsedParallel == true)
+        return reinterpret_cast<const IntSet*>(upgrade.WorkingInConnections_raw)->Contains(connectionIndex);
+    return upgrade.UsingConnectionIndex == connectionIndex;
 }
 
 void ATS_Manager::RecalcTunnelsRates()
@@ -82,14 +91,7 @@ void ATS_Manager::RecalcTunnelsRates()
                 if (bought.UpgradeIndex < upgradeCount)
                 {
                     const FTS_ConnectionWorkUpgrade& upgrade = AvailableConnectionUpgrades.Data[bought.UpgradeIndex];
-                    if (!upgrade.Enabled)
-                        continue;
-                    if (upgrade.CanUpgradeBeUsedParallel == true)
-                    {
-                        if (!reinterpret_cast<const IntSet*>(upgrade.WorkingInConnections_raw)->Contains(conn.ConnectionIndex))
-                            continue;
-                    }
-                    else if (upgrade.UsingConnectionIndex != conn.ConnectionIndex)
+                    if (!IsWorkingOn(upgrade, conn.ConnectionIndex))
                         continue;
 
                     float addedCost = 0.0f;
