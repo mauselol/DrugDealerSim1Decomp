@@ -1,6 +1,6 @@
 // address: 0x14046a450
 // name: ATS_Manager::BuyUpgradeForConn
-// attempt: 50 of 862 bytes right, 76 of 210 instructions match
+// attempt: 40 of 862 bytes right, 90 of 210 instructions match
 // uses: DestroySetElements = 0x140465c10
 // uses: ATS_Manager::GetUpgradeByIndex = 0x14047ad80
 // uses: ATS_Manager::HasUpgradeByIndex = 0x14047b390
@@ -12,15 +12,23 @@
 // uses: FMemoryFree = 0x1404ec100
 #include "types/ATS_Manager.h"
 
-struct FSetElementId { int32 Index; };
+namespace {
+struct FSetElementId
+{
+    int32 Index;
+    __forceinline FSetElementId() {}
+    __forceinline FSetElementId(int32 i) : Index(i) {}
+    __forceinline bool IsValidId() const { return Index != -1; }
+};
+}
 
 struct FIndexPair { int32 Key; int32 Value; FSetElementId HashNextId; int32 HashIndex; };
 struct FIntElement { int32 Value; FSetElementId HashNextId; int32 HashIndex; };
 
 struct FHashAllocation
 {
-    int32 InlineData;
-    int32* SecondaryData;
+    int32 InlineData[1];
+    FSetElementId* SecondaryData;
 };
 
 template <class TElement> struct TSetLayout
@@ -47,11 +55,11 @@ bool CanUseUpgradeInConnection(const FTS_ConnectionWorkUpgrade& upgrade, int32 c
 void Unknown_14045a150(void* set, FSetElementId* outId, int32* value, bool* alreadyInSet);
 void Unknown_1402ff420(void* array, int32 oldNum);
 
-static __forceinline const int32* GetAllocation(const FHashAllocation& hash)
+static __forceinline const FSetElementId* GetAllocation(const FHashAllocation& hash)
 {
     uint64 intA = reinterpret_cast<uint64>(hash.SecondaryData);
     uint64 maskB = -static_cast<int64>(!intA);
-    return reinterpret_cast<const int32*>(intA | (maskB & reinterpret_cast<uint64>(&hash.InlineData)));
+    return reinterpret_cast<const FSetElementId*>(intA | (maskB & reinterpret_cast<uint64>(hash.InlineData)));
 }
 
 static __forceinline bool IsAvailable(ATS_Manager& manager, int32 connectionIndex, int32 upgradeIndex)
@@ -79,35 +87,24 @@ static __forceinline bool IsAvailable(ATS_Manager& manager, int32 connectionInde
     return available;
 }
 
-template <class TElement> static __forceinline int32 FindIndex(const TSetLayout<TElement>& set, int32 key)
+template <class TElement> static __forceinline FSetElementId FindId(const TSetLayout<TElement>& set, int32 key)
 {
     if (set.Elements.Num - set.NumFreeIndices)
     {
-        int32 id = GetAllocation(set.Hash)[key & ((int64)set.HashSize - 1)];
-        while (id != -1)
+        for (FSetElementId id = GetAllocation(set.Hash)[key & ((int64)set.HashSize - 1)]; id.IsValidId(); id = set.Elements.Data[id.Index].HashNextId)
         {
-            const TElement& element = set.Elements.Data[id];
-            if (*reinterpret_cast<const int32*>(&element) == key)
+            if (*reinterpret_cast<const int32*>(&set.Elements.Data[id.Index]) == key)
                 return id;
-            id = element.HashNextId.Index;
         }
     }
-    return -1;
+    return FSetElementId(-1);
 }
 
 static __forceinline const FIndexPair* FindPair(const TSetLayout<FIndexPair>& set, int32 key)
 {
-    if (set.Elements.Num - set.NumFreeIndices)
-    {
-        for (int32 id = GetAllocation(set.Hash)[key & ((int64)set.HashSize - 1)]; id != -1; id = set.Elements.Data[id].HashNextId.Index)
-        {
-            if (set.Elements.Data[id].Key == key)
-                return &set.Elements.Data[id];
-        }
-    }
-    return 0;
+    FSetElementId id = FindId(set, key);
+    return id.IsValidId() ? &set.Elements.Data[id.Index] : 0;
 }
-
 static __forceinline void LogPurchase(ATS_Manager& manager, int32 connectionIndex, int32 upgradeIndex)
 {
     FTS_UpgradeBuyData data;
@@ -132,7 +129,7 @@ static __forceinline bool Use(FTS_ConnectionWorkUpgrade& upgrade, int32 connecti
     else
     {
         auto& connections = *reinterpret_cast<TSetLayout<FIntElement>*>(upgrade.WorkingInConnections_raw);
-        if (FindIndex(connections, connectionIndex) == -1)
+        if (!FindId(connections, connectionIndex).IsValidId())
         {
             FSetElementId id;
             Unknown_14045a150(&connections, &id, &key, 0);

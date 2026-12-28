@@ -1,6 +1,6 @@
 // address: 0x140471650
 // name: ATS_Manager::CreateNewConnection
-// attempt: 230 of 646 bytes right, 87 of 164 instructions match
+// attempt: 221 of 646 bytes right, 93 of 164 instructions match
 // Returns the connection between two entrances, adding one if there is none yet.
 // uses: ATS_Manager::ValidateActorIndex = 0x140493dd0
 // uses: ATS_Manager::TranslateActorToDataIndex = 0x140493300
@@ -19,17 +19,19 @@ void TArray168ResizeGrow(void* arr, int32 prevNum);
 FTS_ConnectionData* CopyConnectionData(FTS_ConnectionData* dst, const FTS_ConnectionData* src);
 void FMemoryFree(void* ptr);
 
+
+
 struct FEntranceCopy
 {
     double xy;
-    float z;
+    int32 z;
     FString name;
 };
 
 static inline void CopyEntrance(FEntranceCopy& to, const FTS_EntrenceData& from)
 {
     to.xy = *(const double*)&from.EntrenaceLoc;
-    to.z = from.EntrenaceLoc.Z;
+    to.z = *(const int32*)&from.EntrenaceLoc.Z;
     FStringCopyConstruct(&to.name, from.EntrenceName);
 }
 
@@ -77,6 +79,15 @@ static inline float Distance(const FVector& a, const FVector& b)
     return sqrtf(x * x + y * y + z * z);
 }
 
+static inline int32 AddConnection(TArray<FTS_ConnectionData>& list, const FTS_ConnectionData& conn)
+{
+    int32 i = list.Num++;
+    if (list.Num > list.Max)
+        TArray168ResizeGrow(&list, i);
+    CopyConnectionData(&list.Data[i], &conn);
+    return i;
+}
+
 int32 ATS_Manager::CreateNewConnection(int32 indexA, int32 indexB)
 {
     int32 index = -1;
@@ -100,11 +111,11 @@ int32 ATS_Manager::CreateNewConnection(int32 indexA, int32 indexB)
     {
         int32 dataA = TranslateActorToDataIndex(indexA);
         int32 dataB = TranslateActorToDataIndex(indexB);
+        FTS_ConnectionData conn;
         FEntranceCopy entranceA;
         CopyEntrance(entranceA, EntrencesData.Data[dataA]);
         FEntranceCopy entranceB;
         CopyEntrance(entranceB, EntrencesData.Data[dataB]);
-        FTS_ConnectionData conn;
         InitConnection(conn);
         conn.CreationTime = GetCurrentGameTime();
         conn.BaseWorkersCount = BaseStartWorkers;
@@ -112,10 +123,7 @@ int32 ATS_Manager::CreateNewConnection(int32 indexA, int32 indexB)
         conn.EntIndexB = indexB;
         conn.TotalDistance = Distance(*(const FVector*)&entranceA, *(const FVector*)&entranceB);
 
-        index = EntConnections.Num++;
-        if (EntConnections.Num > EntConnections.Max)
-            TArray168ResizeGrow(&EntConnections, index);
-        CopyConnectionData(&EntConnections.Data[index], &conn);
+        index = AddConnection(EntConnections, conn);
         EntConnections.Data[index].ConnectionIndex = index;
         RecalcTunnelsRates();
 
