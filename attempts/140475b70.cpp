@@ -1,6 +1,6 @@
 // address: 0x140475b70
 // name: ATS_Manager::GetAvailableDigDestinations
-// attempt: 40 of 841 bytes right, 53 of 188 instructions match
+// attempt: 44 of 841 bytes right, 53 of 188 instructions match
 // uses: ATS_Manager::ValidateActorIndex = 0x140493dd0
 // uses: ATS_Manager::TranslateActorToDataIndex = 0x140493300
 // uses: FStringCopyConstruct = 0x14024f5d0
@@ -25,12 +25,12 @@ extern "C" void* FMemoryMove(void* dest, const void* source, uint64 size);
 
 static __forceinline void AddDestination(TArray<FTS_AvailableDestinations>& list, int32 start, int32 end, float length)
 {
-    int32 index = list.Num++;
+    uint32 index = list.Num++;
     if (list.Num > list.Max)
         TArray12ResizeGrow(reinterpret_cast<TArray<FElem12>*>(&list), index);
     list.Data[index].StartEntrenceIndex = start;
-    list.Data[index].EndEntrenceIndex = end;
     list.Data[index].TunnelLength = length;
+    list.Data[index].EndEntrenceIndex = end;
 }
 
 static __forceinline int32 FindConnection(const TArray<FTS_ConnectionData>& connections, int32 indexA, int32 indexB)
