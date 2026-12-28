@@ -18,3 +18,4 @@
     void StoreSaveData(TArray<float>* saveData, int32 start);
     float GetDecompositedAmount(float time);
     float GetCurrentConcentration(float time);
+    float GetExcretedAmount(float time);

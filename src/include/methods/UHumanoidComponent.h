@@ -3,3 +3,4 @@
     float GetToleranceLevel(class AActiveSubstance* substance);
     float GetToleranceFactorIn(class AActiveSubstance* substance, float value);
     float GetToleranceFactor(class AActiveSubstance* substance);
+    void SetToleranceLevel(class AActiveSubstance* substance, float level);
