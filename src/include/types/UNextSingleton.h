@@ -15,7 +15,7 @@ public:
     int32 loadState_090;                                        // 0x090
     uint8 unknown_094[0x14];
     bool loadFlag_0a8;                                          // 0x0a8
-    uint8 unknown_0a9[0x1];
+    bool loadFlag_0a9;                                          // 0x0a9
     bool loadFlag_0aa;                                          // 0x0aa
     uint8 unknown_0ab[0x1];
     bool loadFlag_0ac;                                          // 0x0ac
@@ -76,4 +76,5 @@ static_assert(offsetof(UNextSingleton, wtacRetryCount) == 0x138, "layout");
 static_assert(offsetof(UNextSingleton, maxWTACRetries) == 0x13c, "layout");
 static_assert(offsetof(UNextSingleton, requireWTAC) == 0x140, "layout");
 static_assert(offsetof(UNextSingleton, hasWTAC) == 0x141, "layout");
+static_assert(offsetof(UNextSingleton, loadFlag_0a9) == 0xa9, "layout");
 static_assert(sizeof(UNextSingleton) == 0x148, "layout");

@@ -9,6 +9,7 @@
     float GetAbsorbedAmunt(float time);
     void MergeHealthImpact(class UEB_BodyHealth* source, class ASubstancesAndEffects* sae, float factor);
     void MergeSpiritImpact(class UEB_Spirit* source, class ASubstancesAndEffects* sae, float factor);
+    void MergeBrainFuncsImpact(class UEB_BrainFunctions* source, class ASubstancesAndEffects* sae, float factor);
     float GetPurityFactor();
     bool SubstanceHaveExcreted(float currentTime);
     void MergePhysicalImpact(class UEB_Physical* source, class ASubstancesAndEffects* sae, float factor);
