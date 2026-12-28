@@ -9,6 +9,7 @@
     void RecalcProgressReports();
     float GetConnectionMeterRate(int32 connectionIndex);
     int32 GetEntrenceInnerIndexByActor(class ATS_TunnelEntrence* const& entranceActor);
+    bool HasEntrenceRegisteredByActor(class ATS_TunnelEntrence* const& entranceActor);
     void LogRaidAction(float timestamp, int32 typeIndex, int32 indexA, int32 indexB, float adtValue);
     int32 ReserveAndGetNextActorIndex();
     void GlobalRaidStart(int32 entranceIndex, int32 raidLevel, float raidTime);
@@ -18,3 +19,4 @@
     void PrintRaidMessage(int32 messageType, int32 unused, const FString& nameA, const FString& nameB);
     void ConnectionRaided(int32 connectionIndex, float startTime, float gameTime, int32 depth);
     int32 FindConnectionIndex(int32 indexA, int32 indexB);
+    float GetNotPayedDistance(int32 connectionIndex);

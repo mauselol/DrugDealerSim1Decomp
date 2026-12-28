@@ -20,3 +20,5 @@
     void SetRainState(bool state);
     bool NeedsReinitialization();
     void SetFactorFloatData(int32 index, float value);
+    void SetSunOrbitProgress(float progress);
+    float GetSunOrbitAbsoluteDeg();
