@@ -27,6 +27,7 @@ Windows only. Run them in the project folder. Addresses look like `0x14047d610`.
 | `python dds.py class NAME` | Lists the functions of that class, without the generated ones |
 | `python dds.py field OFFSET` | Which classes have a known field at that offset |
 | `python dds.py save ADDR` | Moves your unfinished file to `attempts/` for the next solver |
+| `python dds.py quality [ADDR]` | Lists placeholder names, raw offsets and casts left to fix. Advice only |
 | `python dds.py verify` | Checks every file in `src/game`, the shared headers, and that names agree |
 
 If the game is not set up, run `setup`. If it cannot find the game, ask the user where the exe is
@@ -133,6 +134,29 @@ void ABU_UpgradeLineActor::RefreshDetails()
 - Functions with the same `sha256` and size in `functions.csv` have the same code apart from addresses. After a match,
   `check` and `show` list twins that have no file yet; offer them. Each still needs its own file, its own targets and
   its own `MATCH`.
+
+## Code quality
+
+A match is not enough. Ask: **would the game's programmer have typed this, and can a reader understand it without the
+disassembly?** Where a rule and the bytes disagree, keep the match and say why in a comment.
+
+- **A placeholder beats a guess.** `Unknown_<address>`, or bytes left in an `unknown_` block, is honest; a
+  confident name without evidence misleads. Names the game gives are kept as written, even odd or misspelled ones.
+- **Fields, not offsets.** `(uint8*)obj + 0x330` and `*(uint64*)&x` are last resorts: name the field or add the
+  type. If you cannot, say why in a comment.
+- **One declaration per function.** Before declaring a function that other files already call, copy their
+  declaration. If it looks wrong, tell the user.
+- **One local, one meaning**, named for what it holds.
+- **No filler code**: unused or dummy locals, `volatile`, empty blocks, `do { } while (0)`, `x = x`, casts to the
+  same type. When only such a thing matches, something real is missing: often a wrong type or an inline helper.
+- **Keep the game's own oddities** (a bug, a value read and dropped) and mark them `// NOTE: the game ...`, but only
+  after the plain version did not match.
+- **Comments say what the code cannot**: why, and what is uncertain. Do not retell the code.
+
+`python dds.py quality ADDR` finds some of this. It never fails `verify` or a review, and a clean report does not
+mean the code is good. Several of these rules are adapted from *decomp-code-rules* in lemiur's
+[Game-Decompilation-Skill-For-Claude](https://github.com/lemiur/Game-Decompilation-Skill-For-Claude)
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), rewritten and shortened for this project.
 
 ## What you may change
 

@@ -68,7 +68,7 @@ def main(what):
         git("fetch", "-q", REPO, f"pull/{what}/head")
         what = "FETCH_HEAD"
     head = git("rev-parse", "--verify", what + "^{commit}")
-    problems, changed, attempts = [], [], []
+    problems, changed, attempts, warnings, touched = [], [], [], [], set()
     with tempfile.TemporaryDirectory() as tmp:
         tree = Path(tmp) / "tree"
         git("worktree", "add", "-q", "--detach", str(tree), base)
@@ -79,6 +79,8 @@ def main(what):
                 info, path = line.split("\t", 1)
                 mode, action = info.split()[1], info.split()[4]
                 print(action, path)
+                if mode == "100644":
+                    touched.add(path)
                 if path.startswith("attempts/") and ALLOWED.fullmatch(path) and action == "D":
                     if not (tree / "src" / "game" / Path(path).name).is_file():
                         problems.append(f"{path}: deletes the attempt of a function that is not solved")
@@ -93,6 +95,7 @@ def main(what):
             for path in changed:
                 old, new = git("show", f"{base}:{path}"), (tree / path).read_text("utf-8", errors="replace")
                 problems += [f"{path}: changes something already known: {line}" for line in lost_lines(old, new)]
+            warnings = [f for f in dds.quality_findings(tree / "src") if f[0] in touched]
             if not problems:
                 dds.SRC = tree / "src"
                 if dds.cmd_verify(type("Args", (), {"ci": False})):
@@ -101,6 +104,8 @@ def main(what):
                     problems += worse_attempts(base, tree, attempts)
         finally:
             git("worktree", "remove", "--force", str(tree))
+    for path, number, kind, text in warnings:  # advice: never part of the result
+        print(f"WARNING {path}:{number}: {kind}: {text}")
     for p in problems:
         print("PROBLEM", p)
     print(f"{'NOT OK' if problems else 'OK, now read the code'}: {head}")

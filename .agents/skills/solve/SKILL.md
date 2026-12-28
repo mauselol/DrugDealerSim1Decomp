@@ -22,7 +22,8 @@ description: Solve and submit functions of the Drug Dealer Simulator decompilati
 6. Write the C++. Use the field names from `src/include/types/<Class>.h`; the comments there give the offsets.
    If the game reads inside an `unknown_` block, see *Unnamed fields* below.
 7. `python dds.py check ADDR`. Lines marked GAME and YOURS are the differences. Change the C++ and repeat.
-8. On `MATCH`, read the result once more: do the names and types make sense? Then run `python dds.py verify`, and delete `attempts/<address>.cpp` if there is one.
+8. On `MATCH`, read the result once more against *Code quality* in `AGENTS.md`, and look at
+   `python dds.py quality ADDR`. Then run `python dds.py verify`, and delete `attempts/<address>.cpp` if there is one.
 
 If you give up after your tries, run `python dds.py save ADDR`. It moves your file to `attempts/` for the next solver
 if it is closer than what is there. Keep the header lines it needs and include them and the attempt in your pull request
