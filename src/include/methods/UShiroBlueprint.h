@@ -13,3 +13,5 @@
     static void testReferences(float& a, float& b, float& c, float& d);
     static int32 WeightedArrayRand(TArray<float>& values);
     static void SimpleGrid(float spacingX, float spacingY, int32 width, int32 index, float& x, float& y);
+    static void calculateSky(int32 day, int32 hour, int32 minute, bool& outIsDay, float& outSunAngle, float& outTwilight,
+                             float& outIntensity, bool& outFlag, float& outMicroseconds);

@@ -44,3 +44,4 @@
     bool GetAvailableDigDestinations(int32 actorIndex, TArray<struct FTS_AvailableDestinations>& destinations);
     bool BuyUpgradeForConn(int32 connectionIndex, int32 upgradeIndex);
     bool GetAvailableTeleportDestinations(int32 actorIndex, TArray<struct FTS_AvailableDestinations>& destinations);
+    void PrintConnData();
