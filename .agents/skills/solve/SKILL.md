@@ -11,6 +11,7 @@ description: Solve and submit functions of the Drug Dealer Simulator decompilati
    already in an open pull request, but if it says it could not check them (or not all), check
    https://github.com/mauselol/DrugDealerSim1Decomp/pulls yourself.
    `--min 30 --max 90` picks by size in bytes.
+   If the work will go into a pull request, claim the addresses first (*Claim*).
 3. `python dds.py show ADDR --callers`. Also `show` the small functions it calls (several addresses at once work).
    A name marked "our name" was chosen in an earlier solved file, not by the game: use it as it is.
 4. `python dds.py new ADDR` creates `src/game/<address>.cpp`. If `show` or `next` mentioned a saved attempt, this
@@ -27,7 +28,23 @@ If you give up after your tries, run `python dds.py save ADDR`. It moves your fi
 if it is closer than what is there. Keep the header lines it needs and include them and the attempt in your pull request
 (*Submit*). If it is not saved, delete your file and the lines you added for it.
 
+## Claim (ask the user first)
+
+A claim tells other solvers what you are working on, so you don't do the same work twice. It is a draft pull request
+with no changes yet, and `next` skips the addresses in its title. Claiming publishes to GitHub, so ask the user once.
+
+1. Check the commit e-mail as in *Submit*, step 2.
+2. `git switch -c solve-14047d620`, `git commit --allow-empty -m "Claim 0x14047d620"`, `git push -u origin HEAD`.
+3. `gh pr create --draft --repo mauselol/DrugDealerSim1Decomp --base main --title "Claim 0x14047d620" --body "Working on it."`
+   Start the title with `Claim`, then up to 10 addresses. Without the GitHub command line, give the user the link that
+   `git push` printed and ask them to open it as a draft.
+
+A claim is closed **6 hours** after it was opened. Send what you have before then. To finish, commit your work to the
+same branch, push, and use `gh pr edit --title "Solve 0x14047d620"` and `gh pr ready`. Close a claim you give up on.
+
 ## Submit (only when the user asks)
+
+If you claimed the functions, use that branch and pull request: do steps 1, 2 and 4, push, and finish as under *Claim*.
 
 1. `python dds.py verify` must show 0 problems.
 2. `git config user.email` must end in `@users.noreply.github.com`, because commits are public. If not, ask the user for
