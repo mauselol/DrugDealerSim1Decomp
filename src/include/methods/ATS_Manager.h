@@ -27,3 +27,6 @@
     bool IsUpgradeVisibleInConn(int32 connectionIndex, int32 upgradeIndex);
     int32 AddMoneyToConnection(int32 connectionIndex, float amount);
     bool IsUpgradeAvailableForConn(int32 connectionIndex, int32 upgradeIndex);
+    void RecalcProgressReportsForConn(int32 connectionIndex);
+    bool RegisterNewEntrance(class ATS_TunnelEntrence* entranceActor);
+    void RegisterOnLoadTunnel(class ATS_TunnelEntrence* const& entranceActor);
