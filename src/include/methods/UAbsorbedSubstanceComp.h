@@ -20,3 +20,4 @@
     float GetCurrentConcentration(float time);
     float GetExcretedAmount(float time);
     void MergeTakenEffects(UAbsorbedSubstanceComp* source, class ASubstancesAndEffects* sae, float factor, float reduction);
+    void InitFactorHandler();

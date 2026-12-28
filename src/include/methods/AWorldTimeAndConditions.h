@@ -68,3 +68,4 @@
     void Tick(float deltaTime);
     void CalcInteraction();
     float GetAnyTimeSunPower(int32 index, float hour);
+    void CalcSunRaysAngle();
