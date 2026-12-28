@@ -5,3 +5,4 @@
     void calcSingleSegment(class ATrainRealSegment* segment);
     void calcTotalWeigthAndPower();
     void SpawnTrainSegments();
+    void Unknown_140492a70(float DeltaTime);
