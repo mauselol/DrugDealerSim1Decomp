@@ -64,7 +64,9 @@ public:
     class UAirComponent* tempAirProfileB;                       // 0x378
     class USeasonAstralComponent* tempSeasonAstralA;            // 0x380
     class USeasonAstralComponent* tempSeasonAstralB;            // 0x388
-    uint8 unknown_390[0x24];
+    uint8 unknown_390[0x1c];
+    int32 maxSavedMarkups;                                      // 0x3ac
+    int32 maxSavedHours;                                        // 0x3b0
     float tempDebProgress;                                      // 0x3b4
     float t1;                                                   // 0x3b8
     float t2;                                                   // 0x3bc
@@ -130,6 +132,8 @@ static_assert(offsetof(UCepWeatherComponent, tempAirProfileA) == 0x370, "layout"
 static_assert(offsetof(UCepWeatherComponent, tempAirProfileB) == 0x378, "layout");
 static_assert(offsetof(UCepWeatherComponent, tempSeasonAstralA) == 0x380, "layout");
 static_assert(offsetof(UCepWeatherComponent, tempSeasonAstralB) == 0x388, "layout");
+static_assert(offsetof(UCepWeatherComponent, maxSavedMarkups) == 0x3ac, "layout");
+static_assert(offsetof(UCepWeatherComponent, maxSavedHours) == 0x3b0, "layout");
 static_assert(offsetof(UCepWeatherComponent, tempDebProgress) == 0x3b4, "layout");
 static_assert(offsetof(UCepWeatherComponent, t1) == 0x3b8, "layout");
 static_assert(offsetof(UCepWeatherComponent, t2) == 0x3bc, "layout");
