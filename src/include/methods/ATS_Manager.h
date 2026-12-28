@@ -21,3 +21,6 @@
     int32 FindConnectionIndex(int32 indexA, int32 indexB);
     int32 GetRaidDeepSeek(int32 index);
     float GetNotPayedDistance(int32 connectionIndex);
+    bool HasUpgradeByIndex(int32 upgradeIndex);
+    FTS_ConnectionWorkUpgrade GetUpgradeByIndex(int32 upgradeIndex);
+    bool IsUpgradeBoughtInConn(int32 connectionIndex, int32 upgradeIndex);

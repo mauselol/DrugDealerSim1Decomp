@@ -16,3 +16,5 @@
     void MergePerceptionImpact(class UEB_Perception* source, class ASubstancesAndEffects* sae, float factor);
     void CalcInjection(class AHumanoidActor* actor, float time);
     void StoreSaveData(TArray<float>* saveData, int32 start);
+    float GetDecompositedAmount(float time);
+    float GetCurrentConcentration(float time);
