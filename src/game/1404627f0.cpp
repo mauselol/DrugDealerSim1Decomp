@@ -1,6 +1,5 @@
 // address: 0x1404627f0
 // name: Unknown_1404627f0
-// attempt: 42 of 252 bytes right, 39 of 42 instructions match
 // uses: Unknown_141174200 = 0x141174200
 // uses: VTable_141fa8f10 = 0x141fa8f10
 #include "core.h"
@@ -56,9 +55,10 @@ extern uint64 VTable_141fa8f10;
 Unknown_1404627f0_Object* Unknown_1404627f0(Unknown_1404627f0_Object* p)
 {
     Unknown_141174200(p);
-    p->value328 = 0x30;
     p->vtable = &VTable_141fa8f10;
-    p->flag1 = 1;
+    p->value328 = 0x30;
+    p->value32c = 9.0f;
+    p->value330 = 21.0f;
     p->value338 = 0;
     p->value340 = 0;
     p->value350 = 0;
@@ -86,7 +86,6 @@ Unknown_1404627f0_Object* Unknown_1404627f0(Unknown_1404627f0_Object* p)
     p->value400 = 0;
     p->value404 = 0;
     p->value428 = 0;
-    p->value32c = 9.0f;
-    p->value330 = 21.0f;
+    p->flag1 = 1;
     return p;
 }
