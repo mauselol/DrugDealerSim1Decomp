@@ -35,7 +35,11 @@ public:
     class UWTACFactorsComponent* currentFactors;                // 0x3b0
     class UWorldPhysicsComponent* planetPhysicsData;            // 0x3b8
     bool weatherSpectrateMode;                                  // 0x3c0
-    uint8 unknown_3c1[0x13];
+    uint8 unknown_3c1[0x3];
+    float currentImpactA;                                       // 0x3c4
+    float currentImpactB;                                       // 0x3c8
+    int32 currentSeasonA;                                       // 0x3cc
+    int32 currentSeasonB;                                       // 0x3d0
     bool loadStarted;                                           // 0x3d4
     uint8 unknown_3d5[0x3];
     float absmin_UltraSKyTime;                                  // 0x3d8
@@ -124,6 +128,10 @@ static_assert(offsetof(AWorldTimeAndConditions, innerCalcFrameSkip) == 0x3a8, "l
 static_assert(offsetof(AWorldTimeAndConditions, currentFactors) == 0x3b0, "layout");
 static_assert(offsetof(AWorldTimeAndConditions, planetPhysicsData) == 0x3b8, "layout");
 static_assert(offsetof(AWorldTimeAndConditions, weatherSpectrateMode) == 0x3c0, "layout");
+static_assert(offsetof(AWorldTimeAndConditions, currentImpactA) == 0x3c4, "layout");
+static_assert(offsetof(AWorldTimeAndConditions, currentImpactB) == 0x3c8, "layout");
+static_assert(offsetof(AWorldTimeAndConditions, currentSeasonA) == 0x3cc, "layout");
+static_assert(offsetof(AWorldTimeAndConditions, currentSeasonB) == 0x3d0, "layout");
 static_assert(offsetof(AWorldTimeAndConditions, loadStarted) == 0x3d4, "layout");
 static_assert(offsetof(AWorldTimeAndConditions, absmin_UltraSKyTime) == 0x3d8, "layout");
 static_assert(offsetof(AWorldTimeAndConditions, sunrise_UltraSkyTime) == 0x3dc, "layout");
