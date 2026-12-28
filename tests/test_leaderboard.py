@@ -170,6 +170,52 @@ class Leaderboard(unittest.TestCase):
         self.assertIn("0 of 1", out)
         self.assertNotIn("33\u201364", out)
 
+    def test_topic_rules(self):
+        c = lambda name, comment="", incs=(), code="": board.classify_topic("0xdead", name, comment, incs, code)
+        self.assertEqual(c("AWorldTimeAndConditions::GetRainLogger"), "Weather and time")
+        self.assertEqual(c("ATrainControllerCode::calcSingleSegment"), "Trains")
+        self.assertEqual(c("AWorldTimeAndConditions::PoliceArrestTimeShift"), "Police")
+        self.assertEqual(c("UAddictionComp::GetDataLevel"), "Addiction and tolerance")
+        self.assertEqual(c("UHumanoidComponent::GetAddictionLevel"), "Addiction and tolerance")
+        self.assertEqual(c("AWorldTimeAndConditions::GetFromSaveSpace"), "Saving")
+        self.assertEqual(c("ATS_Manager::GetCurrentGameTime"), "Economy and contacts")
+        self.assertEqual(c("UShiroBlueprint::SimpleGrid"), "Helpers and containers")
+        self.assertEqual(c("", "", ["core.h", "types/FSetBitIterator.h"]), "Helpers and containers")
+        self.assertEqual(c("", "Unknown_14045e5a0", ["core.h"]), "Unknown")
+        self.assertEqual(board.classify_topic("0x14047f3a0", ""), "Drugs and body effects")
+
+    def test_topics_add_up_and_render_escaped(self):
+        r = Repo(self.tmp / "topics", {
+            "a1": (10, "AWorldTimeAndConditions::GetSunPower"),
+            "a2": (20, "ATS_Manager::AddMoneyToConnection"),
+            "a3": (30, "ALockpickPuzzle::IsUnlocked"),
+            "a4": (40, ""),
+        })
+        for a in ("a1", "a2", "a3"):
+            r.solve(a, ALICE, f'// address: 0x{a}\n// name: {a}\n')
+        functions, total, _bytes, _sizes = board.solved(r.path)
+        data = board.topics(r.path, {f["address"] for f in functions})
+        self.assertEqual(sum(len(v) for v in data.values()), total)
+        self.assertEqual(sum(f["solved"] for v in data.values() for f in v), len(functions))
+        by_topic = {t: [f["address"] for f in fs] for t, fs in data.items()}
+        self.assertEqual(by_topic["Weather and time"], ["0xa1"])
+        self.assertEqual(by_topic["Economy and contacts"], ["0xa2"])
+        self.assertEqual(by_topic["Lockpicking"], ["0xa3"])
+        self.assertEqual(by_topic["Unknown"], ["0xa4"])
+        out = board.build(r.path, self.tmp / "out-topics")[0].read_text("utf-8")
+        self.assertIn("Progress by topic", out)
+        self.assertIn("approximate grouping", out)
+        self.assertIn("Unknown", out)
+        self.assertIn("3 of 4", out)
+        self.assertIn("a1", out)
+        self.assertIn("Not solved yet", out)
+        # hostile name in a topic list is escaped
+        r2 = Repo(self.tmp / "topics-esc", {"a1": (10, "<b>&</b>")})
+        r2.solve("a1", ALICE, "// x\n")
+        out2 = board.build(r2.path, self.tmp / "out-topics-esc")[0].read_text("utf-8")
+        self.assertIn("&lt;b&gt;&amp;&lt;/b&gt;", out2)
+        self.assertNotIn("<b>&</b>", out2)
+
     def test_an_empty_project_still_builds(self):
         out = board.build(self.repo.path, self.tmp / "out")[0].read_text("utf-8")
         self.assertIn("0 of 4", out)
