@@ -1,6 +1,6 @@
 // address: 0x140489920
 // name: Unknown_140489920
-// attempt: 379 of 652 bytes right, 164 of 193 instructions match
+// attempt: 384 of 652 bytes right, 168 of 193 instructions match
 // Rebuilds the hash of a set of 24 byte elements keyed by a pointer.
 // uses: FindFirstSetBit = 0x14023f060
 // uses: ResizeInlineHash = 0x1402466c0
@@ -132,7 +132,7 @@ static __forceinline FSetBitIterator MakeBitIterator(const FBitArray& flags, int
 static __forceinline uint32 HashCombine(uint32 a, uint32 c)
 {
     uint32 b = 0x9e3779b9;
-    a += b;
+    a += 0x9e3779b9;
     a -= b; a -= c; a ^= (c >> 13);
     b -= c; b -= a; b ^= (a << 8);
     c -= a; c -= b; c ^= (b >> 13);

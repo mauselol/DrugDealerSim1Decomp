@@ -1,6 +1,6 @@
 // address: 0x140495860
 // name: ASeasonProfile::Unknown_140495860
-// attempt: 157 of 376 bytes right, 70 of 91 instructions match
+// attempt: 166 of 376 bytes right, 70 of 91 instructions match
 // uses: Lerp = 0x140495e80
 // uses: InverseLerp = 0x140499230
 #include "types/ASeasonProfile.h"
@@ -32,6 +32,13 @@ static inline float InlineInverseLerp(float from, float to, float value)
     return (value - from) / (to - from);
 }
 
+static inline float SeasonAt(float x, float from, float to)
+{
+    if (x <= from)
+        return 1.0f;
+    return 1.0f - InlineInverseLerp(from, to, x);
+}
+
 void ASeasonProfile::Unknown_140495860()
 {
     if (!unknown_670)
@@ -43,10 +50,7 @@ void ASeasonProfile::Unknown_140495860()
             float x = (float)i;
             if (x >= seasonMargin)
             {
-                if (x <= seasonMargin + length)
-                    unknown_4e0[i] = 1.0f;
-                else
-                    unknown_4e0[i] = 1.0f - InlineInverseLerp(seasonMargin + length, 100.0f, x);
+                unknown_4e0[i] = SeasonAt(x, seasonMargin + length, 100.0f);
             }
             unknown_350[i] = InlineLerp(0.0f, seasonConditionsImpactance, unknown_4e0[i]);
         }
