@@ -1,6 +1,6 @@
 // address: 0x140463c30
 // name: Unknown_140463c30
-// attempt: 91 of 630 bytes right, 74 of 154 instructions match
+// attempt: 86 of 630 bytes right, 102 of 154 instructions match
 // Constructor: empties the arrays and the map, then resets the bounds.
 // uses: FMemoryFree = 0x1404ec100
 // uses: sub_1404674b0 = 0x1404674b0
@@ -61,7 +61,9 @@ static inline void MoveArray(FArrayData& to, FArrayData& from)
     {
         if (to.Data)
             FMemoryFree(to.Data);
-        to = from;
+        to.Data = from.Data;
+        to.Num = from.Num;
+        to.Max = from.Max;
         Clear(from);
     }
 }
@@ -78,7 +80,9 @@ static inline void MoveNames(FArrayData& to, FArrayData& from)
         }
         if (to.Data)
             FMemoryFree(to.Data);
-        to = from;
+        to.Data = from.Data;
+        to.Num = from.Num;
+        to.Max = from.Max;
         Clear(from);
     }
 }
@@ -123,7 +127,8 @@ FUnknown_140463c30* Unknown_140463c30(FUnknown_140463c30* self)
     Clear(self->ListB);
     Clear(self->ListC);
 
-    FArrayData names = {};
+    FArrayData names;
+    Clear(names);
     MoveNames(self->Names, names);
     {
         FMapData map;
@@ -135,11 +140,14 @@ FUnknown_140463c30* Unknown_140463c30(FUnknown_140463c30* self)
         if (map.Elements.Data)
             FMemoryFree(map.Elements.Data);
     }
-    FArrayData listA = {};
+    FArrayData listA;
+    Clear(listA);
     MoveArray(self->ListA, listA);
-    FArrayData listB = {};
+    FArrayData listB;
+    Clear(listB);
     MoveArray(self->ListB, listB);
-    FArrayData listC = {};
+    FArrayData listC;
+    Clear(listC);
     MoveArray(self->ListC, listC);
 
     self->unknown_090 = 0;
