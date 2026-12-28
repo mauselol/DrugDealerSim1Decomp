@@ -45,3 +45,5 @@
     bool BuyUpgradeForConn(int32 connectionIndex, int32 upgradeIndex);
     bool GetAvailableTeleportDestinations(int32 actorIndex, TArray<struct FTS_AvailableDestinations>& destinations);
     void PrintConnData();
+    void CalcNextIndexBasedOnIndex();
+    void SpawnEntranceAndRegister();
