@@ -10,3 +10,4 @@
     int32 GetNextIndex(int32 index, int32 step);
     void StartCommitSession(float startTime);
     float GetSum(int32 index);
+    void EndCommitSession(float endValue, bool fillRemaining);

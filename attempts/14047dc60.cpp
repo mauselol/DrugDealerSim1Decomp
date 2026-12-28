@@ -1,0 +1,72 @@
+// address: 0x14047dc60
+// name: ATS_Manager::IsUpgradeBoughtInConn
+// attempt: 24 of 302 bytes right, 52 of 78 instructions match
+// uses: DestroyIntSetElements = 0x140465c10
+// uses: ATS_Manager::GetUpgradeByIndex = 0x14047ad80
+// uses: ATS_Manager::HasUpgradeByIndex = 0x14047b390
+// uses: FMemoryFree = 0x1404ec100
+#include "types/ATS_Manager.h"
+
+struct FSetElementId { int32 Index; };
+
+struct IntSetElement
+{
+    int32 Value;
+    FSetElementId HashNextId;
+    int32 HashIndex;
+};
+
+struct IntSet
+{
+    TArray<IntSetElement> Elements;
+    uint8 AllocationFlags[0x20];
+    int32 FirstFreeIndex, NumFreeIndices;
+    FSetElementId InlineHash;
+    FSetElementId* Hash;
+    int32 HashSize;
+};
+
+void DestroyIntSetElements(IntSet* set);
+void FMemoryFree(void* ptr);
+
+static inline FSetElementId FindConnection(const IntSet& set, const int32& index)
+{
+    if (set.Elements.Num - set.NumFreeIndices)
+    {
+        // Unreal's inline allocator combines the heap pointer with a masked inline address.
+        uint64 inlineMask = set.Hash ? 0 : ~uint64(0);
+        const auto* hash = reinterpret_cast<const FSetElementId*>(reinterpret_cast<uint64>(set.Hash) |
+            (inlineMask & reinterpret_cast<uint64>(&set.InlineHash)));
+        FSetElementId id = hash[index & (set.HashSize - 1)];
+        while (id.Index != -1)
+        {
+            const IntSetElement& element = set.Elements.Data[id.Index];
+            if (element.Value == index) return id;
+            id = element.HashNextId;
+        }
+    }
+    return {-1};
+}
+
+static inline bool UsesConnection(const FTS_ConnectionWorkUpgrade& upgrade, const int32& connectionIndex)
+{
+    if (!upgrade.Enabled) return false;
+    if (upgrade.CanUpgradeBeUsedParallel == true)
+        return FindConnection(*reinterpret_cast<const IntSet*>(upgrade.WorkingInConnections_raw), connectionIndex).Index != -1;
+    return upgrade.UsingConnectionIndex == connectionIndex;
+}
+
+bool ATS_Manager::IsUpgradeBoughtInConn(int32 connectionIndex, int32 upgradeIndex)
+{
+    if (HasUpgradeByIndex(upgradeIndex) != true || connectionIndex >= EntConnections.Num)
+        return false;
+
+    FTS_ConnectionWorkUpgrade upgrade = GetUpgradeByIndex(upgradeIndex);
+    bool bought = UsesConnection(upgrade, connectionIndex);
+    IntSet& connections = *reinterpret_cast<IntSet*>(upgrade.WorkingInConnections_raw);
+    connections.HashSize = 0;
+    if (connections.Hash) FMemoryFree(connections.Hash);
+    DestroyIntSetElements(&connections);
+    if (upgrade.UpgradeName.Text.Data) FMemoryFree(upgrade.UpgradeName.Text.Data);
+    return bought;
+}

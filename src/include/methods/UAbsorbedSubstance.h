@@ -9,3 +9,4 @@
     void DeepCopyHealth(class UEB_BodyHealth* source);
     void DeepCopySpirit(class UEB_Spirit* source);
     float GetPurityFactor();
+    float GetDecompositedAmunt(float time);
