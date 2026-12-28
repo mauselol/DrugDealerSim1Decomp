@@ -1,6 +1,6 @@
 // address: 0x14047d8d0
 // name: AHumanoidActor::IsSubstanceEffective
-// attempt: 483 of 564 bytes right, 163 of 167 instructions match
+// attempt: 524 of 564 bytes right, 164 of 167 instructions match
 // uses: FindFirstSetBit = 0x14023f060
 #include "types/AHumanoidActor.h"
 #include "types/UAbsorbedSubstanceComp.h"
@@ -61,8 +61,8 @@ static inline void SeekSetBit(FSetBitIterator& it)
 static __forceinline FSetBitIterator MakeBitIterator(const FBitArray& flags, int32 start)
 {
     FSetBitIterator it;
-    it.WordIndex = start >> 5;
     it.Mask = 1u << (start & 31);
+    it.WordIndex = start >> 5;
     it.Array = &flags;
     it.UnvisitedBitMask = ~0u << (start & 31);
     it.CurrentBitIndex = start;

@@ -1,32 +1,17 @@
 // address: 0x14045eee0
-// name: Unknown_14045eee0
-// attempt: 46 of 168 bytes right, 12 of 41 instructions match
-// A constructor of an unknown class: vtable 0x141fa36d8, same base call and flag clear as Unknown_14045e5a0.
+// name: ABU_UpgradeLineActor_Constructor
+// attempt: 134 of 168 bytes right, 37 of 41 instructions match
 // uses: Unknown_141174200 = 0x141174200
 // uses: VTable_141fa36d8 = 0x141fa36d8
 // uses: FMemoryFree = 0x1404ec100
-#include "core.h"
+#include "types/ABU_UpgradeLineActor.h"
 
 void Unknown_141174200(void* self);
 void FMemoryFree(void* ptr);
 extern uint64 VTable_141fa36d8;
 
-struct FPair
-{
-    void* A;
-    void* B;
-};
-
-static inline void Assign(FPair& to, const FPair& from)
-{
-    if (&to != &from)
-    {
-        to.A = from.A;
-        to.B = from.B;
-    }
-}
-
-static inline void Assign(TArray<void*>& to, const TArray<void*>& from)
+template<class T>
+static inline void AssignArray(TArray<T>& to, const TArray<T>& from)
 {
     if (&to != &from)
     {
@@ -38,31 +23,29 @@ static inline void Assign(TArray<void*>& to, const TArray<void*>& from)
     }
 }
 
-void* Unknown_14045eee0(void* self)
+ABU_UpgradeLineActor* ABU_UpgradeLineActor_Constructor(ABU_UpgradeLineActor* self)
 {
-    uint8* p = (uint8*)self;
-    struct { FPair Pair; TArray<void*> List; } empty;
     Unknown_141174200(self);
-    p[0x34] &= 0xfd;
-    *(void**)p = &VTable_141fa36d8;
-    *(void**)(p + 0x328) = 0;
-    TArray<void*>& list = *(TArray<void*>*)(p + 0x330);
-    *(int32*)(p + 0x340) = 0;
-    list.Data = 0;
-    list.Num = 0;
-    list.Max = 0;
-    *(uint16*)(p + 0x344) = 1;
-    *(void**)(p + 0x348) = 0;
-    *(int32*)(p + 0x350) = 0;
-    FPair& pair = *(FPair*)(p + 0x358);
-    pair.A = 0;
-    pair.B = 0;
-    empty.Pair.A = 0;
-    empty.Pair.B = 0;
-    Assign(pair, empty.Pair);
-    empty.List.Data = 0;
-    empty.List.Num = 0;
-    empty.List.Max = 0;
-    Assign(list, empty.List);
-    return p;
+    *(uint8*)((uint8*)self + 0x34) &= 0xfd;
+    *(void**)self = &VTable_141fa36d8;
+    TArray<float> emptySaveSpace = {};
+    TArray<FBU_ObjectsToDetailsBridge> emptyUpgrades = {};
+    TArray<float>& saveSpace = self->SaveSpace;
+    TArray<FBU_ObjectsToDetailsBridge>& upgrades = self->UpgradesSettings;
+    self->CurrentLevel = 0;
+    self->seenMaxLevel = 0;
+    self->MaxLevel = 0;
+    saveSpace.Data = 0;
+    saveSpace.Num = 0;
+    saveSpace.Max = 0;
+    self->MaxLevelAutoAdaptAfterLoad = true;
+    self->IsMainUpgradeLine = false;
+    self->BuildingUpgradeManagerPtr = 0;
+    upgrades.Data = 0;
+    upgrades.Num = 0;
+    upgrades.Max = 0;
+    self->MainLineLevelRequirement = 0;
+    AssignArray(upgrades, emptyUpgrades);
+    AssignArray(saveSpace, emptySaveSpace);
+    return self;
 }
