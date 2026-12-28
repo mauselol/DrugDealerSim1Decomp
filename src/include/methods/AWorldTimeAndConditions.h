@@ -57,3 +57,5 @@
     float GetSunPowerAfterBounced(float angle);
     void PureInit();
     void ReInitLoggers();
+    void BeginPlay();
+    void Calc();
