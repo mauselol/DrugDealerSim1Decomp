@@ -1,6 +1,5 @@
 // address: 0x140467a50
 // name: Unknown_140467a50
-// attempt: 249 of 262 bytes right, 61 of 62 instructions match
 // uses: FMemoryFree = 0x1404ec100
 // uses: Unknown_1402b1ce0 = 0x1402b1ce0
 // uses: sub_1404748d0 = 0x1404748d0
@@ -40,12 +39,6 @@ static inline void Release(void* ptr)
         FMemoryFree(ptr);
 }
 
-static inline void Empty(int32*& data, int32& num)
-{
-    num = 0;
-    Release(data);
-}
-
 Unknown_140467a50_This* Unknown_140467a50(Unknown_140467a50_This* self, int32 flags)
 {
     self->field_400.Num = 0;
@@ -55,7 +48,10 @@ Unknown_140467a50_This* Unknown_140467a50(Unknown_140467a50_This* self, int32 fl
     Release(self->field_3c0);
     Release(self->field_3a8);
     Release(self->field_390);
-    Empty(self->field_380.Data, self->field_380.Num);
+    *(volatile int32*)&self->field_380.Num = 0;
+    int32* fieldData = *(int32* volatile*)&self->field_380.Data;
+    if (fieldData)
+        FMemoryFree(fieldData);
     FreeStringIntMap(&self->field_340, 0);
     Release(self->field_360);
     Release(self->field_340);
