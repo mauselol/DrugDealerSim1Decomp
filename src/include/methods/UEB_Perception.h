@@ -2,3 +2,4 @@
     void SetClassBasics();
     void InitAsMaxClamp();
     void InitAsMinClamp();
+    void RestoreFromData(TArray<float>& data, int32 index);
