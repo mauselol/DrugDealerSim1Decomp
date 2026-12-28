@@ -1,6 +1,5 @@
 // address: 0x1404890c0
 // name: Unknown_1404890c0
-// attempt: 270 of 519 bytes right, 143 of 151 instructions match
 // Rebuilds the hash of a set.
 // uses: FindFirstSetBit = 0x14023f060
 // uses: ResizeInlineHash = 0x1402466c0
@@ -146,8 +145,10 @@ void Unknown_1404890c0(FSet* set)
         ResizeInlineHash(&set->Hash, 0, size, sizeof(int32));
         for (int32 i = 0; i < size; ++i)
             Bucket(set, i) = -1;
-        for (FElementIterator it = { set, MakeBitIterator(set->Elements.AllocationFlags, 0) };
-             it.Bits.CurrentBitIndex < it.Bits.Array->NumBits;)
+        FElementIterator it;
+        it.Bits = MakeBitIterator(set->Elements.AllocationFlags, 0);
+        it.Set = set;
+        for (; it.Bits.CurrentBitIndex < it.Bits.Array->NumBits;)
         {
             int32 id = it.Bits.CurrentBitIndex;
             HashElement(set, id, it.Set->Elements.Elements.Data[id]);
