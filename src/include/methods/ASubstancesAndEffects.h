@@ -7,3 +7,4 @@
     void GetTriggeredEffectsByIndex(int32 index, struct FTriggeredEffectSet& effects);
     void CheckEffectTriggers(struct FTriggeredEffectSet& effects, int32 index);
     bool CheckForSubstanceEffects(int32 index);
+    void GetSubstanceEffects(class AActiveSubstance* substance, struct FTriggeredEffectSet& effects);
