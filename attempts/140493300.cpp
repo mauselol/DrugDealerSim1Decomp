@@ -1,17 +1,17 @@
 // address: 0x140493300
 // name: ATS_Manager::TranslateActorToDataIndex
-// attempt: 127 of 762 bytes right, 62 of 195 instructions match
+// attempt: 295 of 762 bytes right, 157 of 195 instructions match
 // uses: StrihashDeprecated = 0x14023a210
 // uses: FStringResize = 0x140246870
 // uses: FCString_Stricmp = 0x1402e0990
 // uses: FMemoryFree = 0x1404ec100
-// uses: FMemoryMove = 0x141e3e34a
+// uses: memcpy = 0x141e3e34a
 #include "types/ATS_Manager.h"
 
 uint32 StrihashDeprecated(const wchar_t* text);
 int32 FCString_Stricmp(const wchar_t* a, const wchar_t* b);
 void FStringResize(TArray<wchar_t>* arr, int32 newNum, int32 oldMax);
-void* FMemoryMove(void* dst, const wchar_t* src, uint64 size);
+extern "C" void* memcpy(void* dst, const void* src, size_t size);
 void FMemoryFree(void* ptr);
 
 namespace
@@ -29,30 +29,26 @@ struct FStringValue
 {
     TArray<wchar_t> Text;
 
-    __forceinline FStringValue(FStringValue&& Other)
-    {
-        Text.Data = Other.Text.Data;
-        Other.Text.Data = 0;
-        Text.Num = Other.Text.Num;
-        Other.Text.Num = 0;
-        Text.Max = Other.Text.Max;
-        Other.Text.Max = 0;
-    }
     __forceinline FStringValue(const FStringValue& Other)
     {
+        TArray<wchar_t> Copy;
         int32 Num = Other.Text.Num;
         const wchar_t* Data = Other.Text.Data;
-        Text.Data = 0;
-        Text.Num = Num;
-        if (Num)
+        Copy.Data = 0;
+        Copy.Num = Num;
+        if (!Num)
         {
-            FStringResize(&Text, Num, 0);
-            FMemoryMove(Text.Data, Data, (uint64)Num + (uint64)Num);
         }
         else
         {
-            Text.Max = 0;
+            FStringResize(&Copy, Num, 0);
+            wchar_t* Dest = Copy.Data;
+            memcpy(Dest, Data, (uint64)Num + (uint64)Num);
+            Copy.Data = Dest;
         }
+        Text.Data = Copy.Data;
+        Text.Num = Copy.Num;
+        Text.Max = Copy.Max;
     }
     __forceinline ~FStringValue()
     {
@@ -123,17 +119,19 @@ template <class K, class V> struct TMapView
 };
 }
 
-static __forceinline FStringValue CopyName(const FStringValue& Name) { FStringValue Copy(Name); return static_cast<FStringValue&&>(Copy); }
+static __forceinline void FindDataIndex(ATS_Manager& Manager, const FStringValue& Name, int32& Result)
+{
+    typedef TMapView<FStringValue, int32> FIndexMap;
+    const FStringValue Key = Name;
+    if (reinterpret_cast<FIndexMap*>(Manager.EntDataIndex_raw)->Contains(Key))
+        Result = reinterpret_cast<FIndexMap*>(Manager.EntDataIndex_raw)->FindChecked(Key);
+}
 
 int32 ATS_Manager::TranslateActorToDataIndex(int32 actorIndex)
 {
-    TMapView<int32, FStringValue>& Names = reinterpret_cast<TMapView<int32, FStringValue>&>(EntrencesReverseIndex_raw);
-    TMapView<FStringValue, int32>& Indices = reinterpret_cast<TMapView<FStringValue, int32>&>(EntDataIndex_raw);
+    typedef TMapView<int32, FStringValue> FNameMap;
     int32 Result = -1;
-    if (actorIndex >= 0 && Names.Contains(actorIndex))
-    {
-        const FStringValue Key = CopyName(Names.FindChecked(actorIndex));
-        if (Indices.Contains(Key)) Result = Indices.FindChecked(Key);
-    }
+    if (actorIndex >= 0 && reinterpret_cast<FNameMap*>(EntrencesReverseIndex_raw)->Contains(actorIndex))
+        FindDataIndex(*this, reinterpret_cast<FNameMap*>(EntrencesReverseIndex_raw)->FindChecked(actorIndex), Result);
     return Result;
 }
