@@ -1,6 +1,6 @@
 // address: 0x140488770
 // name: ATS_Manager::RegisterOnLoadTunnel
-// attempt: 254 of 1723 bytes right, 112 of 435 instructions match
+// attempt: 206 of 1723 bytes right, 221 of 435 instructions match
 // uses: StrihashDeprecated = 0x14023a210
 // uses: FStringResize = 0x140246870
 // uses: FCString_Stricmp = 0x1402e0990
@@ -11,7 +11,7 @@
 // uses: TArray40ResizeGrow = 0x14048ba00
 // uses: FMemoryFree = 0x1404ec100
 // uses: FNameToString = 0x1405cb260
-// uses: memcpy = 0x141e3e34a
+// uses: FMemoryMove = 0x141e3e34a
 // uses: ZeroVector = 0x142ddaac0
 #include "types/ATS_Manager.h"
 #include "types/ATS_TunnelEntrence.h"
@@ -24,15 +24,11 @@ public:
     float Translation[4];
 };
 
-namespace {
 struct FSetElementId
 {
     int32 Index;
-    __forceinline FSetElementId() {}
-    __forceinline FSetElementId(int32 i) : Index(i) {}
 };
 
-}
 struct Unknown_PointerMap
 {
     FSetElementId Unknown_140475070(const void* key);
@@ -42,10 +38,11 @@ extern FVector ZeroVector;
 uint32 StrihashDeprecated(const wchar_t*);
 int32 FCString_Stricmp(const wchar_t*, const wchar_t*);
 void FStringResize(TArray<wchar_t>*, int32, int32);
-extern "C" void* memcpy(void*, const void*, size_t);
+void* FMemoryMove(void*, const void*, uint64);
 void FMemoryFree(void*);
-void FNameToString(const FName*, FString*);
-void TArray40ResizeGrow(TArray<FTS_EntrenceData>*, int32);
+FString* FNameToString(const FName*, FString*);
+struct FElem40;
+void TArray40ResizeGrow(TArray<FElem40>*);
 void AddEntrancePointer(void*, FSetElementId*, ATS_TunnelEntrence* const*, bool*);
 void AddStringIndex(void*, FSetElementId*, const void*, bool*);
 void Unknown_14045bbe0(void*, FSetElementId*, const void*, bool*);
@@ -74,13 +71,13 @@ struct TIndexMap
         int32 HashIndex;
     };
     TArray<FElement> Elements;
-    uint8 AllocationFlags[0x20];
+    FAllocationBits AllocationFlags;
     int32 FirstFreeIndex, NumFreeIndices;
     struct
     {
         FSetElementId Inline[2];
         FSetElementId* Secondary;
-        __forceinline FSetElementId* GetAllocation()
+        __forceinline FSetElementId* GetAllocation() const
         {
             uint64 a = (uint64)Secondary;
             return (FSetElementId*)(a | (-(int64)!a & (uint64)Inline));
@@ -88,7 +85,7 @@ struct TIndexMap
     } Hash;
     int32 HashSize;
 
-    __forceinline FSetElementId FindId(const K& key)
+    __forceinline FSetElementId FindId(const K& key) const
     {
         if (Elements.Num - NumFreeIndices)
         {
@@ -97,14 +94,24 @@ struct TIndexMap
                  id.Index != -1; id = Elements.Data[id.Index].HashNextId)
                 if (Equal(Elements.Data[id.Index].Pair.Key, key)) return id;
         }
-        return -1;
+        return { -1 };
+    }
+
+    __forceinline bool Contains(const K& key) const
+    {
+        return FindId(key).Index != -1;
+    }
+
+    __forceinline FElement* Find(const K& key)
+    {
+        auto id = FindId(key);
+        if (id.Index != -1) return &Elements.Data[id.Index];
+        return nullptr;
     }
 
     __forceinline V& operator[](const K& key)
     {
-        auto id = FindId(key);
-        FElement* entry = id.Index != -1 ? Elements.Data + id.Index : nullptr;
-        return entry->Pair.Value;
+        return Find(key)->Pair.Value;
     }
 };
 
@@ -118,69 +125,81 @@ __forceinline void AddIndex(FNameIndex& map, const FString& name, const int32& i
     AddStringIndex(&map, &id, &pair, nullptr);
 }
 
-__forceinline void SetIndex(FNameIndex& map, const FString& name, const int32& index)
+__forceinline void CopyToEmpty(TArray<wchar_t>& dest, const wchar_t* chars, int32 n, int32 oldMax)
 {
-    if (map.FindId(name).Index == -1) AddIndex(map, name, index);
-    else map[name] = index;
-}
-
-__forceinline void CopyString(FString& dest, const FString& src)
-{
-    int32 n = src.Text.Num;
-    const wchar_t* data = src.Text.Data;
-    int32 oldMax = dest.Text.Max;
-    dest.Text.Num = n;
+    dest.Num = n;
     if (n || oldMax)
     {
-        FStringResize(&dest.Text, n, oldMax);
-        memcpy(dest.Text.Data, data, n * sizeof(wchar_t));
+        FStringResize(&dest, n, oldMax);
+        FMemoryMove(dest.Data, chars, n * sizeof(wchar_t));
     }
-    else dest.Text.Max = 0;
+    else dest.Max = 0;
 }
 
-__forceinline void SetReverse(FReverseIndex& map, const int32& index, const FString& name)
+__forceinline void Assign(FString& dest, const FString& src)
 {
-    if (map.FindId(index).Index == -1)
-    {
-        struct { const int32* Key; const FString* Value; } pair = { &index, &name };
-        FSetElementId id;
-        Unknown_14045bbe0(&map, &id, &pair, nullptr);
-    }
-    else
-    {
-        FString& dest = map[index];
-        if (&dest != &name) CopyString(dest, name);
-    }
+    if (&dest != &src)
+        CopyToEmpty(dest.Text, src.Text.Data, src.Text.Num, dest.Text.Max);
 }
 
-__forceinline FVector Location(const USceneComponent* root)
+__forceinline void AddReverse(FReverseIndex& map, const int32& index, const FString& name)
+{
+    struct { const int32* Key; const FString* Value; } pair = { &index, &name };
+    FSetElementId id;
+    Unknown_14045bbe0(&map, &id, &pair, nullptr);
+}
+
+struct FVectorValue
+{
+    float X, Y, Z;
+    __forceinline FVectorValue() {}
+    __forceinline operator const FVector&() const { return reinterpret_cast<const FVector&>(*this); }
+};
+
+__forceinline FVectorValue Location(const USceneComponent* root)
 {
     __m128 v = _mm_loadu_ps(root->Translation);
-    return { v.m128_f32[0], v.m128_f32[1], v.m128_f32[2] };
+    FVectorValue location;
+    _mm_store_ss(&location.X, v);
+    _mm_store_ss(&location.Y, _mm_shuffle_ps(v, v, 0x55));
+    _mm_store_ss(&location.Z, _mm_shuffle_ps(v, v, 0xaa));
+    return location;
 }
 
-__forceinline int32 Append(TArray<FTS_EntrenceData>& list, const FVector& location, const FString& name, int32 index)
+struct FEntranceData
 {
-    int32 i = list.Num++;
-    if (list.Num > list.Max) TArray40ResizeGrow(&list, i);
-    auto& dest = list.Data[i];
-    dest.EntrenaceLoc = location;
-    dest.EntrenceName.Text.Data = nullptr;
-    int32 n = name.Text.Num;
-    dest.EntrenceName.Text.Num = n;
-    if (n)
+    FVectorValue EntrenaceLoc;
+    FString EntrenceName;
+    int32 EntranceActorIndex;
+    __forceinline FEntranceData()
     {
-        FStringResize(&dest.EntrenceName.Text, n, 0);
-        memcpy(dest.EntrenceName.Text.Data, name.Text.Data, n * sizeof(wchar_t));
+        EntrenceName.Text.Data = nullptr;
+        EntrenceName.Text.Max = 0;
+        EntranceActorIndex = -1;
     }
-    else dest.EntrenceName.Text.Max = 0;
-    dest.EntranceActorIndex = index;
+    __forceinline ~FEntranceData()
+    {
+        if (EntrenceName.Text.Data) FMemoryFree(EntrenceName.Text.Data);
+    }
+};
+
+__forceinline int32 Append(TArray<FTS_EntrenceData>& list, const FEntranceData& data)
+{
+    const auto location = data.EntrenaceLoc;
+    int32 n = data.EntrenceName.Text.Num;
+    const int32 index = data.EntranceActorIndex;
+    int32 i = list.Num++;
+    if (list.Num > list.Max) TArray40ResizeGrow(reinterpret_cast<TArray<FElem40>*>(&list));
+    auto* entries = list.Data;
+    entries[i].EntrenaceLoc = location;
+    entries[i].EntrenceName.Text.Data = nullptr;
+    CopyToEmpty(entries[i].EntrenceName.Text, data.EntrenceName.Text.Data, n, 0);
+    entries[i].EntranceActorIndex = index;
     return i;
 }
 
 struct FActorName : FString
 {
-    __forceinline FActorName() { Text.Data = nullptr; Text.Num = Text.Max = 0; }
     __forceinline FActorName(FName name) { FNameToString(&name, this); }
     __forceinline ~FActorName() { if (Text.Data) FMemoryFree(Text.Data); }
 };
@@ -196,27 +215,38 @@ void ATS_Manager::RegisterOnLoadTunnel(ATS_TunnelEntrence* const& entranceActor)
         AddEntrancePointer(MapUserEntrences_raw, &id, &entranceActor, nullptr);
     }
     FActorName name(entranceActor->namePrivate);
-    FActorName dataName;
+    FEntranceData data;
     auto root = entranceActor->RootComponent;
-    FVector location = root ? Location(root) : ZeroVector;
-    CopyString(dataName, name);
-    int32 dataIndex = Append(EntrencesData, location, dataName, entranceActor->ManagerIndex);
+    data.EntrenaceLoc = root ? Location(root) : reinterpret_cast<const FVectorValue&>(ZeroVector);
+    Assign(data.EntrenceName, name);
+    data.EntranceActorIndex = entranceActor->ManagerIndex;
+    int32 dataIndex = Append(EntrencesData, data);
     entranceActor->ManagerDataIndex = dataIndex;
-    SetIndex(*(FNameIndex*)EntDataIndex_raw, name, dataIndex);
-    if (((FNameIndex*)EntrancesIndex_raw)->FindId(name).Index == -1)
+    if (reinterpret_cast<const FNameIndex*>(EntDataIndex_raw)->Contains(name))
+        (*reinterpret_cast<FNameIndex*>(EntDataIndex_raw))[name] = dataIndex;
+    else
+        AddIndex(*reinterpret_cast<FNameIndex*>(EntDataIndex_raw), name, dataIndex);
+    if (reinterpret_cast<const FNameIndex*>(EntrancesIndex_raw)->Contains(name))
     {
-        int32 index = NextIndexGen++;
-        entranceActor->ManagerIndex = index;
-        entranceActor->StartGameManaged = true;
-        AddIndex(*(FNameIndex*)EntrancesIndex_raw, name, index);
-        SetReverse(*(FReverseIndex*)EntrencesReverseIndex_raw, index, name);
+        int32 index = (*reinterpret_cast<FNameIndex*>(EntrancesIndex_raw))[name];
+        auto* actor = entranceActor;
+        actor->StartGameManaged = true;
+        actor->ManagerIndex = index;
         EntrencesData.Data[dataIndex].EntranceActorIndex = index;
     }
     else
     {
-        int32 index = (*(FNameIndex*)EntrancesIndex_raw)[name];
-        entranceActor->ManagerIndex = index;
-        entranceActor->StartGameManaged = true;
+        int32 index = NextIndexGen++;
+        auto* actor = entranceActor;
+        actor->ManagerIndex = index;
+        actor->StartGameManaged = true;
+        AddIndex(*reinterpret_cast<FNameIndex*>(EntrancesIndex_raw), name, index);
+        if (!reinterpret_cast<const FReverseIndex*>(EntrencesReverseIndex_raw)->Contains(index))
+            AddReverse(*reinterpret_cast<FReverseIndex*>(EntrencesReverseIndex_raw), index, name);
+        else
+        {
+            Assign((*reinterpret_cast<FReverseIndex*>(EntrencesReverseIndex_raw))[index], name);
+        }
         EntrencesData.Data[dataIndex].EntranceActorIndex = index;
     }
 }
