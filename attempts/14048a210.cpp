@@ -1,6 +1,6 @@
 // address: 0x14048a210
 // name: ATS_Manager::RemoveConnection
-// attempt: 33 of 699 bytes right, 18 of 172 instructions match
+// attempt: 30 of 699 bytes right, 26 of 172 instructions match
 // uses: FMemoryFree = 0x1404ec100
 // uses: FMemory_Memmove = 0x141e3e33e
 // uses: TArrayA8ResizeShrink = 0x14048bba0
@@ -32,10 +32,16 @@ struct FIntSet
     int32 HashSize;
 };
 
+namespace
+{
 struct FSetElementId
 {
     int32 Index;
+    __forceinline FSetElementId() {}
+    __forceinline FSetElementId(int32 i) : Index(i) {}
+    __forceinline bool IsValidId() const { return Index != -1; }
 };
+}
 
 void FMemoryFree(void* ptr);
 void FMemory_Memmove(void* dest, const void* src, uint64 size);
@@ -45,20 +51,20 @@ FSetElementId* Unknown_14045a150(FIntSet* set, FSetElementId* outId, const int32
 
 static inline int32* GetData(const FHashAllocator& hash)
 {
-    return (int32*)((uint64)hash.Secondary | (-(int64)!hash.Secondary & (uint64)&hash.Inline));
+    return (int32*)((uint64)hash.Secondary | (-static_cast<int64>(!hash.Secondary) & (uint64)&hash.Inline));
 }
 
-static inline int32 FindId(const FIntSet& set, int32 key)
+static __forceinline FSetElementId FindId(const FIntSet& set, int32 key)
 {
     if (set.Num - set.NumFreeIndices != 0)
     {
         for (int32 id = GetData(set.Hash)[key & ((int64)set.HashSize - 1)]; id != -1; id = set.Elements[id].NextId)
         {
             if (set.Elements[id].Value == key)
-                return id;
+                return FSetElementId(id);
         }
     }
-    return -1;
+    return FSetElementId(-1);
 }
 
 static inline void RemoveAt(TArray<FTS_ConnectionData>& list, int32 index)
@@ -91,9 +97,9 @@ void ATS_Manager::RemoveConnection(int32 connectionIndex)
                 if (upgrade.CanUpgradeBeUsedParallel == true)
                 {
                     FIntSet& set = *(FIntSet*)upgrade.WorkingInConnections_raw;
-                    if (FindId(set, i + 1) != -1)
+                    if (FindId(set, i + 1).IsValidId())
                         Unknown_140489e50(&set, i + 1);
-                    if (FindId(set, i) == -1)
+                    if (!FindId(set, i).IsValidId())
                     {
                         FSetElementId id;
                         Unknown_14045a150(&set, &id, i, nullptr);

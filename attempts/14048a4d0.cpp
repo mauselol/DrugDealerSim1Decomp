@@ -1,6 +1,6 @@
 // address: 0x14048a4d0
 // name: ATS_Manager::ReopenEntrance
-// attempt: 109 of 813 bytes right, 33 of 210 instructions match
+// attempt: 130 of 813 bytes right, 65 of 210 instructions match
 // uses: StrihashDeprecated = 0x14023a210
 // uses: FStringResize = 0x140246870
 // uses: FCString_Stricmp = 0x1402e0990
@@ -56,6 +56,17 @@ static __forceinline const wchar_t* Chars(const FString& s)
 
 namespace
 {
+struct FSetElementId
+{
+    int32 Index;
+    __forceinline FSetElementId() {}
+    __forceinline FSetElementId(int32 i) : Index(i) {}
+    __forceinline bool IsValidId() const { return Index != -1; }
+};
+}
+
+namespace
+{
 struct FNameCopy
 {
     FString String;
@@ -98,7 +109,7 @@ template <class T> static inline int32 Bucket(FMapView<T>& map, int32 hash)
     return GetAllocation(&map.Hash)[hash & ((int64)map.HashSize - 1)];
 }
 
-static __forceinline int32 FindIdByActor(FMapView<FReverseElement>& map, int32 key)
+static __forceinline FSetElementId FindIdByActor(FMapView<FReverseElement>& map, int32 key)
 {
     if (map.Elements.Num - map.NumFreeIndices)
     {
@@ -106,20 +117,20 @@ static __forceinline int32 FindIdByActor(FMapView<FReverseElement>& map, int32 k
         {
             if (map.Elements.Data[id].Key == key)
             {
-                return id;
+                return FSetElementId(id);
             }
         }
     }
-    return -1;
+    return FSetElementId(-1);
 }
 
 static __forceinline FReverseElement* FindByActor(FMapView<FReverseElement>& map, int32 key)
 {
-    int32 id = FindIdByActor(map, key);
+    int32 id = FindIdByActor(map, key).Index;
     return id != -1 ? &map.Elements.Data[id] : nullptr;
 }
 
-static __forceinline int32 FindIdByName(FMapView<FIndexElement>& map, const FString& key)
+static __forceinline FSetElementId FindIdByName(FMapView<FIndexElement>& map, const FString& key)
 {
     if (map.Elements.Num - map.NumFreeIndices)
     {
@@ -127,16 +138,16 @@ static __forceinline int32 FindIdByName(FMapView<FIndexElement>& map, const FStr
         {
             if (FCString_Stricmp(Chars(map.Elements.Data[id].Key), Chars(key)) == 0)
             {
-                return id;
+                return FSetElementId(id);
             }
         }
     }
-    return -1;
+    return FSetElementId(-1);
 }
 
 static __forceinline FIndexElement* FindByName(FMapView<FIndexElement>& map, const FString& key)
 {
-    int32 id = FindIdByName(map, key);
+    int32 id = FindIdByName(map, key).Index;
     return id != -1 ? &map.Elements.Data[id] : nullptr;
 }
 
@@ -159,11 +170,11 @@ bool ATS_Manager::ReopenEntrance(int32 actorIndex)
 
     FMapView<FReverseElement>& names = reinterpret_cast<FMapView<FReverseElement>&>(EntrencesReverseIndex_raw);
     FMapView<FIndexElement>& entrances = reinterpret_cast<FMapView<FIndexElement>&>(EntrancesIndex_raw);
-    if (FindIdByActor(names, actorIndex) != -1)
+    if (FindIdByActor(names, actorIndex).IsValidId())
     {
         FNameCopy name(FindByActor(names, actorIndex)->Value);
         const FString key = name.String;
-        if (FindIdByName(entrances, key) != -1 && FindByName(entrances, key)->Value == actorIndex)
+        if (FindIdByName(entrances, key).IsValidId() && FindByName(entrances, key)->Value == actorIndex)
         {
             return TranslateActorToDataIndex(actorIndex) >= 0;
         }

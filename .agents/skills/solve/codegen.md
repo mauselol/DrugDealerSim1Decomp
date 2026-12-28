@@ -78,7 +78,11 @@ return FSetElementId(-1);
 ```
 
 - The constructors alone turned `ATS_Manager::IsUpgradeBoughtInConn` from 52/78 instructions into `MATCH`.
-- `Hash` is its own struct (`int32 Inline[2]; FSetElementId* Secondary;`) with a `GetAllocation()` member.
+- `Hash` is its own struct (`int32 Inline[2]; FSetElementId* Secondary;`) with a `GetAllocation()` member:
+    `uint64 a = (uint64)Secondary; return (FSetElementId*)(a | (-(int64)!a & (uint64)Inline));`. A `?:` differs.
+  - For a `uint8` blob cast to a map, repeat the cast for `Contains` and `[]`; one reference local differed.
+  - `Empty`: `int32& first = FirstFreeIndex; int32& count = NumFreeIndices; first = -1; count = 0;` gave the
+    game's store order.
 - A map element is `{ struct { K Key; V Value; } Pair; FSetElementId HashNextId; int32 HashIndex; }`: with an
   `FString` in the pair, `HashNextId` is at 0x18, not 0x14.
 - An `FString` copied out of a map and kept in registers: copy it, then move it into the key with a move
