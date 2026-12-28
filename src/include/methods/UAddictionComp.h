@@ -3,3 +3,4 @@
     void AddData(int32 index, float startTime, float unused, float decayTime, float sustainTime);
     void ResetData();
     void StoreSaveData(TArray<float>* saveData);
+    void LoadSaveData(TArray<float>& saveData);
