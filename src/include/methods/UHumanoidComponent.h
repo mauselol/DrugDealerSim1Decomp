@@ -5,3 +5,4 @@
     float GetToleranceFactor(class AActiveSubstance* substance);
     void SetToleranceLevel(class AActiveSubstance* substance, float level);
     void SetAddictionLevel(class AActiveSubstance* substance, float level);
+    float GetAddictionFactor(class AActiveSubstance* substance);

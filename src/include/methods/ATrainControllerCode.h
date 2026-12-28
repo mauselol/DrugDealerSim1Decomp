@@ -3,3 +3,4 @@
     float calcSegmentDistanceToLeader(int32 segmentIndex);
     float initOnWorld();
     void calcSingleSegment(class ATrainRealSegment* segment);
+    void calcTotalWeigthAndPower();

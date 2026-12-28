@@ -1,9 +1,9 @@
 // address: 0x140477bf0
 // name: UAbsorbedSubstanceComp::GetDecompositedAmount
-// attempt: 93 of 255 bytes right, 28 of 53 instructions match
 // uses: UAbsorbedSubstanceComp::GetAbsorbedAmunt = 0x140475420
 // uses: InverseLerp = 0x140499230
 #include "types/UAbsorbedSubstanceComp.h"
+#include <intrin.h>
 
 float InverseLerp(float from, float to, float value, bool unbound);
 
@@ -15,16 +15,17 @@ float UAbsorbedSubstanceComp::GetDecompositedAmount(float time)
     if (time < start)
         return 0.0f;
     if (time >= endTime)
-        return takenMass;
+        return _mm_cvtss_f32(_mm_load_ss(&takenMass));
 
-    float mass = takenMass;
+    float mass = _mm_cvtss_f32(_mm_load_ps1(&takenMass));
     float absorbedMass = GetAbsorbedAmunt(time);
+    float fraction = absorbedMass / mass;
     float progress;
     if (start > endTime)
         progress = 1.0f - InverseLerp(endTime, start, time, false);
-    else if (time > start)
-        progress = (time - start) / duration;
-    else
+    else if (time <= start)
         progress = 0.0f;
-    return mass * progress * (absorbedMass / mass);
+    else
+        progress = (time - start) / duration;
+    return mass * progress * fraction;
 }
