@@ -11,7 +11,13 @@ public:
     int32 iMinute;                                              // 0x334
     float iSec;                                                 // 0x338
     float iTimeMultiplier;                                      // 0x33c
-    uint8 unknown_340[0x18];
+    bool bTimeMultiplierTransition;                             // 0x340
+    uint8 pad_341[3];                                           // 0x341
+    float TransitionTimeAccumulator;                            // 0x344
+    float TransitionTimeStart;                                  // 0x348
+    float TransitionTimeEnd;                                    // 0x34c
+    float TransitionStartMultiplier;                            // 0x350
+    float TransitionTargetMultiplier;                           // 0x354
 
 #include "methods/ATimeProfile.h"
 };
@@ -22,4 +28,10 @@ static_assert(offsetof(ATimeProfile, iHour) == 0x330, "layout");
 static_assert(offsetof(ATimeProfile, iMinute) == 0x334, "layout");
 static_assert(offsetof(ATimeProfile, iSec) == 0x338, "layout");
 static_assert(offsetof(ATimeProfile, iTimeMultiplier) == 0x33c, "layout");
+static_assert(offsetof(ATimeProfile, bTimeMultiplierTransition) == 0x340, "layout");
+static_assert(offsetof(ATimeProfile, TransitionTimeAccumulator) == 0x344, "layout");
+static_assert(offsetof(ATimeProfile, TransitionTimeStart) == 0x348, "layout");
+static_assert(offsetof(ATimeProfile, TransitionTimeEnd) == 0x34c, "layout");
+static_assert(offsetof(ATimeProfile, TransitionStartMultiplier) == 0x350, "layout");
+static_assert(offsetof(ATimeProfile, TransitionTargetMultiplier) == 0x354, "layout");
 static_assert(sizeof(ATimeProfile) == 0x358, "layout");

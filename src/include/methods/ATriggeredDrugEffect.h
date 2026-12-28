@@ -6,3 +6,5 @@
     void EffectTick(float deltaTime);
     void NoticeEffectEnd(float time);
     void InitInnerClass();
+    void PureEffectEnd();
+    void OnPureEffectEnd();
