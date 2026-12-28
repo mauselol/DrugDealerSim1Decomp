@@ -4,3 +4,4 @@
     float GetOrbitTarget();
     float GetSunsetTime();
     float GetSunriseTime();
+    float GetHeatPower();
