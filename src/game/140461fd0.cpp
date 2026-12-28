@@ -7,7 +7,7 @@
 #include "core.h"
 #include <intrin.h>
 
-void Unknown_141174200(void* self);
+void* Unknown_141174200(void* self);
 extern char VTable_141fa8918;
 
 struct FTransformRegisters

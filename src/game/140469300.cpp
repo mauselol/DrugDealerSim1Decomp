@@ -4,40 +4,21 @@
 // uses: BitArrayAdd = 0x1402e1e20
 #include "core.h"
 
-struct FSetBits
-{
-    uint32 Inline[4];
-    uint32* Secondary;
-    int32 NumBits;
-    int32 MaxBits;
-};
-
-struct FElement
+struct FFreeSlot16
 {
     int32 PrevFreeIndex;
     int32 NextFreeIndex;
     uint8 unknown_8[0x8];
 };
 
-struct FSparseElements
-{
-    TArray<FElement> Data;
-    FSetBits Flags;
-    int32 FirstFreeIndex;
-    int32 NumFreeIndices;
-};
+static_assert(sizeof(FFreeSlot16) == 16);
+
+using FFreeListStorage = TSparseStorage<FFreeSlot16>;
 
 struct FAllocationInfo
 {
     int32 Index;
-    FElement* Pointer;
-};
-
-// Unreal picks the heap pointer if there is one, else the inline words.
-struct FBitAllocator
-{
-    uint32 Inline[4];
-    uint32* Secondary;
+    FFreeSlot16* Pointer;
 };
 
 // Picks a if it is not null, else b, without a branch (Unreal's helper of the same name).
@@ -49,37 +30,37 @@ static inline uint32* IfAThenAElseB(uint32* a, uint32* b)
     return reinterpret_cast<uint32*>(intA | (maskB & intB));
 }
 
-static inline uint32* GetWords(const FBitAllocator& bits)
+static inline uint32* GetWords(FAllocationBits& bits)
 {
-    return IfAThenAElseB(bits.Secondary, (uint32*)bits.Inline);
+    return IfAThenAElseB(bits.SecondaryData, bits.InlineData);
 }
 
-void TArrayFStringResizeGrow(TArray<FElement>* list, int32 prevNum);
-void BitArrayAdd(FSetBits* bits, bool value);
+void TArrayFStringResizeGrow(void* arr, int32 prevNum);
+void BitArrayAdd(FAllocationBits* bits, bool value);
 
-static inline int32 AddIndex(FSparseElements* self)
+static inline int32 AddIndex(FFreeListStorage* self)
 {
     if (self->NumFreeIndices)
     {
         int32 index = self->FirstFreeIndex;
-        self->FirstFreeIndex = self->Data.Data[self->FirstFreeIndex].NextFreeIndex;
+        self->FirstFreeIndex = self->Elements.Data[self->FirstFreeIndex].NextFreeIndex;
         if (--self->NumFreeIndices)
-            self->Data.Data[self->FirstFreeIndex].PrevFreeIndex = -1;
+            self->Elements.Data[self->FirstFreeIndex].PrevFreeIndex = -1;
         return index;
     }
-    int32 index = self->Data.Num++;
-    if (self->Data.Num > self->Data.Max)
-        TArrayFStringResizeGrow(&self->Data, index);
+    int32 index = self->Elements.Num++;
+    if (self->Elements.Num > self->Elements.Max)
+        TArrayFStringResizeGrow(&self->Elements, index);
     BitArrayAdd(&self->Flags, false);
     return index;
 }
 
-FAllocationInfo* Unknown_140469300(FSparseElements* self, FAllocationInfo* result)
+FAllocationInfo* Unknown_140469300(FFreeListStorage* self, FAllocationInfo* result)
 {
     int32 index = AddIndex(self);
-    uint32* words = GetWords(*reinterpret_cast<FBitAllocator*>(&self->Flags));
+    uint32* words = GetWords(self->Flags);
     result->Index = index;
     words[index / 32] |= 1 << (index & 31);
-    result->Pointer = &self->Data.Data[index];
+    result->Pointer = &self->Elements.Data[index];
     return result;
 }

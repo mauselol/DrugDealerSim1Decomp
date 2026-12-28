@@ -10,6 +10,8 @@
 // uses: ATimeProfile::dayFloatResult = 0x140495e10
 // uses: FMemoryFree = 0x1404ec100
 // uses: gNextSingleton = 0x142dab208
+#include "types/FTriggeredEffectSet.h"
+#include "types/FSetBitIterator.h"
 #include "types/ASubstancesAndEffects.h"
 #include "types/ATriggeredDrugEffect.h"
 #include "types/UNextSingleton.h"
@@ -24,50 +26,20 @@ void sub_140466a60(FTriggeredEffectSet*, const void*);
 void Unknown_14045a650(FTriggeredEffectSet*, int32*, ATriggeredDrugEffect**, bool*);
 void FindFirstSetBit(struct FSetBitIterator*);
 
-struct Unknown_EffectSetElements
-{
-    void* Data;
-    int32 Num;
-    int32 Max;
-};
-
-struct Unknown_EffectSetBits
-{
-    uint32 Inline[4];
-    void* Secondary;
-    int32 NumBits;
-    int32 MaxBits;
-};
-
-struct Unknown_EffectSetHash
-{
-    int32 Inline;
-    void* Secondary;
-};
-
-struct FTriggeredEffectSet
-{
-    Unknown_EffectSetElements Elements;     // 0x0
-    Unknown_EffectSetBits Bits;             // 0x10
-    int32 FirstFreeIndex;                   // 0x30
-    int32 NumFreeIndices;                   // 0x34
-    Unknown_EffectSetHash Hash;             // 0x38
-    int32 HashSize;                         // 0x48
-};
 namespace
 {
 struct FEffectSet : FTriggeredEffectSet
 {
     __forceinline FEffectSet()
     {
-        FirstFreeIndex = -1;
-        Elements.Data = 0;
-        Elements.Num = 0;
-        Elements.Max = 0;
-        Bits.Secondary = 0;
-        Bits.NumBits = 0;
-        Bits.MaxBits = 0;
-        NumFreeIndices = 0;
+        Sparse.FirstFreeIndex = -1;
+        Sparse.Elements.Data = 0;
+        Sparse.Elements.Num = 0;
+        Sparse.Elements.Max = 0;
+        Sparse.Flags.SecondaryData = 0;
+        Sparse.Flags.NumBits = 0;
+        Sparse.Flags.MaxBits = 0;
+        Sparse.NumFreeIndices = 0;
         Hash.Secondary = 0;
         HashSize = 0;
     }
@@ -86,16 +58,6 @@ struct FEffectSet : FTriggeredEffectSet
 
 }
 
-struct FSetBitIterator
-{
-    int32 WordIndex;
-    uint32 Mask;
-    const Unknown_EffectSetBits* Array;
-    uint32 UnvisitedBitMask;
-    int32 CurrentBitIndex;
-    int32 BaseBitIndex;
-};
-
 
 static inline void Advance(FSetBitIterator& it)
 {
@@ -103,15 +65,15 @@ static inline void Advance(FSetBitIterator& it)
     FindFirstSetBit(&it);
 }
 
-static inline const uint32* BitWords(const Unknown_EffectSetBits& flags)
+static inline const uint32* BitWords(const FAllocationBits& flags)
 {
-    uint64 inlineMask = 0ull - (flags.Secondary == nullptr);
-    return (const uint32*)((uint64)flags.Secondary | (inlineMask & (uint64)flags.Inline));
+    uint64 inlineMask = 0ull - (flags.SecondaryData == nullptr);
+    return (const uint32*)((uint64)flags.SecondaryData | (inlineMask & (uint64)flags.InlineData));
 }
 
 static inline void SeekSetBit(FSetBitIterator& it)
 {
-    const Unknown_EffectSetBits& flags = *it.Array;
+    const FAllocationBits& flags = *it.Array;
     const uint32* words = BitWords(flags);
     int32 lastWord = (flags.NumBits - 1) / 32;
     uint32 remaining = words[it.WordIndex] & it.UnvisitedBitMask;
@@ -135,7 +97,7 @@ static inline void SeekSetBit(FSetBitIterator& it)
         it.CurrentBitIndex = flags.NumBits;
 }
 
-static __forceinline FSetBitIterator MakeBitIterator(const Unknown_EffectSetBits& flags, int32 start)
+static __forceinline FSetBitIterator MakeBitIterator(const FAllocationBits& flags, int32 start)
 {
     FSetBitIterator it;
     it.WordIndex = start >> 5;
@@ -148,13 +110,6 @@ static __forceinline FSetBitIterator MakeBitIterator(const Unknown_EffectSetBits
         SeekSetBit(it);
     return it;
 }
-
-struct FEffectElement
-{
-    class ATriggeredDrugEffect* Effect;
-    int32 HashNextId;
-    int32 HashIndex;
-};
 
 struct FEffectIterator
 {
@@ -170,7 +125,7 @@ static inline FEffectIterator MakeIterator(const FTriggeredEffectSet& set, const
 
 static inline int32 EffectCount(const FTriggeredEffectSet& set)
 {
-    return set.Elements.Num - set.NumFreeIndices;
+    return set.Sparse.Elements.Num - set.Sparse.NumFreeIndices;
 }
 
 
@@ -187,12 +142,12 @@ void ASubstancesAndEffects::CheckEffectTriggers(FTriggeredEffectSet& effects, in
     {
         FEffectSet triggered, pending;
         {
-            FEffectIterator it = MakeIterator(effects, MakeBitIterator(effects.Bits, 0));
-            FEffectIterator end = MakeIterator(effects, MakeBitIterator(effects.Bits, effects.Bits.NumBits));
+            FEffectIterator it = MakeIterator(effects, MakeBitIterator(effects.Sparse.Flags, 0));
+            FEffectIterator end = MakeIterator(effects, MakeBitIterator(effects.Sparse.Flags, effects.Sparse.Flags.NumBits));
             while (it.Bits.CurrentBitIndex != end.Bits.CurrentBitIndex ||
                    it.Bits.Array != end.Bits.Array || it.Set != end.Set)
             {
-                auto& effect = ((FEffectElement*)it.Set->Elements.Data)[it.Bits.CurrentBitIndex].Effect;
+                auto& effect = ((FTriggeredEffectElement*)it.Set->Sparse.Elements.Data)[it.Bits.CurrentBitIndex].Effect;
                 effect->TakeTriggered = taken;
                 effect->substanceIndexTriggering = index;
                 if (effect->CheckTrigger(HealthObject, time) == true && !effect->isWorking)

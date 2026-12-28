@@ -53,7 +53,7 @@ void Unknown_1402b00a0(FURL*, const FURL&);
 void TArray8ResizeTo(void*, int32, int32);
 void Unknown_14045a020(void*, const void*, int32, int32, int32);
 void TArray16ResizeTo(TArray<FElem16>*, int32, int32);
-void* FMemoryMove(void*, const void*, uint64);
+void* FMemoryMove(void* dst, const void* src, uint64 size);
 
 template<class T, class Resize>
 static inline void CopyElements(TArray<T>& dest, const TArray<T>& source, Resize resize)

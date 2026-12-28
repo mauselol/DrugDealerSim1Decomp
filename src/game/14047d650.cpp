@@ -2,6 +2,7 @@
 // name: AHumanoidActor::IsSubstanceBeingAbsorbed
 // uses: FindFirstSetBit = 0x14023f060
 #include "types/AHumanoidActor.h"
+#include "types/FSetBitIterator.h"
 #include "types/UAbsorbedSubstanceComp.h"
 #include <intrin.h>
 
@@ -12,18 +13,10 @@ struct FSetElement
     int32 HashIndex;                                            // 0xc
 };
 
-struct FBitArray
-{
-    uint32 InlineData[4];                                       // 0x0
-    uint32* SecondaryData;                                      // 0x10
-    int32 NumBits;                                              // 0x18
-    int32 MaxBits;                                              // 0x1c
-};
-
 struct FSparseSet
 {
     TArray<FSetElement> Elements;                               // 0x0
-    FBitArray AllocationFlags;                                  // 0x10
+    FAllocationBits AllocationFlags;                                  // 0x10
     int32 FirstFreeIndex;                                       // 0x30
     int32 NumFreeIndices;                                       // 0x34
 };
@@ -42,16 +35,6 @@ struct FSet
     int32 HashSize;                                             // 0x48
 };
 
-struct FSetBitIterator
-{
-    int32 WordIndex;
-    uint32 Mask;
-    const FBitArray* Array;
-    uint32 UnvisitedBitMask;
-    int32 CurrentBitIndex;
-    int32 BaseBitIndex;
-};
-
 struct FElementIterator
 {
     FSet* Set;
@@ -61,7 +44,7 @@ struct FElementIterator
 void FindFirstSetBit(FSetBitIterator* it);
 
 // Reconstructs Unreal's inline-or-secondary bit storage; the mask picks InlineData when SecondaryData is null.
-static inline const uint32* BitWords(const FBitArray& flags)
+static inline const uint32* BitWords(const FAllocationBits& flags)
 {
     uint64 inlineMask = 0ull - (flags.SecondaryData == nullptr);
     return (const uint32*)((uint64)flags.SecondaryData | (inlineMask & (uint64)flags.InlineData));
@@ -69,7 +52,7 @@ static inline const uint32* BitWords(const FBitArray& flags)
 
 static inline void SeekSetBit(FSetBitIterator& it)
 {
-    const FBitArray& flags = *it.Array;
+    const FAllocationBits& flags = *it.Array;
     const uint32* words = BitWords(flags);
     int32 lastWord = (flags.NumBits - 1) / 32;
     uint32 remaining = words[it.WordIndex] & it.UnvisitedBitMask;
@@ -93,7 +76,7 @@ static inline void SeekSetBit(FSetBitIterator& it)
         it.CurrentBitIndex = flags.NumBits;
 }
 
-static __forceinline FSetBitIterator MakeBitIterator(const FBitArray& flags, int32 start)
+static __forceinline FSetBitIterator MakeBitIterator(const FAllocationBits& flags, int32 start)
 {
     FSetBitIterator it;
     it.WordIndex = start >> 5;

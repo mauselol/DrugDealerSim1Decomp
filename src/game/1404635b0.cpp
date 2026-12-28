@@ -12,7 +12,7 @@ struct FElem24
 
 void TArray24ResizeForCopy(TArray<FElem24>* arr, int32 newMax, int32 prevMax);
 void FStringResize(TArray<wchar_t>* arr, int32 newNum, int32 oldMax);
-void FMemoryMove(void* dest, const void* source, uint64 size);
+void* FMemoryMove(void* dst, const void* src, uint64 size);
 
 struct FEntry
 {

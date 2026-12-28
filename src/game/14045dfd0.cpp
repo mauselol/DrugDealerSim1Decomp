@@ -16,14 +16,14 @@
 // known, so it is kept Unknown_.
 FName* FNameConstruct(FName*, const wchar_t*, int32);
 AActiveSubstance* sub_14045e5d0(AActiveSubstance* self);
-extern void Unknown_141192150(AAS_MDMA*, int32);
-extern char VTable_141fa1968;   // data (vtable/global) at 0x141fa1968
+void Unknown_141192150(void* obj, uint8 flag);
+extern void* VTable_141fa1968[];
 
 AAS_MDMA* Unknown_14045dfd0(AAS_MDMA* aThis)
 {
     // The headers do not model inheritance: AAS_MDMA has exactly the fields of its Unreal parent.
     sub_14045e5d0(reinterpret_cast<AActiveSubstance*>(aThis));
-    void* vtbl = &VTable_141fa1968;   // offset 0: vtable/global pointer (unknown name)
+    void* vtbl = VTable_141fa1968;   // offset 0: vtable/global pointer (unknown name)
     aThis->innerIndex = 5;
     *(void**)aThis = vtbl;
     FName localName;

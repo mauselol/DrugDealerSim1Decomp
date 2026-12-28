@@ -7,55 +7,20 @@
 // uses: ResizeBitArray = 0x140245dd0
 // uses: FMemoryFree = 0x1404ec100
 #include "types/ASubstancesAndEffects.h"
+#include "types/FTriggeredEffectSet.h"
 
 void ResizeSetElements(void* elements, int32 prevNum);
-void ResizeBitArray(void* bits, int32 prevMax);
+void ResizeBitArray(FAllocationBits* bits, int32 prevMax);
 void FMemoryFree(void* ptr);
-
-struct Unknown_EffectSetElements
-{
-    void* Data;
-    int32 Num;
-    int32 Max;
-};
-
-struct Unknown_EffectSetBits
-{
-    uint32 Inline[4];
-    void* Secondary;
-    int32 NumBits;
-    int32 MaxBits;
-};
-
-struct Unknown_EffectSetHash
-{
-    int32 Inline;
-    void* Secondary;
-};
-
-struct FSparseElements
-{
-    Unknown_EffectSetElements Elements;     // 0x0
-    Unknown_EffectSetBits Bits;             // 0x10
-    int32 FirstFreeIndex;                   // 0x30
-    int32 NumFreeIndices;                   // 0x34
-};
-
-struct FTriggeredEffectSet
-{
-    FSparseElements Sparse;                 // 0x0
-    Unknown_EffectSetHash Hash;             // 0x38
-    int32 HashSize;                         // 0x48
-};
 
 static __forceinline void Init(FTriggeredEffectSet& set)
 {
     set.Sparse.Elements.Data = 0;
     set.Sparse.Elements.Num = 0;
     set.Sparse.Elements.Max = 0;
-    set.Sparse.Bits.Secondary = 0;
-    set.Sparse.Bits.NumBits = 0;
-    set.Sparse.Bits.MaxBits = 0;
+    set.Sparse.Flags.SecondaryData = 0;
+    set.Sparse.Flags.NumBits = 0;
+    set.Sparse.Flags.MaxBits = 0;
     set.Sparse.FirstFreeIndex = -1;
     set.Sparse.NumFreeIndices = 0;
     set.Hash.Secondary = 0;
@@ -72,14 +37,14 @@ static __forceinline void Destroy(FTriggeredEffectSet& set)
         ResizeSetElements(&set.Sparse.Elements, 0);
     set.Sparse.FirstFreeIndex = -1;
     set.Sparse.NumFreeIndices = 0;
-    set.Sparse.Bits.NumBits = 0;
-    if (set.Sparse.Bits.MaxBits != 0)
+    set.Sparse.Flags.NumBits = 0;
+    if (set.Sparse.Flags.MaxBits != 0)
     {
-        set.Sparse.Bits.MaxBits = 0;
-        ResizeBitArray(&set.Sparse.Bits, 0);
+        set.Sparse.Flags.MaxBits = 0;
+        ResizeBitArray(&set.Sparse.Flags, 0);
     }
-    if (set.Sparse.Bits.Secondary)
-        FMemoryFree(set.Sparse.Bits.Secondary);
+    if (set.Sparse.Flags.SecondaryData)
+        FMemoryFree(set.Sparse.Flags.SecondaryData);
     if (set.Sparse.Elements.Data)
         FMemoryFree(set.Sparse.Elements.Data);
 }
@@ -87,9 +52,9 @@ static __forceinline void Destroy(FTriggeredEffectSet& set)
 FTriggeredEffectSet* sub_140466a60(FTriggeredEffectSet* to, const FTriggeredEffectSet* from);
 FSparseElements& sub_140467110(FSparseElements& to, FSparseElements& from);
 
-static __forceinline void MoveHash(Unknown_EffectSetHash& to, Unknown_EffectSetHash& from)
+static __forceinline void MoveHash(FSetHashBuckets& to, FSetHashBuckets& from)
 {
-    void* heap = from.Secondary;
+    int32* heap = from.Secondary;
     if (!heap)
         to.Inline = from.Inline;
     if (to.Secondary)

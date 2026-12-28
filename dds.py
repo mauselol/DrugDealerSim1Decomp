@@ -709,8 +709,8 @@ def wrong_names(funcs, va, name, uses):
 def symbol_problems(checked):
     """Where solved files could not be linked together: [(path, result)] -> (problems, summary or '').
 
-    The bytes and '// uses:' lines don't show this: a caller may declare another return or parameter type than the
-    function has, and the compiler puts both in the symbol."""
+    Compare raw symbols with the definition, or across consumers of external functions and data.
+    MSVC encodes type names but not their member layouts."""
     out, providers, owner = [], {}, {}
     checked = sorted(((p, r) for p, r in checked if r.ok), key=lambda x: (int(x[0].stem, 16), str(x[0])))
     for p, r in checked:
@@ -721,6 +721,7 @@ def symbol_problems(checked):
         if r.symbol[1] == 2 and owner.setdefault(r.symbol[0], p) != p:
             out.append(f"{p.name}: {r.symbol[0]} is also defined by {owner[r.symbol[0]].name}")
     pairs, places = set(), 0
+    external = {}
     for p, r in checked:
         wanted = {}  # (target, requested symbol): offsets
         for off, symbol, target in r.refs:
@@ -731,7 +732,9 @@ def symbol_problems(checked):
         for (target, symbol), offsets in sorted(wanted.items(), key=lambda x: (x[0][0], min(x[1]))):
             have = providers.get(target)
             if not have:
-                continue  # not solved, or not ours: nothing to compare with yet
+                sites = external.setdefault(target, {}).setdefault(symbol, [])
+                sites.append(f"{p.name}: " + ", ".join(f"+{o:x}" for o in sorted(offsets)))
+                continue
             if len(have) > 1:
                 why = "is defined by several files: " + ", ".join(q.name for q, _, _ in have)
             elif have[0][2] != 2:
@@ -744,6 +747,10 @@ def symbol_problems(checked):
             places += len(offsets)
             out.append(f"{p.name}: 0x{target:x} {why}\n  but {symbol} here, at "
                        + ", ".join(f"+{o:x}" for o in sorted(offsets)))
+    for target, variants in sorted(external.items()):
+        if len(variants) > 1:
+            out.append(f"0x{target:x}: conflicting external declarations" + "".join(
+                f"\n  {symbol} in {'; '.join(sites)}" for symbol, sites in sorted(variants.items())))
     summary = (f"{len(pairs)} caller/target pairs at {places} places don't fit: use the same return and parameter "
                "types in both files") if pairs else ""
     return out, summary

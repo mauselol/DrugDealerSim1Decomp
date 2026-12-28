@@ -12,8 +12,8 @@
 // uses: EB_Physical_StaticClass = 0x1404a1d80
 #include "types/AActiveSubstance.h"
 
-void Unknown_141174200(void* self);
-extern uint64 VTable_141fa1968;
+void* Unknown_141174200(void* self);
+extern void* VTable_141fa1968[];
 FName* FNameConstruct(FName* outName, const wchar_t* name, int32 findType);
 void* ConstructSubobject(void* outer, uint64 name, void* clsA, void* clsB, bool a, bool b, bool c);
 void* EB_BaseFactors_StaticClass();
@@ -39,7 +39,7 @@ AActiveSubstance* sub_14045e5d0(AActiveSubstance* self)
 {
     Unknown_141174200(self);
     ((uint8*)self)[0x34] &= 0xfd;
-    *(void**)self = &VTable_141fa1968;
+    *(void**)self = VTable_141fa1968;
     self->substanceName = FName();
     auto& innerIndex = self->innerIndex;
     innerIndex = 0;

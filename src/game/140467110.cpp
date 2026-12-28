@@ -7,71 +7,48 @@
 void FMemoryFree(void* ptr);
 void FMemory_Memcpy(void* to, const void* from, uint64 size);
 
-struct Unknown_140467110_Array
+static inline void MoveArrayData(TArray<void>& to, TArray<void>& from)
 {
-    void* data;
-    int32 num;
-    int32 max;
-};
-
-struct Unknown_140467110_Bits
-{
-    uint32 inlineData[4];
-    void* heapData;
-    int32 numBits;
-    int32 maxBits;
-};
-
-struct FSparseElements
-{
-    Unknown_140467110_Array items;
-    Unknown_140467110_Bits bits;
-    int32 firstFreeIndex;
-    int32 numFreeIndices;
-};
-
-static inline void MoveArrayData(Unknown_140467110_Array& to, Unknown_140467110_Array& from)
-{
-    if (to.data)
-        FMemoryFree(to.data);
-    to.data = from.data;
-    from.data = 0;
+    if (to.Data)
+        FMemoryFree(to.Data);
+    to.Data = from.Data;
+    from.Data = 0;
 }
 
-static inline void MoveArrayCounts(Unknown_140467110_Array& to, Unknown_140467110_Array& from)
+static inline void MoveArrayCounts(TArray<void>& to, TArray<void>& from)
 {
-    to.num = from.num;
-    to.max = from.max;
-    from.num = 0;
-    from.max = 0;
+    to.Num = from.Num;
+    to.Max = from.Max;
+    from.Num = 0;
+    from.Max = 0;
 }
 
 FSparseElements& sub_140467110(FSparseElements& to, FSparseElements& from)
 {
     if (&to != &from)
     {
-        MoveArrayData(to.items, from.items);
-        MoveArrayCounts(to.items, from.items);
-        Unknown_140467110_Bits* fromBits = &from.bits;
-        Unknown_140467110_Bits* toBits = &to.bits;
-        auto clearHeap = [&]() { fromBits->heapData = 0; };
-        if (&to.bits != &from.bits)
+        MoveArrayData(to.Elements, from.Elements);
+        MoveArrayCounts(to.Elements, from.Elements);
+        FAllocationBits* fromBits = &from.Flags;
+        FAllocationBits* toBits = &to.Flags;
+        auto clearHeap = [&]() { fromBits->SecondaryData = 0; };
+        if (&to.Flags != &from.Flags)
         {
-            if (!fromBits->heapData)
-                FMemory_Memcpy(toBits->inlineData, fromBits->inlineData, sizeof(toBits->inlineData));
-            if (toBits->heapData)
-                FMemoryFree(toBits->heapData);
-            toBits->heapData = fromBits->heapData;
+            if (!fromBits->SecondaryData)
+                FMemory_Memcpy(toBits->InlineData, fromBits->InlineData, sizeof(toBits->InlineData));
+            if (toBits->SecondaryData)
+                FMemoryFree(toBits->SecondaryData);
+            toBits->SecondaryData = fromBits->SecondaryData;
             clearHeap();
-            toBits->numBits = fromBits->numBits;
-            toBits->maxBits = fromBits->maxBits;
-            fromBits->numBits = 0;
-            fromBits->maxBits = 0;
+            toBits->NumBits = fromBits->NumBits;
+            toBits->MaxBits = fromBits->MaxBits;
+            fromBits->NumBits = 0;
+            fromBits->MaxBits = 0;
         }
-        to.firstFreeIndex = from.firstFreeIndex;
-        to.numFreeIndices = from.numFreeIndices;
-        from.numFreeIndices = 0;
-        from.firstFreeIndex = -1;
+        to.FirstFreeIndex = from.FirstFreeIndex;
+        to.NumFreeIndices = from.NumFreeIndices;
+        from.NumFreeIndices = 0;
+        from.FirstFreeIndex = -1;
     }
     return to;
 }

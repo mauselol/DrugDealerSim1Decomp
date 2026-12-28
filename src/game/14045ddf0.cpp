@@ -12,14 +12,14 @@
 // AAS_Alkaloid header in src\include\types. No function name is known, so it stays Unknown_.
 FName* FNameConstruct(FName*, const wchar_t*, int32);
 AActiveSubstance* sub_14045e5d0(AActiveSubstance* self);
-extern void Unknown_141192150(AAS_Alkaloid*, int32);
-extern char VTable_141fa1968;   // data (vtable/global) at 0x141fa1968
+void Unknown_141192150(void* obj, uint8 flag);
+extern void* VTable_141fa1968[];
 
 AAS_Alkaloid* Unknown_14045ddf0(AAS_Alkaloid* aThis)
 {
     // The headers do not model inheritance: AAS_Alkaloid has exactly the fields of its Unreal parent.
     sub_14045e5d0(reinterpret_cast<AActiveSubstance*>(aThis));
-    void* vtbl = &VTable_141fa1968;   // offset 0: vtable/global pointer (unknown name)
+    void* vtbl = VTable_141fa1968;   // offset 0: vtable/global pointer (unknown name)
     aThis->innerIndex = 9;
     *(void**)aThis = vtbl;
     FName localName;

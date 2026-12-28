@@ -4,7 +4,7 @@
 // uses: VTable_141fa52b0 = 0x141fa52b0
 #include "core.h"
 
-void Unknown_141174200(void* self);
+void* Unknown_141174200(void* self);
 extern uint64 VTable_141fa52b0;
 
 void* Unknown_140461f60(void* self)

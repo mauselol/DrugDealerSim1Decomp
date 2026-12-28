@@ -8,8 +8,8 @@
 // uses: ConstructSubobject = 0x1406ff620
 #include "core.h"
 
-void Unknown_141174200(void* self);
-extern uint64 VTable_141fa1968;
+void* Unknown_141174200(void* self);
+extern void* VTable_141fa1968[];
 FName* FNameConstruct(FName* outName, const wchar_t* name, int32 findType);
 void* UAirComponent_StaticClass();
 void* Unknown_1404a6910();
@@ -20,7 +20,7 @@ void* Unknown_140460250(void* self)
     uint8* p = (uint8*)self;
     Unknown_141174200(self);
     p[0x34] |= 2;
-    *(void**)p = (void*)&VTable_141fa1968;
+    *(void**)p = VTable_141fa1968;
     *(float*)(p + 0x328) = 1.0f;
     *(float*)(p + 0x340) = 0.5f;
     *(float*)(p + 0x344) = 0.3f;

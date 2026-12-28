@@ -7,7 +7,7 @@
 #include "types/UDayConditionsLogger_UE.h"
 
 void FMemoryFree(void* ptr);
-void TArrayFloatResizeGrow(TArray<float>* arr, int32 prevNum);
+void TArrayFloatResizeGrow(void* arr, int32 prevNum);
 
 static inline void EmptyFloatArray(TArray<float>* arr)
 {

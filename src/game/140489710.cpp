@@ -5,6 +5,7 @@
 // uses: ResizeInlineHash = 0x1402466c0
 // uses: FMemory_Realloc = 0x1404f8bd0
 #include "core.h"
+#include "types/FSetBitIterator.h"
 #include <intrin.h>
 
 struct FElement
@@ -15,18 +16,10 @@ struct FElement
     int32 HashIndex;
 };
 
-struct FBitArray
-{
-    uint32 InlineData[4];
-    uint32* SecondaryData;
-    int32 NumBits;
-    int32 MaxBits;
-};
-
 struct FSparseSet
 {
     TArray<FElement> Elements;
-    FBitArray AllocationFlags;
+    FAllocationBits AllocationFlags;
     int32 FirstFreeIndex;
     int32 NumFreeIndices;
 };
@@ -43,16 +36,6 @@ struct FSet
     FSparseSet Elements;
     FHashAllocator Hash;
     int32 HashSize;
-};
-
-struct FSetBitIterator
-{
-    int32 WordIndex;
-    uint32 Mask;
-    const FBitArray* Array;
-    uint32 UnvisitedBitMask;
-    int32 CurrentBitIndex;
-    int32 BaseBitIndex;
 };
 
 struct FElementIterator
@@ -81,7 +64,7 @@ static inline int32& GetTypedHash(FSet* set, int32 i)
     return GetAllocation(&set->Hash)[i & ((int64)set->HashSize - 1)];
 }
 
-static inline const uint32* BitWords(const FBitArray& flags)
+static inline const uint32* BitWords(const FAllocationBits& flags)
 {
     uint64 inlineMask = 0ull - (flags.SecondaryData == nullptr);
     return (const uint32*)((uint64)flags.SecondaryData | (inlineMask & (uint64)flags.InlineData));
@@ -89,7 +72,7 @@ static inline const uint32* BitWords(const FBitArray& flags)
 
 static inline void SeekSetBit(FSetBitIterator& it)
 {
-    const FBitArray& flags = *it.Array;
+    const FAllocationBits& flags = *it.Array;
     const uint32* words = BitWords(flags);
     int32 lastWord = (flags.NumBits - 1) / 32;
     uint32 remaining = words[it.WordIndex] & it.UnvisitedBitMask;
@@ -113,7 +96,7 @@ static inline void SeekSetBit(FSetBitIterator& it)
         it.CurrentBitIndex = flags.NumBits;
 }
 
-static __forceinline FSetBitIterator MakeBitIterator(const FBitArray& flags, int32 start)
+static __forceinline FSetBitIterator MakeBitIterator(const FAllocationBits& flags, int32 start)
 {
     FSetBitIterator it;
     it.WordIndex = start >> 5;

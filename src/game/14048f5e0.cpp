@@ -16,9 +16,9 @@
 
 void TArrayFloatResizeGrow(void* arr, int32 prevNum);
 void TArrayWCharResizeGrow(TArray<wchar_t>* arr, int32 prevNum);
-void* FMemoryCopy(void* dst, const wchar_t* src, int32 size);
+void* FMemoryCopy(void* dst, const void* src, uint64 size);
 void FStringResize(TArray<wchar_t>* arr, int32 newNum, int32 oldMax);
-void* FMemoryMove(void* dst, const wchar_t* src, uint64 size);
+void* FMemoryMove(void* dst, const void* src, uint64 size);
 void TArrayRaidLogResizeGrow(TArray<FTS_RaidLog>* arr, int32 prevNum);
 void FMemoryFree(void* ptr);
 

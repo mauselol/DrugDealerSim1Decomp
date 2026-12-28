@@ -8,7 +8,8 @@
 
 void ConfigSetBool(void* config, const wchar_t* section, const wchar_t* key, bool value, const FString& filename);
 void FMemoryFree(void* ptr);
-extern void* GConfig;
+struct FConfigCacheIni;
+extern FConfigCacheIni* GConfig;
 extern FString GGameIni;
 
 // The game takes both strings by value and frees them here.

@@ -8,8 +8,8 @@
 // uses: Unknown_141193da0 = 0x141193da0
 #include "types/ATrainRealSegment.h"
 
-void Unknown_141174200(void* self);
-extern uint64 VTable_141fa1968;
+void* Unknown_141174200(void* self);
+extern void* VTable_141fa1968[];
 FName* Unknown_1405b4110(FName* outName, const char* name, int32 findType);
 void* UStaticMeshComponent_StaticClass();
 void* ConstructSubobject(void* outer, uint64 name, void* clsA, void* clsB, bool a, bool b, bool c);
@@ -20,7 +20,7 @@ ATrainRealSegment* ATrainRealSegment_Constructor(ATrainRealSegment* self)
     uint8* p = (uint8*)self;
     Unknown_141174200(self);
     p[0x34] &= 0xfd;
-    *(void**)p = &VTable_141fa1968;
+    *(void**)p = VTable_141fa1968;
     self->weigth = 500.0f;
     self->loadWeigth = 0.0f;
     self->isCargo = false;

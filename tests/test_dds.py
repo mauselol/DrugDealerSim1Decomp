@@ -1213,6 +1213,38 @@ class Symbols(unittest.TestCase):
     def match(symbol, *refs, linkage=2):
         return dds.Result("MATCH", symbol=(symbol, linkage), refs=refs)
 
+    def test_external_function_and_data_conflicts(self):
+        self.put("14045ddf0")
+        self.put("14045de50", ("void* obj, uint8 flag", "void* obj, int32 flag"),
+                 ("extern void* VTable_141fa1968[];", "extern char VTable_141fa1968[];"))
+        code, out = self.verify()
+        self.assertEqual(code, 1, out)
+        self.assertIn("0x141192150: conflicting external declarations", out)
+        self.assertIn("0x141fa1968: conflicting external declarations", out)
+        self.assertIn("; 2 problems", out)
+
+    def test_external_sites_until_a_provider_arrives(self):
+        callers = [(Path("20.cpp"), self.match("a", (12, "f", 16), (4, "f", 16))),
+                   (Path("30.cpp"), self.match("b", (8, "f", 16)))]
+        self.assertEqual(dds.symbol_problems(callers), ([], ""))
+        callers.append((Path("40.cpp"), self.match("c", (2, "g", 16))))
+        expected = ["0x10: conflicting external declarations\n  f in 20.cpp: +4, +c; 30.cpp: +8\n  g in 40.cpp: +2"]
+        for order in (callers, callers[::-1]):
+            self.assertEqual(dds.symbol_problems(order)[0], expected)
+        out, _ = dds.symbol_problems(callers + [(Path("10.cpp"), self.match("f"))])
+        self.assertEqual(out, ["40.cpp: 0x10 is f in 10.cpp\n  but g here, at +2"])
+
+    def test_coff_does_not_describe_struct_bodies(self):
+        symbols = []
+        for fields in ("int value;", "int padding; int value;"):
+            src = self.root / "example.cpp"
+            src.write_text(f"struct Item {{ {fields} }};\nint Get(Item* p) {{ return p->value; }}\n", "utf-8")
+            obj = src.with_suffix(".obj")
+            ok, out = dds.compile_file(src, obj)
+            self.assertTrue(ok, out)
+            symbols.append(next(s[0] for s in dds.Obj(obj).syms.values() if dds.plain(s[0]) == "Get"))
+        self.assertEqual(symbols[0], symbols[1])
+
     def test_only_one_file_may_define_a_symbol(self):
         caller = (Path("30.cpp"), self.match("c", (4, "f", 0x10)))
         for second in (Path("b/10.cpp"), Path("20.cpp")):

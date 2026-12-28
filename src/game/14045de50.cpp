@@ -13,14 +13,14 @@
 // Class evidence: the stored name string "Amfetamina" matches AAS_Amfetamina.
 FName* FNameConstruct(FName*, const wchar_t*, int32);
 AActiveSubstance* sub_14045e5d0(AActiveSubstance* self);
-extern void Unknown_141192150(AAS_Amfetamina*, int32);
-extern char VTable_141fa1968;
+void Unknown_141192150(void* obj, uint8 flag);
+extern void* VTable_141fa1968[];
 
 AAS_Amfetamina* Unknown_14045de50(AAS_Amfetamina* aThis)
 {
     // The headers do not model inheritance: AAS_Amfetamina has exactly the fields of its Unreal parent.
     sub_14045e5d0(reinterpret_cast<AActiveSubstance*>(aThis));
-    void* vtbl = &VTable_141fa1968;
+    void* vtbl = VTable_141fa1968;
     aThis->innerIndex = 3;
     *(void**)aThis = vtbl;
     FName localName;

@@ -3,7 +3,7 @@
 // uses: TArrayFloatResizeGrow = 0x1402468e0
 #include "types/UEB_Perception.h"
 
-void TArrayFloatResizeGrow(TArray<float>* arr, int32 oldNum);
+void TArrayFloatResizeGrow(void* arr, int32 prevNum);
 
 static inline void AddFloat(TArray<float>& list, float value)
 {

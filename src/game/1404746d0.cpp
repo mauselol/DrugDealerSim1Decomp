@@ -4,28 +4,10 @@
 // uses: ResizeBitArray = 0x140245dd0
 #include "core.h"
 
-struct FSetBits
-{
-    uint32 Inline[4];
-    uint32* Secondary;
-    int32 NumBits;
-    int32 MaxBits;
-};
-
-struct FSparseElements
-{
-    void* Data;
-    int32 Num;
-    int32 Max;
-    FSetBits Flags;
-    int32 FirstFreeIndex;
-    int32 NumFreeIndices;
-};
-
 void ResizeSetElements(void* elements, int32 newMax);
-void ResizeBitArray(FSetBits* bits, int32 prevMax);
+void ResizeBitArray(FAllocationBits* bits, int32 prevMax);
 
-static inline void EmptyBits(FSetBits* bits, int32 expected)
+static inline void EmptyBits(FAllocationBits* bits, int32 expected)
 {
     bits->NumBits = 0;
     int32 newMax = (expected + 31) / 32 * 32;
@@ -38,8 +20,8 @@ static inline void EmptyBits(FSetBits* bits, int32 expected)
 
 void EmptySetElements(FSparseElements* set, int32 expected)
 {
-    set->Num = 0;
-    if (set->Max != expected)
+    set->Elements.Num = 0;
+    if (set->Elements.Max != expected)
         ResizeSetElements(set, expected);
     set->FirstFreeIndex = -1;
     set->NumFreeIndices = 0;

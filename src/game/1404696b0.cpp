@@ -13,14 +13,6 @@
 #include "types/UEB_BodyHealth.h"
 #include "types/UAddictionComp.h"
 
-struct FSetBits
-{
-    uint32 Inline[4];
-    uint32* Secondary;
-    int32 NumBits;
-    int32 MaxBits;
-};
-
 struct FHashAllocator
 {
     int32 Inline;
@@ -33,7 +25,7 @@ struct FSet
     void* Data;
     int32 Num;
     int32 Max;
-    FSetBits Flags;
+    FAllocationBits Flags;
     int32 FirstFreeIndex;
     int32 NumFreeIndices;
     FHashAllocator Hash;
@@ -44,11 +36,11 @@ void Unknown_141178e40(void* self);
 FName* FNameConstruct(FName* outName, const wchar_t* name, int32 findType);
 void NewObjectEmptyNameError(void* outer, const wchar_t* message);
 void* AbsorbedSubstanceComp_StaticClass();
-UAbsorbedSubstanceComp* StaticConstructObject_Internal(void* cls, void* outer, FName name, uint32 flags,
-                                                       uint32 internalFlags, void* templateObj, bool copyTransients,
-                                                       void* instanceGraph, bool assumeTemplateIsArchetype);
+void* StaticConstructObject_Internal(void* cls, void* outer, FName name, uint32 flags,
+                                     uint32 internalFlags, void* templateObj, bool copyTransients,
+                                     void* instanceGraph, bool assumeTemplateIsArchetype);
 void ResizeSetElements(void* elements, int32 newMax);
-void ResizeBitArray(FSetBits* bits, int32 prevMax);
+void ResizeBitArray(FAllocationBits* bits, int32 prevMax);
 void TArrayAddictionMarkResizeTo(TArray<FAddictionMark>* arr, int32 newMax);
 
 static inline UAbsorbedSubstanceComp* NewTempCalcFactors(AHumanoidActor* outer, const wchar_t* nameStr)
@@ -63,7 +55,7 @@ static inline UAbsorbedSubstanceComp* NewTempCalcFactors(AHumanoidActor* outer, 
                    L"instead.");
     }
     void* cls = AbsorbedSubstanceComp_StaticClass();
-    return StaticConstructObject_Internal(cls, outer, name, 0, 0, 0, false, 0, false);
+    return static_cast<UAbsorbedSubstanceComp*>(StaticConstructObject_Internal(cls, outer, name, 0, 0, 0, false, 0, false));
 }
 
 static inline int32* GetAllocation(FHashAllocator* hash)
@@ -77,7 +69,7 @@ static inline int32& Bucket(FSet* set, int32 i)
     return GetAllocation(&set->Hash)[i & (set->HashSize - 1)];
 }
 
-static inline void EmptyBits(FSetBits* bits)
+static inline void EmptyBits(FAllocationBits* bits)
 {
     bits->NumBits = 0;
     if (bits->MaxBits != 0)

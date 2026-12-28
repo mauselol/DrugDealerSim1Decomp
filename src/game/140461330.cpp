@@ -11,7 +11,7 @@
 #include "core.h"
 
 void* Unknown_140462260(void* obj);
-void Unknown_141192150(void* obj, int flag);
+void Unknown_141192150(void* obj, uint8 flag);
 void Unknown_141fa6ea0(void);
 
 void* Unknown_140461330(void* obj)

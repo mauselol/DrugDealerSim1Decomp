@@ -11,7 +11,7 @@ struct FSetElementId
     int32 Index;
 };
 
-void FNameToString(const FName* name, FString* outString);
+FString* FNameToString(const FName* name, FString* outString);
 FSetElementId* StringIntMapFindId(const void* map, FSetElementId* outId, const FString* key);
 void FMemoryFree(void* ptr);
 

@@ -5,7 +5,7 @@
 #include "types/AWorldTimeAndConditions.h"
 #include "types/ATimeProfile.h"
 
-void Unknown_1411954d0(AWorldTimeAndConditions* actor, float deltaTime);
+void Unknown_1411954d0(void* actor, float deltaTime);
 
 void AWorldTimeAndConditions::Tick(float deltaTime)
 {

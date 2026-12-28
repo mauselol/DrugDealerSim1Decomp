@@ -5,7 +5,7 @@
 #include "types/FTS_ConnectionData.h"
 
 void TArray8ResizeTo(void* arr, int32 newNum, int32 oldMax);
-void* FMemoryMove(void* dst, const wchar_t* src, uint64 size);
+void* FMemoryMove(void* dst, const void* src, uint64 size);
 
 template <class T>
 static inline void CopyArray(TArray<T>* dst, const TArray<T>* src)
@@ -20,7 +20,7 @@ static inline void CopyArray(TArray<T>* dst, const TArray<T>* src)
         return;
     }
     TArray8ResizeTo(dst, num, 0);
-    FMemoryMove(dst->Data, (const wchar_t*)srcData, (uint64)num * 8);
+    FMemoryMove(dst->Data, srcData, (uint64)num * 8);
 }
 
 FTS_ConnectionData* CopyConnectionData(FTS_ConnectionData* dst, const FTS_ConnectionData* src)

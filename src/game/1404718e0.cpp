@@ -23,14 +23,6 @@ struct FIndexElement
     int32 HashIndex;
 };
 
-struct FIndexBits
-{
-    uint32 Inline[4];
-    uint32* Secondary;
-    int32 NumBits;
-    int32 MaxBits;
-};
-
 struct FIndexHash
 {
     int32 Inline;
@@ -42,7 +34,7 @@ struct FIndexMap
     FIndexElement* Data;
     int32 Num;
     int32 Max;
-    FIndexBits Flags;
+    FAllocationBits Flags;
     int32 FirstFreeIndex;
     int32 NumFreeIndices;
     FIndexHash Hash;
@@ -56,7 +48,7 @@ struct FIndexPair
 };
 
 void ResizeSetElements(void* elements, int32 newMax);
-void ResizeBitArray(FIndexBits* bits, int32 prevMax);
+void ResizeBitArray(FAllocationBits* bits, int32 prevMax);
 void EmplaceUpgradeIndex(FIndexMap* map, int32* outId, const FIndexPair* pair, bool* alreadyInSet);
 
 static __forceinline int32* GetAllocation(FIndexHash* hash)
@@ -78,7 +70,7 @@ static inline void Reset(FIndexMap* map)
     // References give the games store order (-1, then 0).
     int32& first = map->FirstFreeIndex;
     int32& count = map->NumFreeIndices;
-    FIndexBits* bits = &map->Flags;
+    FAllocationBits* bits = &map->Flags;
     first = -1;
     count = 0;
     bits->NumBits = 0;

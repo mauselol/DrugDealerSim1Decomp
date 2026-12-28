@@ -5,6 +5,7 @@
 // uses: ResizeSetElements = 0x140246d00
 // uses: ResizeBitArray = 0x140245dd0
 // uses: FMemoryFree = 0x1404ec100
+#include "types/FSetBitIterator.h"
 #include "core.h"
 #include <intrin.h>
 
@@ -15,35 +16,17 @@ struct FElement
     uint8 unknown_10[0x10];
 };
 
-struct FBitArray
-{
-    uint32 InlineData[4];
-    uint32* SecondaryData;
-    int32 NumBits;
-    int32 MaxBits;
-};
-
 struct FSparseSet
 {
     TArray<FElement> Elements;
-    FBitArray AllocationFlags;
+    FAllocationBits AllocationFlags;
     int32 FirstFreeIndex;
     int32 NumFreeIndices;
 };
 
-struct FSetBitIterator
-{
-    int32 WordIndex;
-    uint32 Mask;
-    const FBitArray* Array;
-    uint32 UnvisitedBitMask;
-    int32 CurrentBitIndex;
-    int32 BaseBitIndex;
-};
-
 void FindFirstSetBit(FSetBitIterator* it);
 
-static inline const uint32* BitWords(const FBitArray& flags)
+static inline const uint32* BitWords(const FAllocationBits& flags)
 {
     uint64 inlineMask = 0ull - (flags.SecondaryData == nullptr);
     return (const uint32*)((uint64)flags.SecondaryData | (inlineMask & (uint64)flags.InlineData));
@@ -51,7 +34,7 @@ static inline const uint32* BitWords(const FBitArray& flags)
 
 static inline void SeekSetBit(FSetBitIterator& it)
 {
-    const FBitArray& flags = *it.Array;
+    const FAllocationBits& flags = *it.Array;
     const uint32* words = BitWords(flags);
     int32 lastWord = (flags.NumBits - 1) / 32;
     uint32 remaining = words[it.WordIndex] & it.UnvisitedBitMask;
@@ -75,7 +58,7 @@ static inline void SeekSetBit(FSetBitIterator& it)
         it.CurrentBitIndex = flags.NumBits;
 }
 
-static __forceinline FSetBitIterator MakeBitIterator(const FBitArray& flags, int32 start)
+static __forceinline FSetBitIterator MakeBitIterator(const FAllocationBits& flags, int32 start)
 {
     FSetBitIterator it;
     it.WordIndex = start >> 5;
@@ -96,12 +79,12 @@ struct FElementIterator
 };
 
 void ResizeSetElements(void* elements, int32 newMax);
-void ResizeBitArray(FBitArray* bits, int32 prevMax);
+void ResizeBitArray(FAllocationBits* bits, int32 prevMax);
 void FMemoryFree(void* ptr);
 
 void FreeIntStringMap(FSparseSet* set, int32 slack)
 {
-    FBitArray& flags = set->AllocationFlags;
+    FAllocationBits& flags = set->AllocationFlags;
     FSetBitIterator bits = MakeBitIterator(flags, 0);
     FElementIterator it;
     it.Set = set;
