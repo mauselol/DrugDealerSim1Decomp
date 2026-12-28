@@ -1,6 +1,6 @@
 // address: 0x1404844a0
 // name: ATS_Manager::PrintConnData
-// attempt: 51 of 886 bytes right, 36 of 219 instructions match
+// attempt: 56 of 886 bytes right, 36 of 219 instructions match
 // uses: TArrayWCharResizeGrow = 0x1402380b0
 // uses: FMemoryCopy = 0x1404d4ff0
 // uses: FStringResize = 0x140246870
@@ -99,9 +99,9 @@ static inline void CopyFString(FString* dst, const FString* src)
     {
         return;
     }
-    int32 num = src->Text.Num;
+    uint32 num = src->Text.Num;
     const wchar_t* data = src->Text.Data;
-    int32 oldMax = dst->Text.Max;
+    int64 oldMax = dst->Text.Max;
     dst->Text.Num = num;
     if (num == 0 && oldMax == 0)
     {

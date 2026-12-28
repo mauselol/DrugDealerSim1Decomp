@@ -1,6 +1,6 @@
 // address: 0x14048ff20
 // name: Unknown_14048ff20
-// attempt: 36 of 873 bytes right, 28 of 242 instructions match
+// attempt: 37 of 873 bytes right, 29 of 242 instructions match
 // uses: ArrayResizeGrow_1402ff4a0 = 0x1402ff4a0
 // uses: MapMoveAssign_140398b40 = 0x140398b40
 // uses: MapAdd_14045b750 = 0x14045b750
@@ -66,8 +66,8 @@ static __forceinline void Init(FMap& m)
     m.SecondaryBits = nullptr;
     m.NumBits = 0;
     m.MaxBits = 0;
-    m.FirstFreeIndex = -1;
     m.NumFreeIndices = 0;
+    m.FirstFreeIndex = -1;
     m.Hash = nullptr;
     m.HashSize = 0;
 }
@@ -80,12 +80,13 @@ struct FSetElementId
 static __forceinline const int32* Buckets(const FMap& map)
 {
     uint64 inlineMask = 0ull - (uint64)(!map.Hash);
-    return (const int32*)((uint64)map.Hash | (inlineMask & (uint64)map.InlineHash));
+    int32* hashPtr = map.Hash;
+    return (const int32*)((uint64)hashPtr | (inlineMask & (uint64)map.InlineHash));
 }
 
 static __forceinline FSetElementId FindId(const FMap& map, int32 key)
 {
-    if (map.Num != map.NumFreeIndices)
+    if (map.NumFreeIndices != map.Num)
     {
         for (int32 id = Buckets(map)[(size_t)key & ((int64)map.HashSize - 1)]; id != -1; id = map.Elements[id].HashNextId)
         {
