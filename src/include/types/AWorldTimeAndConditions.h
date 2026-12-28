@@ -69,7 +69,10 @@ public:
     uint8 calcPhase;                                            // 0x480
     uint8 unknown_481[0x7];
     bool calcRunning;                                           // 0x488
-    uint8 unknown_489[0xf];
+    uint8 unknown_489[0x3];
+    int32 unknown_48c;                                          // 0x48c
+    float unknown_490;                                          // 0x490
+    uint8 unknown_494[0x4];
     class ASeasonProfile* tempSeasonProfileA;                   // 0x498
     class ASeasonProfile* tempSeasonProfileB;                   // 0x4a0
     class UAirComponent* tempAirProfileA;                       // 0x4a8
@@ -163,3 +166,5 @@ static_assert(offsetof(AWorldTimeAndConditions, cloudSampleLimit) == 0x4ec, "lay
 static_assert(sizeof(AWorldTimeAndConditions) == 0x518, "layout");
 static_assert(offsetof(AWorldTimeAndConditions, skippedCalcFrames) == 0x47c, "layout");
 static_assert(offsetof(AWorldTimeAndConditions, calcRunning) == 0x488, "layout");
+static_assert(offsetof(AWorldTimeAndConditions, unknown_48c) == 0x48c, "layout");
+static_assert(offsetof(AWorldTimeAndConditions, unknown_490) == 0x490, "layout");

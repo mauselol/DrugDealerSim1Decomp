@@ -40,3 +40,4 @@
     void RecalcTunnelsRates();
     int32 CreateNewConnection(int32 indexA, int32 indexB);
     void RemoveConnection(int32 connectionIndex);
+    bool ReopenEntrance(int32 actorIndex);
