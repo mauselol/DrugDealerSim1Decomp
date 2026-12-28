@@ -1,6 +1,5 @@
 // address: 0x140467770
 // name: Unknown_140467770_Type::Unknown_140467770
-// attempt: 196 of 211 bytes right, 45 of 60 instructions match
 // uses: TArray2CResizeForCopy = 0x14048b6a0
 #include "core.h"
 
@@ -14,21 +13,6 @@ struct FElem2C
 };
 
 void TArray2CResizeForCopy(TArray<FElem2C>* arr, int32 newMax, int32 prevMax);
-
-static inline void CopyElements(FElem2C* dest, const FElem2C* source, int32 count)
-{
-    while (count != 0)
-    {
-        dest->Id = source->Id;
-        dest->A = source->A;
-        dest->B = source->B;
-        dest->C = source->C;
-        dest->Flag = source->Flag;
-        ++dest;
-        ++source;
-        --count;
-    }
-}
 
 struct Unknown_140467770_Type
 {
@@ -55,7 +39,23 @@ Unknown_140467770_Type& Unknown_140467770_Type::Unknown_140467770(const Unknown_
         {
             TArray2CResizeForCopy(&Items, num, prevMax);
             FElem2C* dest = Items.Data;
-            CopyElements(dest, source, num);
+            const FElem2C* from = source;
+            int32 count = num;
+            while (count != 0)
+            {
+                dest->Id = from->Id;
+                dest->A = from->A;
+                dest->B = from->B;
+                dest->C = from->C;
+                dest->Flag = from->Flag;
+                // NOTE: the game reads A.Z here and drops it. The read is
+                // removed, but its local keeps the source pointer in rcx.
+                float aZ = from->A.Z;
+                (void)aZ;
+                ++dest;
+                ++from;
+                --count;
+            }
         }
     }
     Flag = other.Flag;
