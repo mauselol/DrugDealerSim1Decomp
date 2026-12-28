@@ -1,6 +1,5 @@
 // address: 0x140474ae0
 // name: UDayConditionsLogger_UE::EndCommitSession
-// attempt: 382 of 410 bytes right, 101 of 103 instructions match
 // uses: Lerp = 0x140495e80
 #include "types/UDayConditionsLogger_UE.h"
 
@@ -20,9 +19,10 @@ void UDayConditionsLogger_UE::EndCommitSession(float endValue, bool fillRemainin
     commitingMode = false;
     if (fillRemaining == true)
     {
+        if (lastWriteIndex < -1) lastWriteIndex = -1;
         int32 count = markupsPerHour * hoursCount;
         float start = 0.0f;
-        if (lastWriteIndex < -1) lastWriteIndex = -1;
+
         if (lastWriteIndex >= 0)
             start = vals.Data[lastWriteIndex];
         else if (startCommitVal >= 0.0f)
@@ -31,9 +31,11 @@ void UDayConditionsLogger_UE::EndCommitSession(float endValue, bool fillRemainin
         float remaining = float(count - lastWriteIndex);
         for (int32 i = lastWriteIndex + 1; i < count; ++i)
         {
-            float progress = (i - lastWriteIndex) / remaining;
-            tempDebProgress = progress;
-            calcProgresses.Data[i] = progress;
+            auto step = i - lastWriteIndex;
+
+            tempDebProgress = (step / remaining);
+            calcProgresses.Data[i] = (step / remaining);
+            auto progress = step / remaining;
             vals.Data[i] = LerpClamped(start, endValue, progress);
         }
     }
