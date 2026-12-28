@@ -9,3 +9,4 @@
     bool IsAvailable();
     bool IsAvailableForUpgrade();
     bool HasAllUpgrades();
+    float NextUpgradePrice();

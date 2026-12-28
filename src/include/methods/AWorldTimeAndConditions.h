@@ -48,3 +48,4 @@
     void SetTime(int32 day, int32 hour, int32 minute);
     void EndRain();
     float GetAnyTimeCloudsLevel(int32 index, float hour);
+    float GetCurrentTimeForUltraSky();
