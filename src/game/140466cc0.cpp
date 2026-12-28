@@ -1,18 +1,17 @@
-// address: 0x140466800
-// name: sub_140466800
-// attempt: 590 of 605 bytes right, 169 of 184 instructions match
+// address: 0x140466cc0
+// name: sub_140466cc0
 // Copy assignment of a set: empties it, sizes it for the other set and adds each element.
 // uses: FindFirstSetBit = 0x14023f060
-// uses: FSparseElementsResize = 0x14027f2c0
+// uses: ResizeSetElements = 0x140246e60
 // uses: ResizeBitArray = 0x140245dd0
-// uses: Rehash = 0x140378e00
-// uses: Emplace = 0x14033d2e0
+// uses: Unknown_140488e30 = 0x140488e30
+// uses: Unknown_14045abd0 = 0x14045abd0
 #include "core.h"
 #include <intrin.h>
 
 struct FElement
 {
-    uint8 Key[0x4];
+    uint8 Key[0x8];
     int32 HashNextId;
     int32 HashIndex;
 };
@@ -64,10 +63,10 @@ struct FElementIterator
 };
 
 void FindFirstSetBit(FSetBitIterator* it);
-void FSparseElementsResize(void* elements, int32 num);
+void ResizeSetElements(void* elements, int32 num);
 void ResizeBitArray(FBitArray* bits, int32 previousMax);
-void Rehash(FSet* set);
-void Emplace(FSet* set, int32* outId, const void* element, bool* alreadyInSet);
+void Unknown_140488e30(FSet* set);
+void Unknown_14045abd0(FSet* set, int32* outId, const void* element, bool* alreadyInSet);
 
 static inline int32* GetAllocation(FHashAllocator* hash)
 {
@@ -80,7 +79,7 @@ static inline int32& Bucket(FSet* set, int32 i)
     return GetAllocation(&set->Hash)[i & (set->HashSize - 1)];
 }
 
-static inline int32& GetTypedHash(FSet* set, int32 i)
+static inline int32& BucketWide(FSet* set, int32 i)
 {
     return GetAllocation(&set->Hash)[i & ((int64)set->HashSize - 1)];
 }
@@ -155,7 +154,7 @@ static inline void Empty(FSet* set, int32 num)
 {
     set->Elements.Elements.Num = 0;
     if (set->Elements.Elements.Max != num)
-        FSparseElementsResize(set, num);
+        ResizeSetElements(set, num);
     set->Elements.FirstFreeIndex = -1;
     set->Elements.NumFreeIndices = 0;
     FBitArray* bits = &set->Elements.AllocationFlags;
@@ -172,15 +171,15 @@ static inline void Reset(FSet* set, int32 num)
 {
     Empty(set, num);
     int32 size = GetNumberOfHashBuckets(num);
-    if (num > 0 && (!set->HashSize || set->HashSize < size || set->HashSize > size))
-    {
-        set->HashSize = size;
-        Rehash(set);
-    }
-    else
+    if (!(num > 0 && (!set->HashSize || set->HashSize < size || set->HashSize > size)))
     {
         for (int32 i = 0, count = set->HashSize; i < count; ++i)
             Bucket(set, i) = -1;
+    }
+    else
+    {
+        set->HashSize = size;
+        Unknown_140488e30(set);
     }
 }
 
@@ -192,15 +191,16 @@ static inline FElementIterator MakeElementIterator(const FSet* set)
     return it;
 }
 
-FSet* sub_140466800(FSet* to, const FSet* from)
+FSet* sub_140466cc0(FSet* to, const FSet* from)
 {
     if (to != from)
     {
-        Reset(to, from->Elements.Elements.Num - from->Elements.NumFreeIndices);
+        TArray<FElement> elements = from->Elements.Elements; // NOTE: only a copy of the array gives these bytes
+        Reset(to, elements.Num - from->Elements.NumFreeIndices);
         for (FElementIterator it = MakeElementIterator(from); it.Bits.CurrentBitIndex < it.Bits.Array->NumBits;)
         {
             int32 id;
-            Emplace(to, &id, &it.Set->Elements.Elements.Data[it.Bits.CurrentBitIndex], nullptr);
+            Unknown_14045abd0(to, &id, &it.Set->Elements.Elements.Data[it.Bits.CurrentBitIndex], nullptr);
             it.Bits.UnvisitedBitMask &= ~it.Bits.Mask;
             FindFirstSetBit(&it.Bits);
         }

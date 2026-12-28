@@ -1,6 +1,5 @@
 // address: 0x14047d8d0
 // name: AHumanoidActor::IsSubstanceEffective
-// attempt: 483 of 564 bytes right, 163 of 167 instructions match
 // uses: FindFirstSetBit = 0x14023f060
 #include "types/AHumanoidActor.h"
 #include "types/UAbsorbedSubstanceComp.h"
@@ -109,7 +108,8 @@ static __forceinline TSetIterator<T> MakeSetIterator(const TSetView<T>& set, int
 template <typename T>
 static inline bool NotEqual(const TSetIterator<T>& a, const TSetIterator<T>& b)
 {
-    return !(a.Bits.CurrentBitIndex == b.Bits.CurrentBitIndex && a.Bits.Array == b.Bits.Array && a.Set == b.Set);
+    int32 endIndex = b.Bits.CurrentBitIndex;
+    return !(a.Bits.CurrentBitIndex == endIndex && a.Bits.Array == b.Bits.Array && a.Set == b.Set);
 }
 bool AHumanoidActor::IsSubstanceEffective(int32 index)
 {
