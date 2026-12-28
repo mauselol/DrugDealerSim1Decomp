@@ -2,3 +2,4 @@
     float GetQualityFactorIn(float quality);
     float GetPurityFactorIn(float purity);
     float GetQualityFactor();
+    float GetPurityFactor();

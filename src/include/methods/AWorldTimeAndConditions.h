@@ -52,3 +52,7 @@
     float GetCurrentTimeForUltraSky();
     float GetCurrentMoonPhase();
     bool GetCurrentMoonShadows();
+    float GetCurrentCloudsSpeed();
+    void EnableWeatherSystem();
+    float GetSunPowerAfterBounced(float angle);
+    void PureInit();
