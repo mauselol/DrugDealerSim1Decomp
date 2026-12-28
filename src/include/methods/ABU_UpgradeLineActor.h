@@ -8,3 +8,4 @@
     int32 NextUpgradeLevel();
     bool IsAvailable();
     bool IsAvailableForUpgrade();
+    bool HasAllUpgrades();

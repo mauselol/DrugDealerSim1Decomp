@@ -6,6 +6,6 @@
 
 void UNextSingleton::WTACRecover()
 {
-    if (hasWTAC == true)
+    if (hasWTAC == 1)
         WTAC->RecoverDataSnapshot(nativeTimeRecover);
 }
