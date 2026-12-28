@@ -271,7 +271,7 @@ class Checker(unittest.TestCase):
         out = io.StringIO()
         with mock.patch.object(dds, "open_pr_addresses", return_value=(set(), None)):
             with redirect_stdout(out):
-                dds.cmd_next(mock.Mock(min=0, max=1 << 30, count=1))
+                dds.cmd_next(mock.Mock(min=0, max=1 << 30, count=1, closest=False))
         funcs = dds.functions()
         have = sum(funcs.get(int(p.stem, 16), {}).get("kind") == "game" for p in dds.solved_files())
         self.assertIn(f"\n{have} have a file", out.getvalue())
@@ -284,7 +284,7 @@ class Checker(unittest.TestCase):
         with mock.patch.object(dds, "functions", return_value=funcs), \
                 mock.patch.object(dds, "solved_files", return_value=[]), \
                 mock.patch.object(dds, "fetch_json", **fetch), redirect_stdout(out):
-            dds.cmd_next(mock.Mock(min=0, max=100, count=8))
+            dds.cmd_next(mock.Mock(min=0, max=100, count=8, closest=False))
         return out.getvalue()
 
     def test_next_skips_open_pull_requests(self):
