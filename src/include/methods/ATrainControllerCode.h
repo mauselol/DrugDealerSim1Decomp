@@ -4,3 +4,4 @@
     float initOnWorld();
     void calcSingleSegment(class ATrainRealSegment* segment);
     void calcTotalWeigthAndPower();
+    void SpawnTrainSegments();

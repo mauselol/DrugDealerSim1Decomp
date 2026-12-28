@@ -23,9 +23,24 @@ public:
     float loadSimulate;                                         // 0x3c0
     int32 segmentsInit;                                         // 0x3c4
     bool IsRunning;                                             // 0x3c8
-    uint8 unknown_3c9[0x1f];
+    uint8 unknown_3c9[0x7];
+    float unknown_3d0;
+    uint8 unknown_3d4[8];
+    float unknown_3dc;
+    float unknown_3e0;
+    float initialAngle;
     float slopeAngle;                                           // 0x3e8
-    uint8 unknown_3ec[0x4f5c];                                  // 0x3ec
+    float unknown_3ec;
+    float unknown_3f0;
+    bool unknown_3f4;
+    uint8 unknown_3f5[0x4e43];
+    class USplineComponent* spline;
+    uint8 unknown_5240[0xc0];
+    FVector startLocation;
+    FRotator startRotation;
+    uint8 unknown_5318[0x18];
+    FVector trainLocation;
+    FRotator trainRotation;
     bool isInitialized;                                         // 0x5348, our name: set by initOnWorld
     uint8 unknown_5349[0x7];                                    // 0x5349
     float forwardEnginePower;                                   // 0x5350, our name: set by calcSingleSegment
@@ -39,6 +54,18 @@ public:
 
 #include "methods/ATrainControllerCode.h"
 };
+static_assert(offsetof(ATrainControllerCode, unknown_3d0) == 0x3d0, "layout");
+static_assert(offsetof(ATrainControllerCode, unknown_3dc) == 0x3dc, "layout");
+static_assert(offsetof(ATrainControllerCode, unknown_3e0) == 0x3e0, "layout");
+static_assert(offsetof(ATrainControllerCode, initialAngle) == 0x3e4, "layout");
+static_assert(offsetof(ATrainControllerCode, unknown_3ec) == 0x3ec, "layout");
+static_assert(offsetof(ATrainControllerCode, unknown_3f0) == 0x3f0, "layout");
+static_assert(offsetof(ATrainControllerCode, unknown_3f4) == 0x3f4, "layout");
+static_assert(offsetof(ATrainControllerCode, spline) == 0x5238, "layout");
+static_assert(offsetof(ATrainControllerCode, startLocation) == 0x5300, "layout");
+static_assert(offsetof(ATrainControllerCode, startRotation) == 0x530c, "layout");
+static_assert(offsetof(ATrainControllerCode, trainLocation) == 0x5330, "layout");
+static_assert(offsetof(ATrainControllerCode, trainRotation) == 0x533c, "layout");
 
 static_assert(offsetof(ATrainControllerCode, unknown_328) == 0x328, "layout");
 static_assert(offsetof(ATrainControllerCode, segments) == 0x330, "layout");

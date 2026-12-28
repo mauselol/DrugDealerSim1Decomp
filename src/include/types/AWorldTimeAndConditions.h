@@ -4,7 +4,9 @@
 
 class AWorldTimeAndConditions {
 public:
-    uint8 unknown_000[0x328];
+    uint8 unknown_000[0x158];
+    class USceneComponent* RootComponent;
+    uint8 unknown_160[0x1c8];
     TSubclassOf<class ATimeProfile> myTimeProfile;              // 0x328
     class ATimeProfile* timeProfileInstance;                    // 0x330
     bool disableWeatherSystem;                                  // 0x338
@@ -87,13 +89,16 @@ public:
     float moonPhaseMidpointDistance;                            // 0x4f4
     float* shadowCurveValues;                                   // 0x4f8
     float* shadowCurveTimes;                                    // 0x500
-    uint8 unknown_508[0x5];
+    int32 unknown_508;
+    uint8 unknown_50c[1];
     bool ultraSkyInited;                                        // 0x50d
     bool initiationState;                                       // 0x50e
     uint8 unknown_50f[0x9];
 
 #include "methods/AWorldTimeAndConditions.h"
 };
+static_assert(offsetof(AWorldTimeAndConditions, RootComponent) == 0x158, "layout");
+static_assert(offsetof(AWorldTimeAndConditions, unknown_508) == 0x508, "layout");
 
 static_assert(offsetof(AWorldTimeAndConditions, myTimeProfile) == 0x328, "layout");
 static_assert(offsetof(AWorldTimeAndConditions, timeProfileInstance) == 0x330, "layout");
