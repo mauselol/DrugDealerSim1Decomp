@@ -1,6 +1,6 @@
 // address: 0x14048f1f0
 // name: ATS_Manager::SpawnEntranceAndRegister
-// attempt: 67 of 966 bytes right, 85 of 218 instructions match
+// attempt: 67 of 966 bytes right, 86 of 218 instructions match
 // uses: StrihashDeprecated = 0x14023a210
 // uses: FCString_Stricmp = 0x1402e0990
 // uses: ATS_Manager::RegisterOnLoadTunnel = 0x140488770
@@ -64,6 +64,15 @@ void FNameToString(const FName*, FString*);
 uint32 StrihashDeprecated(const wchar_t*);
 int32 FCString_Stricmp(const wchar_t*, const wchar_t*);
 void FMemoryFree(void*);
+
+namespace
+{
+struct FNameString : FString
+{
+    __forceinline FNameString(FName name) { FNameToString(&name, this); }
+    __forceinline ~FNameString() { if (Text.Data) FMemoryFree(Text.Data); }
+};
+}
 
 static inline bool IsA(FUObjectBase* object, UClass* type)
 {
@@ -149,11 +158,9 @@ void ATS_Manager::SpawnEntranceAndRegister()
         entrance = Spawn(world, sub_1404afb70(), location, rotation, params);
     else
         entrance = Spawn(world, EntranceType(EntranceClass), location, rotation, params);
-    RegisterOnLoadTunnel(entrance);
-    FName name = ((FUObjectBase*)entrance)->Name;
-    FString text;
-    FNameToString(&name, &text);
+    auto registered = entrance;
+    RegisterOnLoadTunnel(registered);
+    FNameString text(((FUObjectBase*)entrance)->Name);
     // NOTE: the game looks up the name and discards the result.
     Contains(*(FEntranceMap*)EntDataIndex_raw, text);
-    if (text.Text.Data) FMemoryFree(text.Text.Data);
 }
