@@ -58,11 +58,17 @@ def leaves(game, funcs):
                 break
             if at % 16:
                 break
-            stop = 0
+            stop = far = 0
             for ins in dds.disasm(game.read(at, end - at), at):
                 stop = ins.address + ins.size
                 nextb = game.read(stop, 1) if stop < end else b"\xcc"
-                if ins.mnemonic in ("ret", "jmp") and (nextb == b"\xcc" or stop % 16 == 0):
+                # a branch that stays in this gap: the function goes on at least that far
+                if ins.mnemonic[0] == "j" and ins.mnemonic != "jmp" and at < ins.operands[0].imm < end:
+                    far = max(far, ins.operands[0].imm)
+                if ins.mnemonic == "int3" and ins.address >= far:  # padding after a jump table
+                    stop = at + len(game.read(at, ins.address - at).rstrip(b"\xcc"))
+                    break
+                if ins.mnemonic in ("ret", "jmp") and (nextb == b"\xcc" or stop % 16 == 0) and stop > far:
                     break
             else:
                 break

@@ -1,6 +1,5 @@
 // address: 0x140479610
 // name: ASubstancesAndEffects::GetSubstanceByIndex
-// attempt: 135 of 187 bytes right, 33 of 56 instructions match
 #include "types/ASubstancesAndEffects.h"
 
 AActiveSubstance* ASubstancesAndEffects::GetSubstanceByIndex(int32 index)
