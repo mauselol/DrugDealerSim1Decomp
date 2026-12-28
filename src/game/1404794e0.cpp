@@ -1,6 +1,5 @@
 // address: 0x1404794e0
 // name: UShiroBlueprint::GetSingleton
-// attempt: 71 of 100 bytes right, 22 of 29 instructions match
 // uses: GEngine = 0x142fdd7b0
 // uses: UNextSingletonStaticClass = 0x1404a27b0
 // uses: IsValidLowLevelFast = 0x14073e880
@@ -41,9 +40,9 @@ static inline bool IsChildOf(const FUObjectBase* obj, const uint8* targetClass)
 
 static inline UNextSingleton* CastNextSingleton(FUObjectBase* obj)
 {
-    if (obj && IsChildOf(obj, UNextSingletonStaticClass()) && IsValidLowLevelFast(obj))
-        return (UNextSingleton*)obj;
-    return 0;
+    if (obj == nullptr || !IsChildOf(obj, UNextSingletonStaticClass()))
+        return nullptr;
+    return !IsValidLowLevelFast(obj) ? nullptr : (UNextSingleton*)obj;
 }
 
 UNextSingleton* UShiroBlueprint::GetSingleton()

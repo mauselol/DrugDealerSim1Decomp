@@ -2,7 +2,9 @@
     void PureEffectInit();
     void ValidatePTRS();
     void OnPureEffectInit();
+    void OnPureEffectEnd();
     float GetCurrentDayTime();
     void EffectTick(float deltaTime);
     void NoticeEffectEnd(float time);
     void InitInnerClass();
+    void PureEffectEnd();

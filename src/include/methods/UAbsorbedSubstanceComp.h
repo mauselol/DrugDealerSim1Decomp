@@ -15,3 +15,4 @@
     void MergePhysicalImpact(class UEB_Physical* source, class ASubstancesAndEffects* sae, float factor);
     void MergePerceptionImpact(class UEB_Perception* source, class ASubstancesAndEffects* sae, float factor);
     void CalcInjection(class AHumanoidActor* actor, float time);
+    void MergeTakenEffects(class UAbsorbedSubstanceComp* source, class ASubstancesAndEffects* sae, float factor, float scale);

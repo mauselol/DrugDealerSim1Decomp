@@ -57,3 +57,5 @@
     float GetSunPowerAfterBounced(float angle);
     void PureInit();
     void ReInitLoggers();
+    void NoticeCalcPhaseDone();
+    void SetTimeMulptiplier(float multiplier, float transitionTime);
