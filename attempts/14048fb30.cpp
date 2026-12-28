@@ -1,6 +1,6 @@
 // address: 0x14048fb30
 // name: Unknown_14048fb30
-// attempt: 109 of 993 bytes right, 139 of 266 instructions match
+// attempt: 118 of 993 bytes right, 155 of 266 instructions match
 // uses: ResizeBitArray = 0x140245dd0
 // uses: ResizeSetElements = 0x140246e60
 // uses: Unknown_1402ff4a0 = 0x1402ff4a0
@@ -135,7 +135,7 @@ static __forceinline void Destroy(FIndexMap& set)
 
 static __forceinline int32 Append(TArray<FIndexMap>& maps)
 {
-    int32 index = maps.Num++;
+    uint32 index = maps.Num++;
     if (maps.Num > maps.Max) Unknown_1402ff4a0(&maps, index);
     Init(maps.Data[index]);
     return index;

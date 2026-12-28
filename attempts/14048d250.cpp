@@ -1,6 +1,6 @@
 // address: 0x14048d250
 // name: AHumanoidActor::SaveDataSnapshot
-// attempt: 637 of 986 bytes right, 195 of 254 instructions match
+// attempt: 590 of 986 bytes right, 230 of 254 instructions match
 // uses: FindFirstSetBit = 0x14023f060
 // uses: TArrayFloatResizeGrow = 0x1402468e0
 // uses: UAddictionComp::StoreSaveData = 0x140490530
@@ -56,7 +56,7 @@ static inline void SeekSetBit(FSetBitIterator& it)
     const FAllocationBits& flags = *it.Array;
     const uint32* words = BitWords(flags);
     int32 lastWord = (flags.NumBits - 1) / 32;
-    uint32 remaining = words[it.WordIndex] & it.UnvisitedBitMask;
+    uint64 remaining = words[it.WordIndex] & it.UnvisitedBitMask;
     while (!remaining)
     {
         ++it.WordIndex;
