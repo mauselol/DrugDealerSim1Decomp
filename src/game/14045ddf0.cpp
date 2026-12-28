@@ -1,0 +1,28 @@
+// address: 0x14045ddf0
+// name: Unknown_14045ddf0
+// uses: sub_14045e5d0 = 0x14045e5d0
+// uses: FNameConstruct = 0x1405b4190
+// uses: Unknown_141192150 = 0x141192150
+// uses: VTable_141fa1968 = 0x141fa1968
+#include "types/AAS_Alkaloid.h"
+#include "core.h"
+
+// Initializes an AAS_Alkaloid (innerIndex = 9). Class evidence: the stored name string "Alkaloid" matches the
+// AAS_Alkaloid header in src\include\types. No function name is known, so it stays Unknown_.
+FName* FNameConstruct(FName*, const wchar_t*, int32);
+extern void sub_14045e5d0(AAS_Alkaloid*);
+extern void Unknown_141192150(AAS_Alkaloid*, int32);
+extern char VTable_141fa1968;   // data (vtable/global) at 0x141fa1968
+
+AAS_Alkaloid* Unknown_14045ddf0(AAS_Alkaloid* aThis)
+{
+    sub_14045e5d0(aThis);
+    void* vtbl = &VTable_141fa1968;   // offset 0: vtable/global pointer (unknown name)
+    aThis->innerIndex = 9;
+    *(void**)aThis = vtbl;
+    FName localName;
+    aThis->substanceName = *FNameConstruct(&localName, L"Alkaloid", 1);
+    *(uint8*)((uint8*)aThis + 0x34) &= 0xf9;   // offset 0x34: flags byte (no known field)
+    Unknown_141192150(aThis, 0);
+    return aThis;
+}
