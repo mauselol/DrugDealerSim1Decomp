@@ -1,9 +1,9 @@
 // address: 0x1404828f0
 // name: AHumanoidActor::NoticeDrugTook
-// attempt: 485 of 2075 bytes right, 348 of 425 instructions match
+// attempt: 2015 of 2075 bytes right, 418 of 425 instructions match
 // uses: ResizeBitArray = 0x140245dd0
 // uses: ResizeSetElements = 0x140246e60
-// uses: AddInBodySubstance = 0x14045abd0
+// uses: Unknown_14045abd0 = 0x14045abd0
 // uses: UAbsorbedSubstanceComp::CalcInjection = 0x14046cd50
 // uses: CopyPerceptionFields = 0x140473e40
 // uses: ASubstancesAndEffects::GetSubstanceByIndex = 0x140479610
@@ -62,7 +62,7 @@ void* StaticConstructObject_Internal(void* cls, void* outer, FName name, uint32 
                                       void* instanceGraph, bool assumeTemplateIsArchetype);
 
 struct FSetElementId { int32 Index; };
-FSetElementId* AddInBodySubstance(void* set, FSetElementId* id, UAbsorbedSubstanceComp* const* item, bool* alreadyPresent);
+FSetElementId* Unknown_14045abd0(void* set, FSetElementId* id, UAbsorbedSubstanceComp* const* item, bool* alreadyPresent);
 void ResizeSetElements(void* elements, int32 size);
 void ResizeBitArray(FAllocationBits* flags, int32 size);
 
@@ -88,20 +88,14 @@ static inline void ReleaseEffects(FTriggeredEffectSet& effects)
         FMemoryFree(effects.Sparse.Elements.Data);
 }
 
-static inline FName NameFromString(const FString& text)
-{
-    FName name;
-    FNameConstruct(&name, text.Text.Num ? text.Text.Data : L"", 1);
-    return name;
-}
 
-static inline FName UniqueName()
+
+static inline void MakeUniqueName(FName& name)
 {
     FString text = NewGuid().ToString(0);
-    FName name = NameFromString(text);
+    FNameConstruct(&name, text.Text.Num ? text.Text.Data : L"", 1);
     if (text.Text.Data)
         FMemoryFree(text.Text.Data);
-    return name;
 }
 
 static inline void* NewObject(void* outer, FName name, void* (*staticClass)())
@@ -202,10 +196,10 @@ static inline void DeepCopyPhysical(UAbsorbedSubstanceComp* taken, UEB_Physical*
     taken->takenPhysical->Seizures = physical->Seizures;
 }
 
-static inline void AddDose(void* set, UAbsorbedSubstanceComp* item)
+static inline void AddDose(void* set, UAbsorbedSubstanceComp* const& item)
 {
     FSetElementId id;
-    AddInBodySubstance(set, &id, &item, nullptr);
+    Unknown_14045abd0(set, &id, &item, nullptr);
 }
 
 static inline void CheckTriggers(AHumanoidActor* actor, ATriggeredDrugEffect* effect)
@@ -227,21 +221,27 @@ static inline void CheckTriggers(AHumanoidActor* actor, ATriggeredDrugEffect* ef
 void AHumanoidActor::NoticeDrugTook(ATriggeredDrugEffect* effect, AActiveSubstance* substance, float mass)
 {
     checkValue = 3;
-    auto taken = static_cast<UAbsorbedSubstanceComp*>(NewObject(this, UniqueName(), AbsorbedSubstanceComp_StaticClass));
-    taken->takenTime = CurrentDayTime();
-    taken->takenMass = mass;
-    taken->drugPointer = SAEptr->GetSubstanceByIndex(effect->substanceIndexTriggering);
-    taken->substanceIndex = effect->substanceIndexTriggering;
-    taken->stillEffective = true;
-    DeepCopyBaseF(taken, substance->BaseFactors);
-    DeepCopyHealth(taken, substance->BodyFastImpact);
-    DeepCopySpirit(taken, substance->SpiritFastImpact);
-    DeepCopyPerception(taken, substance->PerceptionFastImpact);
-    DeepCopyBrainFuncs(taken, substance->BrainFuncsFastImpact);
-    DeepCopyPhysical(taken, substance->PhysicalFastImpact);
-    taken->SAEMajorVersion = SAEptr->MajorVersion;
-    taken->SAESubVersion = SAEptr->SubVersion;
-    taken->CalcInjection(this, taken->takenTime);
-    AddDose(inBodySubstances_raw, taken);
+    FName name;
+    MakeUniqueName(name);
+    UAbsorbedSubstanceComp* taken = static_cast<UAbsorbedSubstanceComp*>(NewObject(this, name, AbsorbedSubstanceComp_StaticClass));
+    {
+        UAbsorbedSubstanceComp* element = taken;
+        taken->takenTime = CurrentDayTime();
+        taken->takenMass = mass;
+        int32 substanceIndex = effect->substanceIndexTriggering;
+        taken->drugPointer = SAEptr->GetSubstanceByIndex(substanceIndex);
+        taken->substanceIndex = effect->substanceIndexTriggering;
+        taken->stillEffective = true;
+        DeepCopyBaseF(taken, substance->BaseFactors);
+        DeepCopyHealth(taken, substance->BodyFastImpact);
+        DeepCopySpirit(taken, substance->SpiritFastImpact);
+        DeepCopyPerception(taken, substance->PerceptionFastImpact);
+        DeepCopyBrainFuncs(taken, substance->BrainFuncsFastImpact);
+        DeepCopyPhysical(taken, substance->PhysicalFastImpact);
+        taken->SAEMajorVersion = SAEptr->MajorVersion;
+        taken->SAESubVersion = SAEptr->SubVersion;
+        taken->CalcInjection(this, taken->takenTime);
+        AddDose(inBodySubstances_raw, element);
+    }
     CheckTriggers(this, effect);
 }
