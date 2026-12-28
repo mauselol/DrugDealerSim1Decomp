@@ -8,7 +8,7 @@
 // uses: FreeStringIntMap = 0x14029e4d0
 // uses: FreeIntStringMap = 0x140474730
 // uses: DestroyEffectSetElements = 0x140465c80
-#include "core.h"
+#include "types/ATS_Manager.h"
 
 struct EffectSet
 {
@@ -20,8 +20,8 @@ struct EffectSet
 
 void Unknown_1402b1ce0(void* self);
 void FMemoryFree(void* ptr);
-void FreeUpgradeList(void* list);
-void FreeConnectionList(void* list);
+void FreeUpgradeList(TArray<FTS_ConnectionWorkUpgrade>& list);
+void FreeConnectionList(TArray<FTS_ConnectionData>* list);
 void FreeUpgradeIndex(void* map);
 void FreeStringIntMap(void* map, int32 value);
 void FreeIntStringMap(void* map, int32 value);
@@ -49,8 +49,9 @@ void Unknown_1404660f0(void* self)
     void* hash = *(void* volatile*)(raw + 0x540);
     if (hash) FMemoryFree(hash);
     FreeUpgradeIndex(raw + 0x500);
-    FreeUpgradeList(raw + 0x4f0);
-    FreeConnectionList(raw + 0x4e0);
+    ATS_Manager* manager = reinterpret_cast<ATS_Manager*>(self);
+    FreeUpgradeList(manager->AvailableConnectionUpgrades);
+    FreeConnectionList(&manager->EntConnections);
     ClearSet(reinterpret_cast<EffectSet*>(raw + 0x490));
 
     if (*(void**)(raw + 0x480)) FMemoryFree(*(void**)(raw + 0x480));

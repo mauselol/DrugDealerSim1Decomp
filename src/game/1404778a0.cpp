@@ -39,13 +39,14 @@ struct FIndexMap
     uint8 unknown_4c[0x4];
 };
 
+struct FSparseElements;
 struct FTriggeredEffectSet;
-void sub_140467110(FTriggeredEffectSet* to, FTriggeredEffectSet* from);
-void sub_140466a60(FTriggeredEffectSet* to, const void* from);
+FSparseElements& sub_140467110(FSparseElements& to, FSparseElements& from);
+FTriggeredEffectSet* sub_140466a60(FTriggeredEffectSet* to, const FTriggeredEffectSet* from);
 void FMemoryFree(void* ptr);
 void DestroyEffectSetElements(void* set);
 
-struct FTriggeredEffectSet
+struct FSparseElements
 {
     TArray<uint8> Elements; // Element type is unknown; the set helpers manage the storage.
     uint8 inlineFlags[0x10];                                    // 0x10
@@ -54,6 +55,11 @@ struct FTriggeredEffectSet
     int32 MaxBits;                                              // 0x2c
     int32 FirstFreeIndex;                                       // 0x30
     int32 NumFreeIndices;                                       // 0x34
+};
+
+struct FTriggeredEffectSet
+{
+    FSparseElements Sparse;                                     // 0x0
     int32 inlineHash;                                           // 0x38
     void* heapHash;                                             // 0x40
     int32 HashSize;                                             // 0x48
@@ -61,22 +67,22 @@ struct FTriggeredEffectSet
 
     __forceinline FTriggeredEffectSet()
     {
-        Elements.Data = 0;
-        int32& count = Elements.Num;
+        Sparse.Elements.Data = 0;
+        int32& count = Sparse.Elements.Num;
         count = 0;
-        Elements.Max = 0;
-        secondaryFlags = 0;
-        NumBits = 0;
-        MaxBits = 0;
-        FirstFreeIndex = -1;
-        NumFreeIndices = 0;
+        Sparse.Elements.Max = 0;
+        Sparse.secondaryFlags = 0;
+        Sparse.NumBits = 0;
+        Sparse.MaxBits = 0;
+        Sparse.FirstFreeIndex = -1;
+        Sparse.NumFreeIndices = 0;
         heapHash = 0;
         HashSize = 0;
     }
 
     __forceinline FTriggeredEffectSet(FTriggeredEffectSet&& fallback) : FTriggeredEffectSet()
     {
-        sub_140467110(this, &fallback);
+        sub_140467110(Sparse, fallback.Sparse);
         if (!fallback.heapHash)
             inlineHash = fallback.inlineHash;
         if (heapHash)

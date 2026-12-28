@@ -5,18 +5,20 @@
 // uses: Unknown_141192150 = 0x141192150
 // uses: VTable_141fa1968 = 0x141fa1968
 #include "types/AAS_Ergolina.h"
+#include "types/AActiveSubstance.h"
 #include "core.h"
 
 // Initializes an AAS_Ergolina (innerIndex = 6). Class evidence: the stored name string "Ergolina" matches the
 // AAS_Ergolina header in src\include\types. No function name is known, so it stays Unknown_.
 FName* FNameConstruct(FName*, const wchar_t*, int32);
-extern void sub_14045e5d0(AAS_Ergolina*);
+AActiveSubstance* sub_14045e5d0(AActiveSubstance* self);
 extern void Unknown_141192150(AAS_Ergolina*, int32);
 extern char VTable_141fa1968;   // data (vtable/global) at 0x141fa1968
 
 AAS_Ergolina* Unknown_14045df70(AAS_Ergolina* aThis)
 {
-    sub_14045e5d0(aThis);
+    // The headers do not model inheritance: AAS_Ergolina has exactly the fields of its Unreal parent.
+    sub_14045e5d0(reinterpret_cast<AActiveSubstance*>(aThis));
     void* vtbl = &VTable_141fa1968;   // offset 0: vtable/global pointer (unknown name)
     aThis->innerIndex = 6;
     *(void**)aThis = vtbl;

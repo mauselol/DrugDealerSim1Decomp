@@ -39,7 +39,7 @@ struct FHashAllocator
     int32* Secondary;
 };
 
-struct FSet
+struct FIntSet
 {
     FSparseSet Elements;
     FHashAllocator Hash;
@@ -58,15 +58,15 @@ struct FSetBitIterator
 
 struct FElementIterator
 {
-    const FSet* Set;
+    const FIntSet* Set;
     FSetBitIterator Bits;
 };
 
 void FindFirstSetBit(FSetBitIterator* it);
 void FSparseElementsResize(void* elements, int32 num);
 void ResizeBitArray(FBitArray* bits, int32 previousMax);
-void Rehash(FSet* set);
-void Unknown_14033d2e0(FSet* set, int32* outId, const void* element, bool* alreadyInSet);
+void Rehash(FIntSet* set);
+void Unknown_14033d2e0(FIntSet* set, int32* outId, const void* element, bool* alreadyInSet);
 
 static inline int32* GetAllocation(FHashAllocator* hash)
 {
@@ -74,12 +74,12 @@ static inline int32* GetAllocation(FHashAllocator* hash)
     return (int32*)((uint64)hash->Secondary | (inlineMask & (uint64)&hash->Inline));
 }
 
-static inline int32& Bucket(FSet* set, int32 i)
+static inline int32& Bucket(FIntSet* set, int32 i)
 {
     return GetAllocation(&set->Hash)[i & (set->HashSize - 1)];
 }
 
-static inline int32& BucketWide(FSet* set, int32 i)
+static inline int32& BucketWide(FIntSet* set, int32 i)
 {
     return GetAllocation(&set->Hash)[i & ((int64)set->HashSize - 1)];
 }
@@ -150,7 +150,7 @@ static inline uint32 GetNumberOfHashBuckets(uint32 num)
     return 1;
 }
 
-static inline void Empty(FSet* set, int32 num)
+static inline void Empty(FIntSet* set, int32 num)
 {
     set->Elements.Elements.Num = 0;
     if (set->Elements.Elements.Max != num)
@@ -167,7 +167,7 @@ static inline void Empty(FSet* set, int32 num)
     }
 }
 
-static inline void Reset(FSet* set, int32 num)
+static inline void Reset(FIntSet* set, int32 num)
 {
     Empty(set, num);
     int32 size = GetNumberOfHashBuckets(num);
@@ -183,7 +183,7 @@ static inline void Reset(FSet* set, int32 num)
     }
 }
 
-static inline FElementIterator MakeElementIterator(const FSet* set)
+static inline FElementIterator MakeElementIterator(const FIntSet* set)
 {
     FElementIterator it;
     it.Bits = MakeBitIterator(set->Elements.AllocationFlags, 0);
@@ -191,7 +191,7 @@ static inline FElementIterator MakeElementIterator(const FSet* set)
     return it;
 }
 
-FSet* Unknown_140466800(FSet* to, const FSet* from)
+FIntSet* Unknown_140466800(FIntSet* to, const FIntSet* from)
 {
     if (to != from)
     {

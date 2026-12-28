@@ -5,20 +5,23 @@
 // uses: sub_140465840 = 0x140465840
 #include "core.h"
 
+struct FEntry;
+
 struct Unknown_140467bb0_This {
     uint8 unknown_000[0x330];
     void* field_330;
     uint8 unknown_338[0x358 - 0x338];
-    uint8 field_358[0x20];
+    TArray<FEntry> field_358;
+    uint8 unknown_368[0x10];
 };
 
 extern void FMemoryFree(void*);
 extern void Unknown_1402b1ce0(void*);
-extern void sub_140465840(void*);
+extern void sub_140465840(TArray<FEntry>* arr);
 
 Unknown_140467bb0_This* Unknown_140467bb0(Unknown_140467bb0_This* aThis, int32 aFlag)
 {
-    sub_140465840(&aThis->field_358[0]);
+    sub_140465840(&aThis->field_358);
     void* ptr = aThis->field_330;
     if (ptr)
         FMemoryFree(ptr);

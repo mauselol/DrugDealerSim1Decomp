@@ -39,7 +39,7 @@ struct FHashAllocator
     int32* Secondary;
 };
 
-struct FSet
+struct FTriggeredEffectSet
 {
     FSparseSet Elements;
     FHashAllocator Hash;
@@ -58,15 +58,16 @@ struct FSetBitIterator
 
 struct FElementIterator
 {
-    const FSet* Set;
+    const FTriggeredEffectSet* Set;
     FSetBitIterator Bits;
 };
 
 void FindFirstSetBit(FSetBitIterator* it);
 void ResizeSetElements(void* elements, int32 num);
 void ResizeBitArray(FBitArray* bits, int32 previousMax);
+struct FSet;                    // any set of pointers
 void Unknown_140488e30(FSet* set);
-void Unknown_14045a650(FSet* set, int32* outId, void* const* element, bool* alreadyInSet);
+void Unknown_14045a650(FTriggeredEffectSet* set, int32* outId, void* const* element, bool* alreadyInSet);
 
 static inline int32* GetAllocation(FHashAllocator* hash)
 {
@@ -74,12 +75,12 @@ static inline int32* GetAllocation(FHashAllocator* hash)
     return (int32*)((uint64)hash->Secondary | (inlineMask & (uint64)&hash->Inline));
 }
 
-static inline int32& Bucket(FSet* set, int32 i)
+static inline int32& Bucket(FTriggeredEffectSet* set, int32 i)
 {
     return GetAllocation(&set->Hash)[i & (set->HashSize - 1)];
 }
 
-static inline int32& BucketWide(FSet* set, int32 i)
+static inline int32& BucketWide(FTriggeredEffectSet* set, int32 i)
 {
     return GetAllocation(&set->Hash)[i & ((int64)set->HashSize - 1)];
 }
@@ -150,7 +151,7 @@ static inline uint32 GetNumberOfHashBuckets(uint32 num)
     return 1;
 }
 
-static inline void Empty(FSet* set, int32 num)
+static inline void Empty(FTriggeredEffectSet* set, int32 num)
 {
     set->Elements.Elements.Num = 0;
     if (set->Elements.Elements.Max != num)
@@ -167,7 +168,7 @@ static inline void Empty(FSet* set, int32 num)
     }
 }
 
-static inline void Reset(FSet* set, int32 num)
+static inline void Reset(FTriggeredEffectSet* set, int32 num)
 {
     Empty(set, num);
     int32 size = GetNumberOfHashBuckets(num);
@@ -179,11 +180,12 @@ static inline void Reset(FSet* set, int32 num)
     else
     {
         set->HashSize = size;
-        Unknown_140488e30(set);
+        // The game has one copy of this for every set of pointers.
+        Unknown_140488e30(reinterpret_cast<FSet*>(set));
     }
 }
 
-static inline FElementIterator MakeElementIterator(const FSet* set)
+static inline FElementIterator MakeElementIterator(const FTriggeredEffectSet* set)
 {
     FElementIterator it;
     it.Bits = MakeBitIterator(set->Elements.AllocationFlags, 0);
@@ -191,7 +193,7 @@ static inline FElementIterator MakeElementIterator(const FSet* set)
     return it;
 }
 
-FSet* sub_140466a60(FSet* to, const FSet* from)
+FTriggeredEffectSet* sub_140466a60(FTriggeredEffectSet* to, const FTriggeredEffectSet* from)
 {
     if (to != from)
     {

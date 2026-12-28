@@ -10,7 +10,7 @@
   python dds.py class NAME       list the functions of a class
   python dds.py field OFFSET     which classes have a known field there
   python dds.py quality [ADDR]   list names and casts that still need work (advice only)
-  python dds.py verify           re-check every solved function
+  python dds.py verify           re-check every solved function, and that they fit together
   python dds.py verify --ci      the same without the game (checks code bytes only)
 """
 import argparse
@@ -473,8 +473,11 @@ def compile_file(src, obj):
 
 
 class Result:
-    def __init__(self, status, detail="", lines=(), uses=None):
+    def __init__(self, status, detail="", lines=(), uses=None, symbol=None, refs=()):
         self.status, self.detail, self.lines, self.uses = status, detail, list(lines), uses or {}
+        # Only for a match, with the full names the linker sees: (name, storage class) of the function itself, and
+        # (offset, name, declared address) of everything it takes from elsewhere.
+        self.symbol, self.refs = symbol, list(refs)
         self.warnings = []
         # Only for a file that compiles but does not match, checked with the game: the higher 'score', the closer.
         self.score, self.summary = None, ""
@@ -550,9 +553,11 @@ def compare(src, funcs, game, warnings):
     if any(obj.syms[s][2] != sec for _, s, _ in jt_relocs):
         return Result("NOT SUPPORTED", "this function uses a jump table or similar; the checker can't compare it yet")
     problems = undeclared(obj, relocs, uses) + wrong_names(funcs, va, name, uses)
-    used = set()
-    for _, sym, _ in other:
+    used, refs = set(), []
+    for off, sym, _ in other:
         s = obj.syms[sym]
+        if s[2] == 0 and s[0] not in RUNTIME:  # without an address it is undeclared, so this can't be a match
+            refs.append((off, s[0], uses.get(s[0], uses.get(plain(s[0])))))
         used |= {s[0], plain(s[0])}
         if s[2] <= 0 or s[0].startswith(CONSTANTS):
             continue
@@ -564,6 +569,8 @@ def compare(src, funcs, game, warnings):
     problems += [f"'// uses: {n}' is not used by the code; delete the line" for n in uses if n not in used]
     if "__ImageBase" in used and not jt_relocs:
         problems.append("__ImageBase is only for the compiler's own jump tables")
+
+    match = Result("MATCH", uses=uses, symbol=(hits[0][0], hits[0][4]), refs=refs)
 
     # split type-3 relocs: contiguous run at end = jump table entries, rest = RVA code refs
     jt_offsets = sorted(o for o, _, _ in jt_relocs)
@@ -593,7 +600,7 @@ def compare(src, funcs, game, warnings):
             rva = (obj.syms[sym][1] - start) + (va - BASE) + addend
             struct.pack_into("<I", cand, off, rva & 0xFFFFFFFF)
         if len(cand) == size and jump_table_hash(cand, 0, [o for o, _, _ in other], jt) == row["sha256"]:
-            return Result("WRONG TARGET", "; ".join(problems)) if problems else Result("MATCH", uses=uses)
+            return Result("WRONG TARGET", "; ".join(problems)) if problems else match
         return Result("DIFFERENT", f"{len(cand)} bytes, the game has {size}")
 
     want = game.read(va, size)
@@ -650,7 +657,7 @@ def compare(src, funcs, game, warnings):
             problems.append(f"+{off:x}: jump table reference points somewhere unexpected")
         struct.pack_into("<I", cand, off, want_val)
     if bytes(cand) == want and not problems:
-        return Result("MATCH", uses=uses)
+        return match
 
     a = show_lines(game, funcs, want, va, want_fields)
 
@@ -697,6 +704,49 @@ def wrong_names(funcs, va, name, uses):
         if known and label != known:
             out.append(f"0x{addr:x} is called {known}, not {label}")
     return out
+
+
+def symbol_problems(checked):
+    """Where solved files could not be linked together: [(path, result)] -> (problems, summary or '').
+
+    The bytes and '// uses:' lines don't show this: a caller may declare another return or parameter type than the
+    function has, and the compiler puts both in the symbol."""
+    out, providers, owner = [], {}, {}
+    checked = sorted(((p, r) for p, r in checked if r.ok), key=lambda x: (int(x[0].stem, 16), str(x[0])))
+    for p, r in checked:
+        if not r.symbol:
+            out.append(f"{p.name}: its symbol was not recorded, so its callers can't be checked")
+            continue
+        providers.setdefault(int(p.stem, 16), []).append((p, *r.symbol))
+        if r.symbol[1] == 2 and owner.setdefault(r.symbol[0], p) != p:
+            out.append(f"{p.name}: {r.symbol[0]} is also defined by {owner[r.symbol[0]].name}")
+    pairs, places = set(), 0
+    for p, r in checked:
+        wanted = {}  # (target, requested symbol): offsets
+        for off, symbol, target in r.refs:
+            if target is None:
+                out.append(f"{p.name}: {symbol} at +{off:x} has no address, so it can't be checked")
+            else:
+                wanted.setdefault((target, symbol), []).append(off)
+        for (target, symbol), offsets in sorted(wanted.items(), key=lambda x: (x[0][0], min(x[1]))):
+            have = providers.get(target)
+            if not have:
+                continue  # not solved, or not ours: nothing to compare with yet
+            if len(have) > 1:
+                why = "is defined by several files: " + ", ".join(q.name for q, _, _ in have)
+            elif have[0][2] != 2:
+                why = f"is {have[0][1]} in {have[0][0].name}, which other files can't use (static or unnamed namespace)"
+            elif have[0][1] != symbol:
+                why = f"is {have[0][1]} in {have[0][0].name}"
+            else:
+                continue
+            pairs.add((p, target))
+            places += len(offsets)
+            out.append(f"{p.name}: 0x{target:x} {why}\n  but {symbol} here, at "
+                       + ", ".join(f"+{o:x}" for o in sorted(offsets)))
+    summary = (f"{len(pairs)} caller/target pairs at {places} places don't fit: use the same return and parameter "
+               "types in both files") if pairs else ""
+    return out, summary
 
 
 def solved_files():
@@ -1064,6 +1114,9 @@ def cmd_verify(a):
     if len(set(good)) != len(good):
         bad.append(None)
         print("two files solve the same function")
+    unlinkable, summary = symbol_problems(zip(files, results))
+    bad += unlinkable
+    print("\n".join(unlinkable + [summary] * bool(summary)), end="\n" if unlinkable else "")
     # Attempts are only reported: they never count, and a header change may leave one behind.
     for p in attempt_files():
         if int(p.stem, 16) in good:

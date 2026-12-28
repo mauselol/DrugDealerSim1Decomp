@@ -60,7 +60,7 @@ struct Unknown_140466f20_Struct
     int32 HashSize;
 };
 
-void sub_140467110(Unknown_140466f20_Struct* to, Unknown_140466f20_Struct* from);
+FSparseElements& sub_140467110(FSparseElements& to, FSparseElements& from);
 void ResizeSetElements(void* elements, int32 prevNum);
 void ResizeBitArray(FSetBits* bits, int32 prevMax);
 
@@ -107,7 +107,7 @@ static inline void ResetSet(Unknown_140466f20_Struct& set)
     InitSet(empty);
     if (&set != &empty)
     {
-        sub_140467110(&set, &empty);
+        sub_140467110(set.Sparse, empty.Sparse);
         MoveAllocator(set.allocator, empty.allocator);
         set.HashSize = empty.HashSize;
     }

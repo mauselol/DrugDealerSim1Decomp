@@ -15,7 +15,7 @@
 void ResizeSetElements(void* elements, int32 prevNum);
 void ResizeBitArray(void* bits, int32 prevMax);
 void FMemoryFree(void* ptr);
-void Unknown_14047bc60(void* self);
+void Unknown_14047bc60(USDB_BodyHealthComp* self);
 
 struct Unknown_14047c040Class
 {

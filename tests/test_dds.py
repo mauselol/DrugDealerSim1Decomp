@@ -4,6 +4,7 @@
 """
 import io
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -1081,6 +1082,171 @@ class Attempts(unittest.TestCase):
             self.put(self.mine, self.solved)
 
         merged(solve)
+
+
+class Symbols(unittest.TestCase):
+    """Solved files must also fit together: a caller has to ask for the very symbol the other file defines."""
+
+    CTOR, SUBSTANCE = "14045e5d0", "14045ddf0"      # a function and one of its callers
+    COPY, EFFECTS = "140466a60", "1404796d0"        # a function called eleven times by the other
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root, self.real = Path(tmp.name), dds.SRC
+        shutil.copytree(self.real / "include", self.root / "src" / "include")
+        (self.root / "src" / "game").mkdir()
+        patch = mock.patch.object(dds, "SRC", self.root / "src")
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def put(self, addr, *swaps, folder="src/game"):
+        text = (self.real / "game" / f"{addr}.cpp").read_text("utf-8")
+        for old, new in swaps:
+            self.assertIn(old, text)
+            text = text.replace(old, new)
+        path = self.root / folder / f"{addr}.cpp"
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(text, "utf-8", newline="\n")
+        return path
+
+    def verify(self):
+        """(exit code, output) of 'verify --ci', which must say the same as 'verify' where the game is there."""
+        said = []
+        for ci in ([True, False] if GAME else [True]):
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = dds.cmd_verify(mock.Mock(ci=ci))
+            said.append((code, out.getvalue()))
+        # What it says about attempts is worded differently with the game.
+        self.assertEqual(*[(code, re.sub(r"(?m)^attempts/.*\n", "", out)) for code, out in (said[0], said[-1])])
+        return said[0]
+
+    def refused(self, target, *callers):
+        """The files still match one by one, but not together."""
+        code, out = self.verify()
+        self.assertEqual(code, 1, out)
+        self.assertIn(f"{len(callers) + 1} of ", out)
+        self.assertIn(f"; {len(callers)} problems", out)
+        self.assertEqual([x.split(" is ")[0] for x in out.splitlines() if " is ?" in x],
+                         [f"{c}.cpp: 0x{target}" for c in callers])
+        return out
+
+    def test_the_same_declaration_is_fine(self):
+        for addr in (self.CTOR, self.SUBSTANCE, self.COPY, self.EFFECTS):
+            self.put(addr)
+        code, out = self.verify()
+        self.assertEqual(code, 0, out)
+        self.assertIn("4 of ", out)
+
+    def test_another_return_type_in_several_callers(self):
+        self.put(self.CTOR)
+        for caller in ("14045de50", self.SUBSTANCE):
+            self.put(caller, ("AActiveSubstance* sub_14045e5d0(", "void sub_14045e5d0("))
+        out = self.refused(self.CTOR, self.SUBSTANCE, "14045de50")
+        self.assertIn("14045ddf0.cpp: 0x14045e5d0 is ?sub_14045e5d0@@YAPEAVAActiveSubstance@@PEAV1@@Z in 14045e5d0.cpp\n"
+                      "  but ?sub_14045e5d0@@YAXPEAVAActiveSubstance@@@Z here, at +a\n", out)
+        self.assertIn("2 caller/target pairs at 2 places", out)
+
+    def test_pointer_instead_of_reference(self):
+        self.put("1404659d0")
+        self.put("1404660f0", ("FreeUpgradeList(TArray<FTS_ConnectionWorkUpgrade>& list)",
+                               "FreeUpgradeList(TArray<FTS_ConnectionWorkUpgrade>* list)"),
+                 ("FreeUpgradeList(manager->", "FreeUpgradeList(&manager->"))
+        self.refused("1404659d0", "1404660f0")
+
+    def test_missing_const(self):
+        self.put("140466800")
+        self.put("14047ad80", ("to, const FIntSet* from", "to, FIntSet* from"),
+                 ("reinterpret_cast<const FIntSet*>(in.W", "(FIntSet*)(in.W"))
+        self.refused("140466800", "14047ad80")
+
+    def test_every_place_is_listed_once(self):
+        self.put(self.COPY)
+        self.put(self.EFFECTS, ("FTriggeredEffectSet* sub_140466a60(", "void sub_140466a60("))
+        out = self.refused(self.COPY, self.EFFECTS)
+        self.assertIn("here, at +4d, +61, +75, +89, +9d, +b1, +c5, +d9, +ed, +101, +115\n", out)
+        self.assertIn("1 caller/target pairs at 11 places", out)
+
+    def test_callers_are_checked_again_when_the_target_is_solved(self):
+        self.put(self.SUBSTANCE, ("AActiveSubstance* sub_14045e5d0(", "void sub_14045e5d0("))
+        self.assertEqual(self.verify()[0], 0)  # nothing to compare with yet
+        self.put(self.CTOR)
+        self.refused(self.CTOR, self.SUBSTANCE)
+
+    def test_attempts_are_no_part_of_it(self):
+        wrong = ("AActiveSubstance* sub_14045e5d0(", "void sub_14045e5d0(")
+        self.put(self.CTOR)
+        self.put(self.SUBSTANCE, wrong, folder="attempts")
+        self.assertEqual(self.verify()[0], 0)
+        (self.root / "attempts" / f"{self.SUBSTANCE}.cpp").unlink()
+        (self.root / "src" / "game" / f"{self.CTOR}.cpp").unlink()
+        self.put(self.CTOR, folder="attempts")
+        self.put(self.SUBSTANCE, wrong)
+        self.assertEqual(self.verify()[0], 0)
+
+    def test_a_file_that_fails_defines_nothing(self):
+        self.put(self.CTOR, ("0.85f", "0.85f + self->pruityDebug"))
+        self.put(self.SUBSTANCE, ("AActiveSubstance* sub_14045e5d0(", "void sub_14045e5d0("))
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(dds.cmd_verify(mock.Mock(ci=True)), 1)
+        out = out.getvalue()
+        self.assertIn("game/14045e5d0.cpp: DIFFERENT", out)
+        self.assertIn("; 1 problems", out)
+
+    def test_what_is_recorded(self):
+        funcs = dds.functions()
+        r = dds.check_file(self.put(self.SUBSTANCE), funcs)
+        self.assertEqual(r.symbol, ("?Unknown_14045ddf0@@YAPEAVAAS_Alkaloid@@PEAV1@@Z", 2))
+        self.assertIn((0xa, "?sub_14045e5d0@@YAPEAVAActiveSubstance@@PEAV1@@Z", 0x14045e5d0), r.refs)
+        # A jump table and the /GS cookie are the compiler's own business; a text or constant is not external.
+        r = dds.check_file(self.put(self.EFFECTS), funcs)
+        self.assertEqual({t for _, _, t in r.refs}, {0x140466a60, 0x140467110, 0x140246e60, 0x140245dd0, 0x1404ec100})
+        path = self.root / "src" / "game" / "140499230.cpp"
+        path.write_text(RECURSIVE, "utf-8")
+        r = dds.check_file(path, funcs)
+        self.assertEqual((r.status, r.refs), ("MATCH", []))
+        self.assertEqual(dds.symbol_problems([(path, r)]), ([], ""))
+
+    @staticmethod
+    def match(symbol, *refs, linkage=2):
+        return dds.Result("MATCH", symbol=(symbol, linkage), refs=refs)
+
+    def test_only_one_file_may_define_a_symbol(self):
+        caller = (Path("30.cpp"), self.match("c", (4, "f", 0x10)))
+        for second in (Path("b/10.cpp"), Path("20.cpp")):
+            out, _ = dds.symbol_problems([caller, (Path("a/10.cpp"), self.match("f")), (second, self.match("f"))])
+            self.assertIn(f"{second.name}: f is also defined by 10.cpp", out)
+        # Even if one of the two is the right one, it is not clear which the caller gets.
+        out, summary = dds.symbol_problems([caller, (Path("a/10.cpp"), self.match("f")),
+                                            (Path("b/10.cpp"), self.match("g"))])
+        self.assertIn("30.cpp: 0x10 is defined by several files: 10.cpp, 10.cpp", out[0])
+        self.assertIn("1 caller/target pairs", summary)
+
+    def test_a_definition_other_files_cannot_use(self):
+        target = (Path("10.cpp"), self.match("f", linkage=3))
+        self.assertEqual(dds.symbol_problems([target]), ([], ""))
+        out, _ = dds.symbol_problems([target, (Path("30.cpp"), self.match("c", (4, "f", 0x10)))])
+        self.assertEqual(len(out), 1)
+        self.assertIn("other files can't use", out[0])
+
+    def test_nothing_recorded_is_not_a_pass(self):
+        self.assertEqual(len(dds.symbol_problems([(Path("10.cpp"), dds.Result("MATCH"))])[0]), 1)
+        self.assertEqual(len(dds.symbol_problems([(Path("10.cpp"), self.match("c", (4, "f", None)))])[0]), 1)
+        self.assertEqual(dds.symbol_problems([(Path("10.cpp"), dds.Result("DIFFERENT"))]), ([], ""))
+
+    def test_the_order_is_always_the_same(self):
+        files = [(Path("10.cpp"), self.match("f")), (Path("20.cpp"), self.match("g")),
+                 (Path("30.cpp"), self.match("c", (0x20, "G", 0x20), (9, "F", 0x10), (4, "F", 0x10), (1, "E", 0x10))),
+                 (Path("100.cpp"), self.match("d", (4, "F", 0x10), (8, "g", 0x20), (12, "memcpy", 0x99)))]
+        out, summary = dds.symbol_problems(files)
+        self.assertEqual(out, ["30.cpp: 0x10 is f in 10.cpp\n  but E here, at +1",
+                               "30.cpp: 0x10 is f in 10.cpp\n  but F here, at +4, +9",
+                               "30.cpp: 0x20 is g in 20.cpp\n  but G here, at +20",
+                               "100.cpp: 0x10 is f in 10.cpp\n  but F here, at +4"])
+        self.assertTrue(summary.startswith("3 caller/target pairs at 5 places"))
+        self.assertEqual(dds.symbol_problems(files[::-1]), (out, summary))
 
 
 class Quality(unittest.TestCase):

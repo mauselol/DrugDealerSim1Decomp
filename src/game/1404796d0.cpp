@@ -33,26 +33,31 @@ struct Unknown_EffectSetHash
     void* Secondary;
 };
 
-struct FTriggeredEffectSet
+struct FSparseElements
 {
     Unknown_EffectSetElements Elements;     // 0x0
     Unknown_EffectSetBits Bits;             // 0x10
     int32 FirstFreeIndex;                   // 0x30
     int32 NumFreeIndices;                   // 0x34
+};
+
+struct FTriggeredEffectSet
+{
+    FSparseElements Sparse;                 // 0x0
     Unknown_EffectSetHash Hash;             // 0x38
     int32 HashSize;                         // 0x48
 };
 
 static __forceinline void Init(FTriggeredEffectSet& set)
 {
-    set.Elements.Data = 0;
-    set.Elements.Num = 0;
-    set.Elements.Max = 0;
-    set.Bits.Secondary = 0;
-    set.Bits.NumBits = 0;
-    set.Bits.MaxBits = 0;
-    set.FirstFreeIndex = -1;
-    set.NumFreeIndices = 0;
+    set.Sparse.Elements.Data = 0;
+    set.Sparse.Elements.Num = 0;
+    set.Sparse.Elements.Max = 0;
+    set.Sparse.Bits.Secondary = 0;
+    set.Sparse.Bits.NumBits = 0;
+    set.Sparse.Bits.MaxBits = 0;
+    set.Sparse.FirstFreeIndex = -1;
+    set.Sparse.NumFreeIndices = 0;
     set.Hash.Secondary = 0;
     set.HashSize = 0;
 }
@@ -62,25 +67,25 @@ static __forceinline void Destroy(FTriggeredEffectSet& set)
     set.HashSize = 0;
     if (set.Hash.Secondary)
         FMemoryFree(set.Hash.Secondary);
-    set.Elements.Num = 0;
-    if (set.Elements.Max != 0)
-        ResizeSetElements(&set.Elements, 0);
-    set.FirstFreeIndex = -1;
-    set.NumFreeIndices = 0;
-    set.Bits.NumBits = 0;
-    if (set.Bits.MaxBits != 0)
+    set.Sparse.Elements.Num = 0;
+    if (set.Sparse.Elements.Max != 0)
+        ResizeSetElements(&set.Sparse.Elements, 0);
+    set.Sparse.FirstFreeIndex = -1;
+    set.Sparse.NumFreeIndices = 0;
+    set.Sparse.Bits.NumBits = 0;
+    if (set.Sparse.Bits.MaxBits != 0)
     {
-        set.Bits.MaxBits = 0;
-        ResizeBitArray(&set.Bits, 0);
+        set.Sparse.Bits.MaxBits = 0;
+        ResizeBitArray(&set.Sparse.Bits, 0);
     }
-    if (set.Bits.Secondary)
-        FMemoryFree(set.Bits.Secondary);
-    if (set.Elements.Data)
-        FMemoryFree(set.Elements.Data);
+    if (set.Sparse.Bits.Secondary)
+        FMemoryFree(set.Sparse.Bits.Secondary);
+    if (set.Sparse.Elements.Data)
+        FMemoryFree(set.Sparse.Elements.Data);
 }
 
-void sub_140466a60(FTriggeredEffectSet* to, const void* from);
-void sub_140467110(FTriggeredEffectSet* to, FTriggeredEffectSet* from);
+FTriggeredEffectSet* sub_140466a60(FTriggeredEffectSet* to, const FTriggeredEffectSet* from);
+FSparseElements& sub_140467110(FSparseElements& to, FSparseElements& from);
 
 static __forceinline void MoveHash(Unknown_EffectSetHash& to, Unknown_EffectSetHash& from)
 {
@@ -97,28 +102,34 @@ static __forceinline void MoveSet(FTriggeredEffectSet& to, FTriggeredEffectSet& 
 {
     if (&to != &from)
     {
-        sub_140467110(&to, &from);
+        sub_140467110(to.Sparse, from.Sparse);
         MoveHash(to.Hash, from.Hash);
         to.HashSize = from.HashSize;
         from.HashSize = 0;
     }
 }
 
+// The class header stores each TSet<ATriggeredDrugEffect*> as raw storage.
+static __forceinline const FTriggeredEffectSet* AsSet(const uint8* raw)
+{
+    return reinterpret_cast<const FTriggeredEffectSet*>(raw);
+}
+
 void ASubstancesAndEffects::GetTriggeredEffectsByIndex(int32 index, FTriggeredEffectSet& out)
 {
     switch (index)
     {
-    case 1: sub_140466a60(&out, TDES_THC_raw); break;
-    case 2: sub_140466a60(&out, TDES_THCSativa_raw); break;
-    case 3: sub_140466a60(&out, TDES_Amfetamina_raw); break;
-    case 4: sub_140466a60(&out, TDES_Metaamfetamina_raw); break;
-    case 5: sub_140466a60(&out, TDES_MDMA_raw); break;
-    case 6: sub_140466a60(&out, TDES_Ergolina_raw); break;
-    case 7: sub_140466a60(&out, TDES_Tryptamina_raw); break;
-    case 8: sub_140466a60(&out, TDES_Psylocybina_raw); break;
-    case 9: sub_140466a60(&out, TDES_Alkaloid_raw); break;
-    case 10: sub_140466a60(&out, TDES_Diamorfina_raw); break;
-    case 11: sub_140466a60(&out, TDES_Piperydyna_raw); break;
+    case 1: sub_140466a60(&out, AsSet(TDES_THC_raw)); break;
+    case 2: sub_140466a60(&out, AsSet(TDES_THCSativa_raw)); break;
+    case 3: sub_140466a60(&out, AsSet(TDES_Amfetamina_raw)); break;
+    case 4: sub_140466a60(&out, AsSet(TDES_Metaamfetamina_raw)); break;
+    case 5: sub_140466a60(&out, AsSet(TDES_MDMA_raw)); break;
+    case 6: sub_140466a60(&out, AsSet(TDES_Ergolina_raw)); break;
+    case 7: sub_140466a60(&out, AsSet(TDES_Tryptamina_raw)); break;
+    case 8: sub_140466a60(&out, AsSet(TDES_Psylocybina_raw)); break;
+    case 9: sub_140466a60(&out, AsSet(TDES_Alkaloid_raw)); break;
+    case 10: sub_140466a60(&out, AsSet(TDES_Diamorfina_raw)); break;
+    case 11: sub_140466a60(&out, AsSet(TDES_Piperydyna_raw)); break;
     default:
     {
         FTriggeredEffectSet empty;

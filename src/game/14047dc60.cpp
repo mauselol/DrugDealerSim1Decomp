@@ -23,22 +23,33 @@ struct IntSetElement
     int32 HashIndex;
 };
 
+struct FSetElements
+{
+    uint8* Data;                                                // 0x0
+    int32 Num;                                                  // 0x8
+    int32 Max;                                                  // 0xc
+    uint8 InlineBits[0x10];                                     // 0x10
+    uint32* SecondaryBits;                                      // 0x20
+    int32 NumBits;                                              // 0x28
+    int32 MaxBits;                                              // 0x2c
+    int32 FirstFreeIndex;                                       // 0x30
+    int32 NumFreeIndices;                                       // 0x34
+};
+
 struct IntSet
 {
-    TArray<IntSetElement> Elements;
-    uint8 AllocationFlags[0x20];
-    int32 FirstFreeIndex, NumFreeIndices;
+    FSetElements Elements;                                      // of IntSetElement
     FSetElementId InlineHash;
     FSetElementId* Hash;
     int32 HashSize;
 };
 
-void DestroySetElements(IntSet* set);
+void DestroySetElements(FSetElements* elements);
 void FMemoryFree(void* ptr);
 
 static inline FSetElementId FindConnection(const IntSet& set, const int32& index)
 {
-    if (set.Elements.Num - set.NumFreeIndices)
+    if (set.Elements.Num - set.Elements.NumFreeIndices)
     {
         // Unreal's inline allocator combines the heap pointer with a masked inline address.
         uint64 inlineMask = set.Hash ? 0 : ~uint64(0);
@@ -47,7 +58,7 @@ static inline FSetElementId FindConnection(const IntSet& set, const int32& index
         FSetElementId id = hash[index & (set.HashSize - 1)];
         while (id.Index != -1)
         {
-            const IntSetElement& element = set.Elements.Data[id.Index];
+            const IntSetElement& element = reinterpret_cast<const IntSetElement*>(set.Elements.Data)[id.Index];
             if (element.Value == index) return id;
             id = element.HashNextId;
         }
@@ -73,7 +84,7 @@ bool ATS_Manager::IsUpgradeBoughtInConn(int32 connectionIndex, int32 upgradeInde
     IntSet& connections = *reinterpret_cast<IntSet*>(upgrade.WorkingInConnections_raw);
     connections.HashSize = 0;
     if (connections.Hash) FMemoryFree(connections.Hash);
-    DestroySetElements(&connections);
+    DestroySetElements(&connections.Elements);
     if (upgrade.UpgradeName.Text.Data) FMemoryFree(upgrade.UpgradeName.Text.Data);
     return bought;
 }

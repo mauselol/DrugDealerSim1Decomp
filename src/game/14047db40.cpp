@@ -7,15 +7,28 @@
 // uses: FMemoryFree = 0x1404ec100
 #include "types/ATS_Manager.h"
 
+struct FSetElements
+{
+    uint8* Data;                                                // 0x0
+    int32 Num;                                                  // 0x8
+    int32 Max;                                                  // 0xc
+    uint8 InlineBits[0x10];                                     // 0x10
+    uint32* SecondaryBits;                                      // 0x20
+    int32 NumBits;                                              // 0x28
+    int32 MaxBits;                                              // 0x2c
+    int32 FirstFreeIndex;                                       // 0x30
+    int32 NumFreeIndices;                                       // 0x34
+};
+
 struct FConnectionIndexSet
 {
-    uint8 Elements[0x38];
+    FSetElements Elements;
     int32 InlineHash;
     int32* Hash;
     int32 HashSize;
 };
 
-void DestroySetElements(void* elements);
+void DestroySetElements(FSetElements* elements);
 void FMemoryFree(void* ptr);
 bool CanUseUpgradeInConnection(const FTS_ConnectionWorkUpgrade& upgrade, int32 connectionIndex);
 
@@ -38,7 +51,7 @@ bool ATS_Manager::IsUpgradeAvailableForConn(int32 connectionIndex, int32 upgrade
     connections.HashSize = 0;
     if (connections.Hash)
         FMemoryFree(connections.Hash);
-    DestroySetElements(connections.Elements);
+    DestroySetElements(&connections.Elements);
     if (upgrade.UpgradeName.Text.Data)
         FMemoryFree(upgrade.UpgradeName.Text.Data);
     return available;
