@@ -1,6 +1,6 @@
 // address: 0x140483120
 // name: UHumanoidComponent::NoticeDrugTook
-// attempt: 1537 of 1548 bytes right, 329 of 331 instructions match
+// attempt: 1538 of 1548 bytes right, 330 of 331 instructions match
 // uses: FNameConstruct = 0x1405b4190
 // uses: NewObjectEmptyNameError = 0x140731190
 // uses: StaticConstructObject_Internal = 0x1407462c0
@@ -59,8 +59,6 @@ static __forceinline T* NewSub(void* outer, const wchar_t* nameStr, void* (*stat
     void* cls = staticClass();
     return (T*)StaticConstructObject_Internal(cls, outer, name, 0, 0, 0, false, 0, false);
 }
-
-
 
 static __forceinline void CopyBase(UAbsorbedSubstance* self, UEB_BaseFactors* source)
 {
@@ -144,9 +142,9 @@ static __forceinline float CurrentDayTime()
     return 0.0f;
 }
 
-void UHumanoidComponent::NoticeDrugTook(AActiveSubstance* drug, AActiveSubstance* factors, float mass)
+static __forceinline void RecordSubstance(UHumanoidComponent* owner, UAbsorbedSubstance* element,
+                                          AActiveSubstance* drug, AActiveSubstance* factors, float mass)
 {
-    UAbsorbedSubstance* element = NewSub<UAbsorbedSubstance>(this, L"DrugTaken", UAbsorbedSubstance_StaticClass);
     UAbsorbedSubstance* taken = element;
     taken->takenTime = CurrentDayTime();
     taken->drugPointer = drug;
@@ -159,5 +157,11 @@ void UHumanoidComponent::NoticeDrugTook(AActiveSubstance* drug, AActiveSubstance
     CopyBrain(taken, factors->BrainFuncsFastImpact);
     CopyPhysical(taken, factors->PhysicalFastImpact);
     int32 id;
-    AddAbsorbedSubstance((uint8*)this + 0x120, &id, &element, nullptr); // unnamed set of taken substances
+    AddAbsorbedSubstance((uint8*)owner + 0x120, &id, &element, nullptr); // unnamed set of taken substances
+}
+
+void UHumanoidComponent::NoticeDrugTook(AActiveSubstance* drug, AActiveSubstance* factors, float mass)
+{
+    UAbsorbedSubstance* taken = NewSub<UAbsorbedSubstance>(this, L"DrugTaken", UAbsorbedSubstance_StaticClass);
+    RecordSubstance(this, taken, drug, factors, mass);
 }

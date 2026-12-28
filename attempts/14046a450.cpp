@@ -1,6 +1,6 @@
 // address: 0x14046a450
 // name: ATS_Manager::BuyUpgradeForConn
-// attempt: 40 of 862 bytes right, 90 of 210 instructions match
+// attempt: 851 of 862 bytes right, 199 of 210 instructions match
 // uses: DestroySetElements = 0x140465c10
 // uses: ATS_Manager::GetUpgradeByIndex = 0x14047ad80
 // uses: ATS_Manager::HasUpgradeByIndex = 0x14047b390
@@ -52,7 +52,7 @@ struct FConnectionIndexSet
 void DestroySetElements(void* elements);
 void FMemoryFree(void* ptr);
 bool CanUseUpgradeInConnection(const FTS_ConnectionWorkUpgrade& upgrade, int32 connectionIndex);
-void Unknown_14045a150(void* set, FSetElementId* outId, int32* value, bool* alreadyInSet);
+void Unknown_14045a150(void* set, int32* outId, int32* value, bool* alreadyInSet);
 void Unknown_1402ff420(void* array, int32 oldNum);
 
 static __forceinline const FSetElementId* GetAllocation(const FHashAllocation& hash)
@@ -62,29 +62,39 @@ static __forceinline const FSetElementId* GetAllocation(const FHashAllocation& h
     return reinterpret_cast<const FSetElementId*>(intA | (maskB & reinterpret_cast<uint64>(hash.InlineData)));
 }
 
+namespace
+{
+struct FUpgradeCopy
+{
+    FTS_ConnectionWorkUpgrade Value;
+
+    __forceinline FUpgradeCopy(ATS_Manager& manager, int32 index) : Value(manager.GetUpgradeByIndex(index)) {}
+    __forceinline ~FUpgradeCopy()
+    {
+        // The shared upgrade layout stores its TSet<int32> as raw storage.
+        auto& connections = *reinterpret_cast<FConnectionIndexSet*>(Value.WorkingInConnections_raw);
+        connections.HashSize = 0;
+        if (connections.Hash)
+            FMemoryFree(connections.Hash);
+        DestroySetElements(connections.Elements);
+        if (Value.UpgradeName.Text.Data)
+            FMemoryFree(Value.UpgradeName.Text.Data);
+    }
+};
+}
+
 static __forceinline bool IsAvailable(ATS_Manager& manager, int32 connectionIndex, int32 upgradeIndex)
 {
     if (manager.HasUpgradeByIndex(upgradeIndex) != true || connectionIndex >= manager.EntConnections.Num)
         return false;
 
-    FTS_ConnectionWorkUpgrade upgrade = manager.GetUpgradeByIndex(upgradeIndex);
-    bool available;
+    FUpgradeCopy copy(manager, upgradeIndex);
+    const auto& upgrade = copy.Value;
     if (manager.EntConnections.Data[connectionIndex].BeeingRaided || manager.EntConnections.Data[connectionIndex].RaidedEntranceA || manager.EntConnections.Data[connectionIndex].RaidedEntranceB ||
         upgrade.UnlockProgress > manager.EntConnections.Data[connectionIndex].DugDistance / manager.EntConnections.Data[connectionIndex].TotalDistance ||
         (upgrade.CheckForDistance && manager.EntConnections.Data[connectionIndex].DugDistance < upgrade.MinUnlockDistance))
-        available = false;
-    else
-        available = CanUseUpgradeInConnection(upgrade, connectionIndex);
-
-    // The shared upgrade layout stores its TSet<int32> as raw storage.
-    auto& connections = *reinterpret_cast<FConnectionIndexSet*>(upgrade.WorkingInConnections_raw);
-    connections.HashSize = 0;
-    if (connections.Hash)
-        FMemoryFree(connections.Hash);
-    DestroySetElements(connections.Elements);
-    if (upgrade.UpgradeName.Text.Data)
-        FMemoryFree(upgrade.UpgradeName.Text.Data);
-    return available;
+        return false;
+    return CanUseUpgradeInConnection(upgrade, connectionIndex);
 }
 
 template <class TElement> static __forceinline FSetElementId FindId(const TSetLayout<TElement>& set, int32 key)
@@ -119,20 +129,20 @@ static __forceinline void LogPurchase(ATS_Manager& manager, int32 connectionInde
 
 static __forceinline bool Use(FTS_ConnectionWorkUpgrade& upgrade, int32 connectionIndex)
 {
-    int32 key = connectionIndex;
+    int32 index = connectionIndex;
     if (!upgrade.Enabled || CanUseUpgradeInConnection(upgrade, connectionIndex) != true)
         return false;
     if (!upgrade.CanUpgradeBeUsedParallel)
     {
-        upgrade.UsingConnectionIndex = connectionIndex;
+        upgrade.UsingConnectionIndex = index;
     }
     else
     {
         auto& connections = *reinterpret_cast<TSetLayout<FIntElement>*>(upgrade.WorkingInConnections_raw);
-        if (!FindId(connections, connectionIndex).IsValidId())
+        if (!FindId(connections, index).IsValidId())
         {
             FSetElementId id;
-            Unknown_14045a150(&connections, &id, &key, 0);
+            Unknown_14045a150(&connections, &id.Index, &connectionIndex, 0);
         }
     }
     return true;
@@ -143,9 +153,10 @@ bool ATS_Manager::BuyUpgradeForConn(int32 connectionIndex, int32 upgradeIndex)
     TempDebA = false;
     TempDebB = !EntConnections.Data[connectionIndex].BeeingRaided && !EntConnections.Data[connectionIndex].RaidedEntranceA &&
                !EntConnections.Data[connectionIndex].RaidedEntranceB;
-    TempDebC = IsAvailable(*this, connectionIndex, upgradeIndex);
+    bool available = IsAvailable(*this, connectionIndex, upgradeIndex);
 
-    if (HasUpgradeByIndex(upgradeIndex) != true || connectionIndex >= EntConnections.Num || TempDebB != true || TempDebC != true)
+    TempDebC = available;
+    if (HasUpgradeByIndex(upgradeIndex) != true || connectionIndex >= EntConnections.Num || TempDebB != true || available != true)
         return false;
 
     const TSetLayout<FIndexPair>& indices = *reinterpret_cast<const TSetLayout<FIndexPair>*>(UpgradesIndex_raw);
@@ -154,10 +165,9 @@ bool ATS_Manager::BuyUpgradeForConn(int32 connectionIndex, int32 upgradeIndex)
     if (TempDebA != true)
         return false;
 
-    bool bought = false;
-    if (Use(upgrade, connectionIndex))
+    bool bought = Use(upgrade, connectionIndex);
+    if (bought)
     {
-        bought = true;
         LogPurchase(*this, connectionIndex, upgradeIndex);
         RecalcTunnelsRates();
     }
