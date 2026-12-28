@@ -3,3 +3,4 @@
     void SetClassBasics();
     void InitAsFactor();
     void InitAsMinClamp();
+    void InitAsMaxClamp();
