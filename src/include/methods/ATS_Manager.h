@@ -13,3 +13,7 @@
     int32 ReserveAndGetNextActorIndex();
     void GlobalRaidStart(int32 entranceIndex, int32 raidLevel, float raidTime);
     void StartDEARaid(int32 entranceIndex, int32 seekDeep, float raidTime);
+    bool ValidateActorIndex(int32 actorIndex);
+    int32 TranslateActorToDataIndex(int32 actorIndex);
+    void PrintRaidMessage(int32 messageType, int32 unused, const FString& nameA, const FString& nameB);
+    void ConnectionRaided(int32 connectionIndex, float startTime, float gameTime, int32 depth);
