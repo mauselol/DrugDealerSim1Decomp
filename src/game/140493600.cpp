@@ -1,6 +1,5 @@
 // address: 0x140493600
 // name: ABU_ManagerActor::UpgradeBought
-// attempt: 79 of 180 bytes right, 36 of 50 instructions match
 // uses: TMapFindId = 0x140475290
 // uses: ABU_UpgradeLineActor::IsAvailable = 0x14047d450
 // uses: ABU_UpgradeLineActor::ProcessForLevel = 0x1404848c0
@@ -11,6 +10,10 @@
 int32* TMapFindId(void* map, int32* outId, FString* key);
 void FMemoryFree(void* ptr);
 
+struct FSetElementId {
+    int32 Index;
+};
+
 struct FLineNamePair {
     FString Key;
     ABU_UpgradeLineActor* Value;
@@ -19,16 +22,17 @@ struct FLineNamePair {
 
 static inline bool HasLine(uint8* map, FString* key)
 {
-    int32 id;
-    return *TMapFindId(map, &id, key) != -1;
+    FSetElementId id;
+    return *TMapFindId(map, &id.Index, key) != -1;
 }
 
 static inline FLineNamePair* FindLineEntry(uint8* map, FString* key)
 {
-    int32 id;
-    TMapFindId(map, &id, key);
-    if (id != -1)
-        return *(FLineNamePair**)map + id;
+    FSetElementId id;
+    TMapFindId(map, &id.Index, key);
+    TArray<FLineNamePair>& elements = *reinterpret_cast<TArray<FLineNamePair>*>(map);
+    if (id.Index != -1)
+        return &elements.Data[id.Index];
     return 0;
 }
 
