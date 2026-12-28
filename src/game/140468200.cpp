@@ -5,7 +5,7 @@
 #include "core.h"
 
 // functions.csv and show give no name, and nothing shows which class this belongs
-// to, so it keeps an honest Unknown_ address name (the user asked for that).
+// to, so it keeps an honest Unknown_ address name.
 void Unknown_140466340(void* ptr);
 void FMemoryFree(void* ptr);
 
