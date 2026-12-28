@@ -1,6 +1,6 @@
 // address: 0x140499390
 // name: ATrainControllerCode::SpawnTrainSegments
-// attempt: 114 of 1524 bytes right, 115 of 323 instructions match
+// attempt: 127 of 1524 bytes right, 135 of 323 instructions match
 // uses: Unknown_140495460 = 0x140495460
 // uses: sub_1404aa280 = 0x1404aa280
 // uses: RotatorVector = 0x140557e60
@@ -33,16 +33,15 @@ struct SpawnParameters
     uint16 Flags;
     uint32 ObjectFlags;
 };
-namespace { struct __declspec(align(16)) Unknown_140495460Quat { __m128 V; }; }
-namespace { struct FVectorResult : FVector { FVectorResult() {} }; }
-using FQuat = Unknown_140495460Quat;
-FQuat Unknown_140495460(const FVector&, const FVector&);
+// Own constructor, as in Unreal: a plain struct of floats on the stack would get a /GS cookie.
+namespace { struct FVectorResult { float X, Y, Z; __forceinline FVectorResult() {} }; }
+__m128* Unknown_140495460(__m128*, const FVector&, const FVectorResult&);
 UClass* sub_1404aa280();
-FVector* RotatorVector(const FRotator*, FVector*);
-bool SetActorLocationAndRotation(ATrainRealSegment*, FVector, const FQuat&, bool, void*, uint8);
-bool SetActorRotation(ATrainRealSegment*, const FQuat&, uint8);
-FVector* SplineLocationAtDistance(USplineComponent*, FVector*, float, int32);
-FQuat* SplineQuaternionAtDistance(USplineComponent*, FQuat*, float, int32);
+FVectorResult* RotatorVector(const FRotator*, FVectorResult*);
+bool SetActorLocationAndRotation(ATrainRealSegment*, FVectorResult, const __m128&, bool, void*, uint8);
+bool SetActorRotation(ATrainRealSegment*, const __m128&, uint8);
+FVectorResult* SplineLocationAtDistance(USplineComponent*, FVectorResult*, float, int32);
+__m128* SplineQuaternionAtDistance(USplineComponent*, __m128*, float, int32);
 void InitSpawnParameters(SpawnParameters*);
 FUObjectBase* SpawnActor(void*, UClass*, const FVector*, const FRotator*, const SpawnParameters&);
 extern "C" float acosf(float);
@@ -65,6 +64,8 @@ static __forceinline ATrainRealSegment* SpawnSegment(void* world, const TSubclas
     auto& chain = actor->Class->Chain;
     return target.Depth <= chain.Depth && chain.Bases[target.Depth] == &target ? (ATrainRealSegment*)actor : nullptr;
 }
+
+static inline int32 Min(int32 a, int32 b) { return a <= b ? a : b; }
 
 static inline void AddSegmentPowerAndWeight(ATrainControllerCode* controller, ATrainRealSegment* segment)
 {
@@ -93,14 +94,15 @@ void ATrainControllerCode::SpawnTrainSegments()
         unknown_328 = SpawnSegment(world, leaderBPLeader, trainLocation, trainRotation, params);
     FVectorResult axle;
     SplineLocationAtDistance(spline, &axle, unknown_328->axleLength, 1);
-    FQuat direction = Unknown_140495460(trainLocation, axle);
-    FQuat start;
+    __m128 direction;
+    Unknown_140495460(&direction, trainLocation, axle);
+    __m128 start;
     SplineQuaternionAtDistance(spline, &start, 0.f, 1);
-    float dot = start.V.m128_f32[0] * direction.V.m128_f32[0] + start.V.m128_f32[1] * direction.V.m128_f32[1] + start.V.m128_f32[2] * direction.V.m128_f32[2] + start.V.m128_f32[3] * direction.V.m128_f32[3];
+    float dot = start.m128_f32[0] * direction.m128_f32[0] + start.m128_f32[1] * direction.m128_f32[1] + start.m128_f32[2] * direction.m128_f32[2] + start.m128_f32[3] * direction.m128_f32[3];
     float cosine = 2.f * dot * dot - 1.f;
     initialAngle = acosf(cosine < -1.f ? -1.f : cosine < 1.f ? cosine : 1.f);
     SetActorRotation(unknown_328, direction, 0);
-    segmentsInit = innerSegmentsSpawn > 10 ? 10 : innerSegmentsSpawn;
+    segmentsInit = Min(innerSegmentsSpawn, 10);
     for (int32 i = 0; i < segmentsInit; ++i)
     {
         if (!segments[i])
@@ -111,8 +113,10 @@ void ATrainControllerCode::SpawnTrainSegments()
                 distance += segments[j]->modelLength;
         FVectorResult forward;
         auto axis = RotatorVector(&trainRotation, &forward);
-        FVector location = { trainLocation.X - distance * axis->X, trainLocation.Y - distance * axis->Y,
-                             trainLocation.Z - distance * axis->Z };
+        FVectorResult location;
+        location.X = trainLocation.X - distance * axis->X;
+        location.Y = trainLocation.Y - distance * axis->Y;
+        location.Z = trainLocation.Z - distance * axis->Z;
         SetActorLocationAndRotation(segments[i], location, direction, false, nullptr, 0);
     }
     forwardEnginePower = backwardEnginePower = 0.f;

@@ -1,6 +1,6 @@
 // address: 0x1404855d0
 // name: AWorldTimeAndConditions::PureInit
-// attempt: 160 of 1614 bytes right, 133 of 348 instructions match
+// attempt: 146 of 1614 bytes right, 134 of 348 instructions match
 // uses: TArrayFloatResizeGrow = 0x1402468e0
 // uses: UCepWeatherComponent::init = 0x140496ec0
 // uses: ATimeProfile::NormalizeTime = 0x1404999d0
@@ -36,6 +36,21 @@ struct SpawnParameters
     uint16 Flags;
     uint32 ObjectFlags;
 };
+// Own constructors, as in Unreal: a plain struct of floats on the stack would get a /GS cookie.
+namespace {
+struct FVectorValue
+{
+    float X, Y, Z;
+    __forceinline FVectorValue() {}
+    __forceinline operator const FVector&() const { return reinterpret_cast<const FVector&>(*this); }
+};
+struct FRotatorValue
+{
+    float Pitch, Yaw, Roll;
+    __forceinline FRotatorValue() {}
+    __forceinline operator const FRotator&() const { return reinterpret_cast<const FRotator&>(*this); }
+};
+}
 class USceneComponent
 {
 public:
@@ -43,7 +58,7 @@ public:
     float Rotation[4], Translation[4];
     uint8 unknown_1a0[0x20];
     float CachedRotation[4];
-    FRotator CachedRotator;
+    FRotatorValue CachedRotator;
 };
 extern FVector ZeroVector;
 extern FRotator ZeroRotator;
@@ -52,7 +67,7 @@ void* FMemory_Malloc(uint64, uint32);
 UClass* sub_14049aa30();
 UClass* sub_1404a7190();
 void sub_1404b15e0(AWorldTimeAndConditions*);
-FRotator* QuatRotator(const __m128*, FRotator*);
+FRotatorValue* QuatRotator(const __m128*, FRotatorValue*);
 void InitSpawnParameters(SpawnParameters*);
 FUObjectBase* SpawnActor(void*, UClass*, const FVector*, const FRotator*, const SpawnParameters&);
 
@@ -82,25 +97,25 @@ static __forceinline T* SpawnProfile(void* world, UClass* cls, const FVector& lo
     return target.Depth <= chain.Depth && chain.Bases[target.Depth] == &target ? (T*)actor : nullptr;
 }
 
-static inline FVector Location(USceneComponent* root)
+static inline FVectorValue Location(USceneComponent* root)
 {
-    if (!root) return ZeroVector;
+    if (!root) return reinterpret_cast<const FVectorValue&>(ZeroVector);
     auto v = _mm_loadu_ps(root->Translation);
-    FVector result;
+    FVectorValue result;
     _mm_store_ss(&result.X, v);
     _mm_store_ss(&result.Y, _mm_shuffle_ps(v, v, 0x55));
     _mm_store_ss(&result.Z, _mm_shuffle_ps(v, v, 0xaa));
     return result;
 }
 
-static inline FRotator Rotation(USceneComponent* root)
+static inline FRotatorValue Rotation(USceneComponent* root)
 {
-    if (!root) return ZeroRotator;
+    if (!root) return reinterpret_cast<const FRotatorValue&>(ZeroRotator);
     auto q = _mm_loadu_ps(root->Rotation);
     if (_mm_movemask_ps(_mm_cmpneq_ps(_mm_loadu_ps(root->CachedRotation), q)))
     {
         _mm_storeu_ps(root->CachedRotation, q);
-        FRotator result;
+        FRotatorValue result;
         root->CachedRotator = *QuatRotator(&q, &result);
     }
     return root->CachedRotator;
