@@ -10,3 +10,4 @@
     float GetToleranceDataFactor(int32 index, float time);
     float GetToleranceDataInFactor(int32 index, float value, float unused);
     float GetCurrentConcentration(int32 index);
+    float GetAddictionDataFactor(int32 index, float time);

@@ -30,3 +30,4 @@
     void RecalcProgressReportsForConn(int32 connectionIndex);
     bool RegisterNewEntrance(class ATS_TunnelEntrence* entranceActor);
     void RegisterOnLoadTunnel(class ATS_TunnelEntrence* const& entranceActor);
+    void PrintEntData();
