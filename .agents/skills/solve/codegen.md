@@ -87,3 +87,7 @@ return FSetElementId(-1);
   `FString` in the pair, `HashNextId` is at 0x18, not 0x14.
 - An `FString` copied out of a map and kept in registers: copy it, then move it into the key with a move
   constructor that assigns `Data`, `Num`, `Max` one by one (a whole `Text = other.Text` gives `movaps`).
+- Copy constructor of that FString: fill a local `TArray<wchar_t> Copy` (`FStringResize`, then `wchar_t* d = Copy.Data;`
+  `memcpy(d, src, n + n); Copy.Data = d;`) and assign its three fields to `Text`. `d` stays in a register across the call, as
+  in the game (`ValidateActorIndex`, 90 to 184 of 194 instructions, with the lookup in a `__forceinline` helper). Declare
+  `memcpy` itself (`extern "C"`); the block order for an empty string still differs.
