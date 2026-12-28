@@ -131,6 +131,7 @@ OPERANDS = re.compile(rf"(\(|(?<![=!<>])= |, |; |return |&& |\|\| )({ATOM}) (==|
                       r"(?=\)|;|,| &&| \|\|| \?)")
 FLIP = {"<": ">", ">": "<", "<=": ">=", ">=": "<="}
 JUMPS = {"return", "break", "continue", "case", "default", "goto", "delete", "new"}
+PROTECTED = {"volatile", "operator", "goto"}
 
 # These can change what the code does (order of memory accesses, a conversion): a person has to check them.
 LOOSE = {"swap", "inline", "ternary", "type", "argument"}
@@ -156,6 +157,139 @@ def written(toks):
 def calls(toks):
     return sum(t == "(" and k > 0 and re.match(r"[A-Za-z_>]", toks[k - 1]) is not None
                and toks[k - 1] not in ("return", "sizeof") for k, t in enumerate(toks))
+
+
+CALL_SKIP = {"if", "for", "while", "switch", "catch", "return", "sizeof", "alignof", "decltype",
+             "noexcept", "static_assert", "typeid"}
+DECL_START = {"{", ";", "}", ":", "(", ","}
+DECL_QUALIFIERS = {"const", "static", "unsigned", "signed", "long", "short"}
+WRITES = {"=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>=", "++", "--"}
+
+
+def scan(text):
+    """Tokens and (name, start, end) of every function body defined in the file."""
+    found = [m for m in LEX.finditer(text) if not m[0].startswith(("//", "/*", "#")) and not m[0][:1].isspace()]
+    t = [m[0] for m in found]
+    pair, stack = {}, []
+    for i, tok in enumerate(t):
+        if tok in ("(", "[", "{"):
+            stack.append(i)
+        elif tok in (")", "]", "}") and stack:
+            o = stack.pop()
+            pair[o], pair[i] = i, o
+    bodies = []
+    i = 0
+    while i < len(t):
+        if t[i] == "{" and i and t[i - 1] in (")", "const"):
+            end = i - 1 if t[i - 1] == ")" else i - 2
+            opening = pair.get(end, -1)
+            name = None
+            if (opening > 1 and re.fullmatch(r"[A-Za-z_]\w*", t[opening - 1])
+                    and t[opening - 2] not in (":", ",")):
+                name = t[opening - 1]
+            bodies.append((name, i + 1, pair.get(i, i)))
+            i = pair.get(i, i) + 1
+        else:
+            i += 1
+    return t, bodies
+
+
+def calls_of(t, lo, hi):
+    return Counter(t[k - 1] for k in range(max(lo, 1), hi)
+                   if t[k] == "(" and re.fullmatch(r"[A-Za-z_]\w*", t[k - 1])
+                   and t[k - 1] not in CALL_SKIP)
+
+
+def local_decls(t, bodies):
+    """(name, token index, body end) for declarations inside function bodies."""
+    out = []
+    for _, lo, hi in bodies:
+        for k in range(lo, hi):
+            typ = t[k]
+            known = typ in ("auto", "FVector") or re.fullmatch(SCALAR, typ)
+            generic = re.fullmatch(r"[A-Za-z_]\w*", typ) and typ not in CALL_SKIP
+            if not (known or generic):
+                continue
+            p = k - 1
+            if p >= lo and t[p] not in DECL_START and t[p] not in DECL_QUALIFIERS:
+                continue
+            n = k + 1
+            while n < hi and t[n] in ("*", "&", "const"):
+                n += 1
+            if n >= hi or not re.fullmatch(r"[A-Za-z_]\w*", t[n]):
+                continue
+            after = t[n + 1] if n + 1 < hi else ""
+            if after not in ("=", ";", ",", "["):
+                continue
+            out.append((t[n], n, hi))
+    return out
+
+
+def unused_locals(t, bodies):
+    """Names of locals declared in a body but never read."""
+    out = set()
+    for name, decl, hi in local_decls(t, bodies):
+        if not any(t[k] == name and (k == 0 or t[k - 1] not in (".", "->", "::"))
+                   and (k + 1 >= len(t) or t[k + 1] not in WRITES)
+                   for k in range(decl + 1, hi)):
+            out.add(name)
+    return out
+
+
+def guard(start):
+    """Reject candidates that drop a call or add an unused local."""
+    def profile(text, called_before=frozenset()):
+        t, bodies = scan(text)
+        names = {name for name, _, _ in bodies if name}
+        raw = [(name, calls_of(t, lo, hi)) for name, lo, hi in bodies]
+        helpers = {}
+        external = Counter()
+        calls = set()
+        for name, counted in raw:
+            calls.update(counted)
+            if name:
+                helpers.setdefault(name, Counter()).update(counted)
+            for callee, count in counted.items():
+                if callee not in names:
+                    external[callee] += count
+
+        def expand(counted, seen):
+            out = Counter()
+            for callee, count in counted.items():
+                if callee in names:
+                    if callee not in seen:
+                        for leaf, n in expand(helpers.get(callee, Counter()), seen | {callee}).items():
+                            out[leaf] += n * count
+                else:
+                    out[callee] += count
+            return out
+
+        reached = Counter()
+        for name, counted in raw:
+            if name not in calls and name not in called_before:
+                reached.update(expand(counted, frozenset()))
+        return external, reached, unused_locals(t, bodies), frozenset(calls)
+
+    ext0, reached0, unused0, called0 = profile(start)
+
+    def ok(candidate):
+        ext1, reached1, unused1, _ = profile(candidate, called0)
+        return (all(ext1.get(k, 0) >= v for k, v in ext0.items())
+                and all(reached1.get(k, 0) >= v for k, v in reached0.items())
+                and unused1 <= unused0)
+
+    return ok
+
+
+def protected(s, i, j):
+    return any(t in PROTECTED for t in s.t[i:j])
+
+
+def body_header(s, body):
+    k = body.i - 1
+    while k >= 0 and s.t[k] not in (";", "}", "{"):
+        k -= 1
+    return k + 1, body.i
 
 
 def shape_edits(s, n, indent):
@@ -195,16 +329,20 @@ def shape_edits(s, n, indent):
 def early_edits(s, body):
     """In a void function: a last 'if' against an early return."""
     head = s.text[:s.pos[body.i][0]].rstrip().splitlines()[-1]
+    if protected(s, *body_header(s, body)):
+        return
     if not re.match(r"\s*(?:(?:static|inline|__forceinline) )*void \w", head):
         return
     for n in body.kids:
-        if n.kind != "if" or len(n.kids) != 1 or "=" in s.t[n.cond[0]:n.cond[1]]:
+        if (n.kind != "if" or len(n.kids) != 1 or protected(s, n.i, n.j)
+                or "=" in s.t[n.cond[0]:n.cond[1]]):
             continue
         cond, then = s.src(*n.cond), n.kids[0]
         if n is body.kids[-1] and then.kind == "block" and then.kids:
             yield "early", [s.span(n.i, n.j, f"if (!({cond})) return;\n    "
                                              + s.src(then.kids[0].i, then.kids[-1].j))]
-        elif n is not body.kids[-1] and [t for t in s.t[then.i:then.j] if t not in "{}"] == ["return", ";"]:
+        elif (n is not body.kids[-1] and not protected(s, n.j, body.j - 1)
+              and [t for t in s.t[then.i:then.j] if t not in "{}"] == ["return", ";"]):
             yield "early", [s.span(n.i, body.j - 1, f"if (!({cond}))\n    {{\n    {s.src(n.j, body.j - 1)}\n    }}")]
 
 
@@ -250,6 +388,8 @@ def plain_edits(s, block, i, indent):
         return
 
     after = block.kids[i + 1]
+    if protected(s, after.i, after.j):
+        return
     m = re.fullmatch(r"(?:const )?\w+\*? (\w+) = ([^;=?{},]+);", text)
     where = (after.i, after.j) if after.kind == "simple" else after.cond if after.kind == "if" else None
     if m and where and not calls(toks) and s.t.count(m[1]) == 2 and m[1] in s.t[where[0]:where[1]]:
@@ -280,6 +420,10 @@ def field_moves(s, body):
         arrays = set(re.findall(r"^    TArray<\w+> (\w+);", layout, re.M))
         aliases, run = {}, []
         for n in body.kids:
+            if protected(s, n.i, n.j):
+                run.clear()
+                aliases.clear()
+                continue
             text = s.src(n.i, n.j)
             alias = re.fullmatch(rf"TArray<\w+>& (\w+) = {ptr}->(\w+);", text)
             if alias and alias[2] in arrays:
@@ -306,11 +450,15 @@ def field_moves(s, body):
 def edits(s, block, unused=frozenset()):
     """Whole statement edits for the project's plain data types and built-in operators."""
     if block.kind != "block":
+        if protected(s, block.i, block.j):
+            return
         for child in block.kids:
             nested = unused.difference(s.t[block.i:block.kids[0].i]) if block.kind == "if" else frozenset()
             yield from edits(s, child, nested)
         return
     for i, n in enumerate(block.kids):
+        if protected(s, n.i, n.j):
+            continue
         text = s.src(n.i, n.j)
         yield from edits(s, n, unused)
         # A previous use could have exposed the local through an alias.
@@ -358,8 +506,8 @@ def edits(s, block, unused=frozenset()):
             var = (decl or store)[1]
             if decl or var in available:
                 for earlier in reversed(block.kids[:i]):
-                    if (store and earlier.kind != "simple") or {var, "case", "goto", "return", "break",
-                                                              "continue"} & set(s.t[earlier.i:earlier.j]):
+                    if (store and earlier.kind != "simple") or protected(s, earlier.i, earlier.j) or {
+                            var, "case", "goto", "return", "break", "continue"} & set(s.t[earlier.i:earlier.j]):
                         break
                     at = s.pos[earlier.i][0]
                     yield "move", [(at, at, text + "\n" + indent), s.remove(n)]
@@ -414,10 +562,12 @@ def edits(s, block, unused=frozenset()):
 def variants(text, rng, aim=frozenset()):
     """Every single edit, in random order; the kinds in 'aim' come sooner, and no kind crowds out the others."""
     s = Source(text)
-    if {"volatile", "operator", "goto"} & set(s.t):
-        return
-    choices = [edit for body in s.bodies for edit in edits(s, body)]
+    ok = guard(text)
+    choices = []
     for body in s.bodies:
+        if protected(s, *body_header(s, body)):
+            continue
+        choices.extend(edits(s, body))
         choices.extend(field_moves(s, body))
         choices.extend(early_edits(s, body))
     many = Counter(kind for kind, _ in choices)
@@ -426,7 +576,8 @@ def variants(text, rng, aim=frozenset()):
         candidate = text
         for a, b, new in sorted(changes, reverse=True):
             candidate = candidate[:a] + new + candidate[b:]
-        yield kind, candidate
+        if ok(candidate):
+            yield kind, candidate
 
 
 def key(text):
@@ -722,6 +873,7 @@ def permute(va, seconds, jobs, funcs, game, seed, stats, fresh=False):
     # best: by the checker's score. near: by cost, which is what the search follows.
     best, best_text, best_kinds = first, start, ()
     near, near_text = first, start
+    allowed = guard(start)
     seen, pool, spare, ids = {key(start)}, [], [], 1
 
     def enter(verdict, text, number, edits):
@@ -738,6 +890,9 @@ def permute(va, seconds, jobs, funcs, game, seed, stats, fresh=False):
     enter(first, start, 0, ())
     for p in () if fresh else (out, near_out):  # go on from what an earlier run found
         text = p.read_text("utf-8") if p.exists() else start
+        if not allowed(text):
+            p.unlink(missing_ok=True)
+            continue
         if key(text) in seen:
             continue
         seen.add(key(text))

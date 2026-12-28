@@ -152,6 +152,8 @@ disassembly?** Where a rule and the bytes disagree, keep the match and say why i
 - **One local, one meaning**, named for what it holds.
 - **No filler code**: unused or dummy locals, `volatile`, empty blocks, `do { } while (0)`, `x = x`, casts to the
   same type. When only such a thing matches, something real is missing: often a wrong type or an inline helper.
+- **Check permuter output.** Read, clean up and check that the output of `tools/permute.py` keeps the same behaviour
+  before sending it, and say in the pull request that the script was used.
 - **Keep the game's own oddities** (a bug, a value read and dropped) and mark them `// NOTE: the game ...`, but only
   after the plain version did not match.
 - **Comments say what the code cannot**: why, and what is uncertain. Do not retell the code.
