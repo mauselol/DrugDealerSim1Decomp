@@ -6,7 +6,7 @@
 #include <intrin.h>
 
 void TArrayIntResizeTo(void* arr, int32 newMax);
-void TArrayFloatResizeGrow(TArray<float>* arr, int32 prevNum);
+void TArrayFloatResizeGrow(void* arr, int32 prevNum);
 
 static inline void EmptyFloatArray(TArray<float>* arr)
 {
