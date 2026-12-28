@@ -4,3 +4,4 @@
     void InitAsFactor();
     void InitAsMinClamp();
     void InitAsMaxClamp();
+    void StoreSelfData(TArray<float>& data, int32 index);

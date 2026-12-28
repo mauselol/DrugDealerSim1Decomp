@@ -15,3 +15,6 @@
     void ActionButtonReleased();
     void EndTakingDamage();
     void UnlockedDone();
+    void Unknown_140482830(float damage, bool shake);
+    void Unknown_1404a3080();
+    void Unknown_1404a3000();
