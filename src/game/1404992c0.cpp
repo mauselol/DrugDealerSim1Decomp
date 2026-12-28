@@ -4,17 +4,10 @@
 // its return value's origin). It builds a TArray<wchar_t> holding L"Seba": Num=5, allocates Data via
 // TArrayWCharResizeGrow, copies 10 bytes ("Seba\\0") into it, returns the array pointer. The first parameter
 // is unused.
-// NullPtr is an inlined helper: returning nullptr compiles to xor eax,eax, which is what the game emits
-// for clearing the array's Data pointer.
 // uses: TArrayWCharResizeGrow = 0x1402380b0
 // uses: FMemoryCopy = 0x1404d4ff0
 // uses: SebaText = 0x141f9da48
 #include "core.h"
-
-static inline wchar_t* NullPtr()
-{
-    return nullptr;
-}
 
 void TArrayWCharResizeGrow(TArray<wchar_t>* array, int32 unused);
 void FMemoryCopy(void* dest, const void* src, uint64 size);
