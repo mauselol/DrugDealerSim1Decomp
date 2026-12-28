@@ -1,6 +1,6 @@
 // address: 0x14048e5b0
 // name: UDayConditionsLogger_UE::SetValueByIndex
-// attempt: 502 of 541 bytes right, 104 of 140 instructions match
+// attempt: 513 of 541 bytes right, 131 of 140 instructions match
 // uses: Lerp = 0x140495e80
 #include "types/UDayConditionsLogger_UE.h"
 
@@ -38,9 +38,9 @@ void UDayConditionsLogger_UE::SetValueByIndex(int32 index, float value)
             }
         }
         vals.Data[index] = value;
-        lastWriteIndex = index;
         if (firstCommitIndex < 0)
             firstCommitIndex = index;
+        lastWriteIndex = index;
     }
     else
         vals.Data[index] = value;
