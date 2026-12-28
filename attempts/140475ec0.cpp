@@ -1,6 +1,6 @@
 // address: 0x140475ec0
 // name: ATS_Manager::GetAvailableTeleportDestinations
-// attempt: 41 of 904 bytes right, 48 of 195 instructions match
+// attempt: 43 of 904 bytes right, 52 of 195 instructions match
 // uses: ATS_Manager::ValidateActorIndex = 0x140493dd0
 // uses: ATS_Manager::TranslateActorToDataIndex = 0x140493300
 // uses: FStringCopyConstruct = 0x14024f5d0
@@ -28,9 +28,11 @@ static __forceinline void AddDestination(TArray<FTS_AvailableDestinations>& list
     int32 index = list.Num++;
     if (list.Num > list.Max)
         TArray12ResizeGrow(reinterpret_cast<TArray<FElem12>*>(&list), index);
-    list.Data[index].StartEntrenceIndex = start;
-    list.Data[index].EndEntrenceIndex = end;
+
     list.Data[index].TunnelLength = length;
+    list.Data[index].EndEntrenceIndex = end;
+    list.Data[index].StartEntrenceIndex = start;
+
 }
 
 static __forceinline int32 FindConnection(const TArray<FTS_ConnectionData>& connections, int32 indexA, int32 indexB)
@@ -40,8 +42,8 @@ static __forceinline int32 FindConnection(const TArray<FTS_ConnectionData>& conn
     for (const FTS_ConnectionData& connection : connections)
     {
         if ((connection.EntIndexA == indexA && connection.EntIndexB == indexB) ||
-            (connection.EntIndexB == indexA && connection.EntIndexA == indexB))
-            return connection.ConnectionIndex;
+        (connection.EntIndexB == indexA && connection.EntIndexA == indexB))
+        return connection.ConnectionIndex;
     }
     return -1;
 }
@@ -70,29 +72,49 @@ bool ATS_Manager::GetAvailableTeleportDestinations(int32 actorIndex, TArray<FTS_
 
     FVector startLocation = EntrencesData.Data[dataIndex].EntrenaceLoc;
     FString startName;
-    FStringCopyConstruct(&startName, EntrencesData.Data[dataIndex].EntrenceName);
+
     int32 count = 0;
+    FStringCopyConstruct(&startName, EntrencesData.Data[dataIndex].EntrenceName);
     TArray<FTS_AvailableDestinations> found;
     found.Data = 0;
     found.Num = 0;
     found.Max = 0;
-    for (int32 i = 0; i < EntrencesData.Num; ++i)
+    bool result = false;
+
     {
-        FVector location = EntrencesData.Data[i].EntrenaceLoc;
-        FString name;
-        FStringCopyConstruct(&name, EntrencesData.Data[i].EntrenceName);
-        int32 otherIndex = EntrencesData.Data[i].EntranceActorIndex;
-        if (i != dataIndex && IsConnected(EntConnections, actorIndex, otherIndex))
+        int32 i = 0;
+        if (i < EntrencesData.Num)
         {
-            AddDestination(found, actorIndex, otherIndex, Distance(location, startLocation));
-            ++count;
+            do
+            {
+                FVector location = EntrencesData.Data[i].EntrenaceLoc;
+                FString name;
+                auto dataValue = EntrencesData.Data;
+                auto iValue2 = dataValue[i];
+                auto entrenceNameValue = iValue2.EntrenceName;
+
+                auto& iValue = EntrencesData.Data[i];
+                int32 otherIndex = iValue.EntranceActorIndex;
+                if (i != dataIndex)
+                {
+                    if (IsConnected(EntConnections, actorIndex, otherIndex))
+                    {
+                        auto startLocation2 = Distance((EntrencesData.Data[i].EntrenaceLoc), startLocation);
+                        AddDestination(found, actorIndex, otherIndex, startLocation2);
+                        ++count;
+                    }
+                }
+
+                FStringCopyConstruct(&name, entrenceNameValue);
+                if (name.Text.Data)
+                    FMemoryFree(name.Text.Data);
+                ++i;
+
+            } while (i < EntrencesData.Num);
         }
-        if (name.Text.Data)
-            FMemoryFree(name.Text.Data);
     }
 
-    bool result = false;
-    if (count > 0)
+    if ((count > 0))
     {
         if (&destinations != &found)
         {
