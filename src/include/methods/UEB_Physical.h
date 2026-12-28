@@ -2,3 +2,4 @@
     void SetClassBasics();
     void InitAsMinClamp();
     void InitAsMaxClamp();
+    void StoreSelfData(TArray<float>& data, int32 startIndex);

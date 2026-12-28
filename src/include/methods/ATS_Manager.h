@@ -33,3 +33,5 @@
     void PrintEntData();
     bool HasEntrenceRegistered(FString name);
     FTS_ConnectionWorkUpgrade& GetUpgradeDataReferenced(int32 upgradeIndex);
+    int32 GetEntrenceInnerIndex(FString name);
+    FString GetEntranceName(int32 entranceIndex);
