@@ -1,0 +1,20 @@
+# Closes claims (draft pull requests titled "Claim ...") 6 hours after they were opened.
+name: claims
+on:
+  schedule:
+    - cron: "17,47 * * * *"
+  workflow_dispatch:
+permissions:
+  pull-requests: write
+jobs:
+  close:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh pr list --state open --limit 100 --json number,isDraft,title,createdAt --jq '.[] | select(.isDraft and (.title | startswith("Claim")) and (.createdAt | fromdateiso8601) < now - 21600) | .number' |
+          while read -r n; do
+            gh pr close "$n" --comment "This claim is 6 hours old, so it is closed and the functions are free again. Your branch is kept: open a new claim, or reopen this one with your work."
+          done

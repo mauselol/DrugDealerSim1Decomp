@@ -40,6 +40,8 @@ If the game is not set up, run `setup`. If it cannot find the game, ask the user
    skips functions that are already in an open pull request, but if it says it could not check them (or not all), check
    https://github.com/mauselol/DrugDealerSim1Decomp/pulls yourself and skip addresses that are already there.
    If you cannot open that page either, tell the user you could not check.
+   **Claim it** if the work will go into a pull request: ask the user, then open a draft pull request titled
+   `Claim 0x...` as in `.agents/skills/solve/SKILL.md`. `next` then skips it for everyone else, for 6 hours.
 3. **Understand it.** Run `show ADDR --callers`, and `show` the small functions it calls. For small functions outside
    `functions.csv` the end is worked out from the code, and `show` says so. Read the solved files and method
    declarations of the same class. Before you write code, say in one sentence what the function does.
