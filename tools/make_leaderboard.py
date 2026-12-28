@@ -243,6 +243,13 @@ def topic_evidence(raw):
     return comment, incs, code
 
 
+def shown_name(official, comment):
+    """The listed name, else the one a solver wrote in the file, marked as a guess."""
+    if official or not comment or comment.startswith("sub_") or "Unknown_" in comment:
+        return official
+    return f"{comment} (guess)"
+
+
 def topics(root, solved_addresses=None):
     """{topic: [{"address", "name", "solved"}]} for every game function, once."""
     ref = main_ref(root)
@@ -261,7 +268,8 @@ def topics(root, solved_addresses=None):
         comment, incs, code = topic_evidence(raw or "")
         topic = classify_topic(addr, (r.get("name") or "").strip(), comment, incs, code)
         done = (hex_addr in solved_set) if solved_set is not None else solved_file in sources
-        out[topic].append({"address": shown_addr, "name": (r.get("name") or "").strip(), "solved": done})
+        out[topic].append({"address": shown_addr, "name": shown_name((r.get("name") or "").strip(), comment),
+                           "solved": done})
     return out
 
 
@@ -291,7 +299,7 @@ def topic_section(topic_data):
             f"<tbody>\n{body}</tbody></table></div></details>\n")
     note = (f'<p><small>This is an approximate grouping: each function is placed in one topic by its name and '
             f'the classes and headers in its file. Every game function is counted once, so the topic totals add '
-            f'up to {total:,}.</small></p>\n')
+            f'up to {total:,}. A name marked (guess) was chosen by a solver and is not from the game.</small></p>\n')
     return (note + table([("Topic", ""), ("Solved", number), ("%", number)], summary_rows,
                          "No functions yet.") + "".join(details))
 
@@ -438,6 +446,9 @@ def page(functions, total, total_bytes, all_sizes, topic_data=None):
 def build(root, folder):
     functions, total, total_bytes, all_sizes = solved(root)
     topic_data = topics(root, {f["address"] for f in functions})
+    names = {e["address"][2:].lower(): e["name"] for entries in topic_data.values() for e in entries}
+    for f in functions:
+        f["name"] = f["name"] or names.get(f["address"].lower(), "")
     out = Path(folder) / "index.html"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(page(functions, total, total_bytes, all_sizes, topic_data), "utf-8", newline="\n")
