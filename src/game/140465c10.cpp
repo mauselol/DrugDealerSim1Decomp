@@ -10,24 +10,21 @@ struct FSetElements
     uint8* Data;                                                // 0x0
     int32 Num;                                                  // 0x8
     int32 Max;                                                  // 0xc
-    uint8 InlineBits[0x10];                                     // 0x10
-    uint32* SecondaryBits;                                      // 0x20
-    int32 NumBits;                                              // 0x28
-    int32 MaxBits;                                              // 0x2c
+    FAllocationBits Flags;
     int32 FirstFreeIndex;                                       // 0x30
     int32 NumFreeIndices;                                       // 0x34
 };
 
 void FSparseElementsResize(void* elements, int32 newMax);
-void ResizeBitArray(void* bits, int32 newMax);
+void ResizeBitArray(FAllocationBits* bits, int32 prevMax);
 void FMemoryFree(void* ptr);
 
-static inline void EmptyBits(uint8* bits)
+static inline void EmptyBits(FAllocationBits* bits)
 {
-    *(int32*)(bits + 0x18) = 0;
-    if (*(int32*)(bits + 0x1c) != 0)
+    bits->NumBits = 0;
+    if (bits->MaxBits != 0)
     {
-        *(int32*)(bits + 0x1c) = 0;
+        bits->MaxBits = 0;
         ResizeBitArray(bits, 0);
     }
 }
@@ -39,9 +36,9 @@ void DestroySetElements(FSetElements* self)
         FSparseElementsResize(self, 0);
     self->FirstFreeIndex = -1;
     self->NumFreeIndices = 0;
-    EmptyBits(self->InlineBits);
-    if (self->SecondaryBits)
-        FMemoryFree(self->SecondaryBits);
+    EmptyBits(&self->Flags);
+    if (self->Flags.SecondaryData)
+        FMemoryFree(self->Flags.SecondaryData);
     if (self->Data)
         FMemoryFree(self->Data);
 }

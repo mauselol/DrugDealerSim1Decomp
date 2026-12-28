@@ -7,56 +7,11 @@
 // uses: Rehash = 0x140378e00
 // uses: Unknown_14033d2e0 = 0x14033d2e0
 #include "core.h"
+#include "types/FIntSet.h"
+#include "types/FSetBitIterator.h"
 #include <intrin.h>
 
-struct FElement
-{
-    uint8 Key[0x4];
-    int32 HashNextId;
-    int32 HashIndex;
-};
-
-struct FBitArray
-{
-    uint32 InlineData[4];
-    uint32* SecondaryData;
-    int32 NumBits;
-    int32 MaxBits;
-};
-
-struct FSparseSet
-{
-    TArray<FElement> Elements;
-    FBitArray AllocationFlags;
-    int32 FirstFreeIndex;
-    int32 NumFreeIndices;
-};
-
-struct FHashAllocator
-{
-    int32 Inline;
-    uint8 unknown_004[0x4];
-    int32* Secondary;
-};
-
-struct FIntSet
-{
-    FSparseSet Elements;
-    FHashAllocator Hash;
-    int32 HashSize;
-};
-
-struct FSetBitIterator
-{
-    int32 WordIndex;
-    uint32 Mask;
-    const FBitArray* Array;
-    uint32 UnvisitedBitMask;
-    int32 CurrentBitIndex;
-    int32 BaseBitIndex;
-};
-
-struct FElementIterator
+struct FIntSetIterator
 {
     const FIntSet* Set;
     FSetBitIterator Bits;
@@ -64,11 +19,11 @@ struct FElementIterator
 
 void FindFirstSetBit(FSetBitIterator* it);
 void FSparseElementsResize(void* elements, int32 num);
-void ResizeBitArray(FBitArray* bits, int32 previousMax);
+void ResizeBitArray(FAllocationBits* bits, int32 prevMax);
 void Rehash(FIntSet* set);
 void Unknown_14033d2e0(FIntSet* set, int32* outId, const void* element, bool* alreadyInSet);
 
-static inline int32* GetAllocation(FHashAllocator* hash)
+static inline int32* GetAllocation(FSetHashBuckets* hash)
 {
     uint64 inlineMask = 0ull - (hash->Secondary == nullptr);
     return (int32*)((uint64)hash->Secondary | (inlineMask & (uint64)&hash->Inline));
@@ -84,7 +39,7 @@ static inline int32& BucketWide(FIntSet* set, int32 i)
     return GetAllocation(&set->Hash)[i & ((int64)set->HashSize - 1)];
 }
 
-static inline const uint32* BitWords(const FBitArray& flags)
+static inline const uint32* BitWords(const FAllocationBits& flags)
 {
     uint64 inlineMask = 0ull - (flags.SecondaryData == nullptr);
     return (const uint32*)((uint64)flags.SecondaryData | (inlineMask & (uint64)flags.InlineData));
@@ -92,7 +47,7 @@ static inline const uint32* BitWords(const FBitArray& flags)
 
 static inline void SeekSetBit(FSetBitIterator& it)
 {
-    const FBitArray& flags = *it.Array;
+    const FAllocationBits& flags = *it.Array;
     const uint32* words = BitWords(flags);
     int32 num = flags.NumBits;
     int32 lastWord = (num - 1) / 32;
@@ -117,7 +72,7 @@ static inline void SeekSetBit(FSetBitIterator& it)
         it.CurrentBitIndex = num;
 }
 
-static __forceinline FSetBitIterator MakeBitIterator(const FBitArray& flags, int32 start)
+static __forceinline FSetBitIterator MakeBitIterator(const FAllocationBits& flags, int32 start)
 {
     FSetBitIterator it;
     it.WordIndex = start >> 5;
@@ -152,12 +107,12 @@ static inline uint32 GetNumberOfHashBuckets(uint32 num)
 
 static inline void Empty(FIntSet* set, int32 num)
 {
-    set->Elements.Elements.Num = 0;
-    if (set->Elements.Elements.Max != num)
+    set->Sparse.Elements.Num = 0;
+    if (set->Sparse.Elements.Max != num)
         FSparseElementsResize(set, num);
-    set->Elements.FirstFreeIndex = -1;
-    set->Elements.NumFreeIndices = 0;
-    FBitArray* bits = &set->Elements.AllocationFlags;
+    set->Sparse.FirstFreeIndex = -1;
+    set->Sparse.NumFreeIndices = 0;
+    FAllocationBits* bits = &set->Sparse.Flags;
     bits->NumBits = 0;
     int32 maxBits = (num + 31) / 32 * 32;
     if (bits->MaxBits != maxBits)
@@ -183,10 +138,10 @@ static inline void Reset(FIntSet* set, int32 num)
     }
 }
 
-static inline FElementIterator MakeElementIterator(const FIntSet* set)
+static inline FIntSetIterator MakeElementIterator(const FIntSet* set)
 {
-    FElementIterator it;
-    it.Bits = MakeBitIterator(set->Elements.AllocationFlags, 0);
+    FIntSetIterator it;
+    it.Bits = MakeBitIterator(set->Sparse.Flags, 0);
     it.Set = set;
     return it;
 }
@@ -195,12 +150,12 @@ FIntSet* Unknown_140466800(FIntSet* to, const FIntSet* from)
 {
     if (to != from)
     {
-        TArray<FElement> elements = from->Elements.Elements; // NOTE: only a copy of the array gives these bytes
-        Reset(to, elements.Num - from->Elements.NumFreeIndices);
-        for (FElementIterator it = MakeElementIterator(from); it.Bits.CurrentBitIndex < it.Bits.Array->NumBits;)
+        TArray<FIntSetElement> elements = from->Sparse.Elements; // NOTE: only a copy of the array gives these bytes
+        Reset(to, elements.Num - from->Sparse.NumFreeIndices);
+        for (FIntSetIterator it = MakeElementIterator(from); it.Bits.CurrentBitIndex < it.Bits.Array->NumBits;)
         {
             int32 id;
-            Unknown_14033d2e0(to, &id, &it.Set->Elements.Elements.Data[it.Bits.CurrentBitIndex], nullptr);
+            Unknown_14033d2e0(to, &id, &it.Set->Sparse.Elements.Data[it.Bits.CurrentBitIndex], nullptr);
             it.Bits.UnvisitedBitMask &= ~it.Bits.Mask;
             FindFirstSetBit(&it.Bits);
         }

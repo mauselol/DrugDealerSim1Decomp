@@ -6,6 +6,7 @@
 // uses: Unknown_14045bbe0 = 0x14045bbe0
 // uses: FreeIntStringMap = 0x140474730
 // uses: FMemoryMove = 0x141e3e34a
+#include "types/FSetBitIterator.h"
 #include "types/ATS_Manager.h"
 #include <intrin.h>
 
@@ -22,14 +23,6 @@ struct FIndexElements
     int32 Max;
 };
 
-struct FIndexBits
-{
-    uint32 Inline[4];
-    void* Secondary;
-    int32 NumBits;
-    int32 MaxBits;
-};
-
 struct FIndexHash
 {
     int32 Inline;
@@ -44,7 +37,7 @@ struct FIndexHash
 struct FIndexMap
 {
     FIndexElements Elements;     // 0x0
-    FIndexBits Bits;             // 0x10
+    FAllocationBits Bits;             // 0x10
     int32 FirstFreeIndex;                   // 0x30
     int32 NumFreeIndices;                   // 0x34
     FIndexHash Hash;             // 0x38
@@ -80,16 +73,6 @@ static __forceinline Element* Find(FIndexMap& map, int32 key)
 }
 }
 
-struct FSetBitIterator
-{
-    int32 WordIndex;
-    uint32 Mask;
-    const FIndexBits* Array;
-    uint32 UnvisitedBitMask;
-    int32 CurrentBitIndex;
-    int32 BaseBitIndex;
-};
-
 
 static inline void Advance(FSetBitIterator& it)
 {
@@ -97,15 +80,15 @@ static inline void Advance(FSetBitIterator& it)
     FindFirstSetBit(&it);
 }
 
-static inline const uint32* BitWords(const FIndexBits& flags)
+static inline const uint32* BitWords(const FAllocationBits& flags)
 {
-    uint64 inlineMask = 0ull - (flags.Secondary == nullptr);
-    return (const uint32*)((uint64)flags.Secondary | (inlineMask & (uint64)flags.Inline));
+    uint64 inlineMask = 0ull - (flags.SecondaryData == nullptr);
+    return (const uint32*)((uint64)flags.SecondaryData | (inlineMask & (uint64)flags.InlineData));
 }
 
 static inline void SeekSetBit(FSetBitIterator& it)
 {
-    const FIndexBits& flags = *it.Array;
+    const FAllocationBits& flags = *it.Array;
     const uint32* words = BitWords(flags);
     int32 lastWord = (flags.NumBits - 1) / 32;
     uint32 remaining = words[it.WordIndex] & it.UnvisitedBitMask;
@@ -129,7 +112,7 @@ static inline void SeekSetBit(FSetBitIterator& it)
         it.CurrentBitIndex = flags.NumBits;
 }
 
-static __forceinline FSetBitIterator MakeBitIterator(const FIndexBits& flags, int32 start)
+static __forceinline FSetBitIterator MakeBitIterator(const FAllocationBits& flags, int32 start)
 {
     FSetBitIterator it;
     it.WordIndex = start >> 5;

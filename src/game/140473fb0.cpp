@@ -11,9 +11,9 @@
 FName* FNameConstruct(FName* outName, const wchar_t* name, int32 findType);
 void NewObjectEmptyNameError(void* outer, const wchar_t* message);
 void* EB_Perception_StaticClass();
-UEB_Perception* StaticConstructObject_Internal(void* cls, void* outer, FName name, uint32 flags,
-                                               uint32 internalFlags, void* templateObj, bool copyTransients,
-                                               void* instanceGraph, bool assumeTemplateIsArchetype);
+void* StaticConstructObject_Internal(void* cls, void* outer, FName name, uint32 flags,
+                                     uint32 internalFlags, void* templateObj, bool copyTransients,
+                                     void* instanceGraph, bool assumeTemplateIsArchetype);
 void CopyPerceptionFields(UEB_Perception** dest, UEB_Perception* source);
 
 static inline UEB_Perception* NewTempPerception(UAbsorbedSubstance* outer, const wchar_t* nameStr)
@@ -28,7 +28,7 @@ static inline UEB_Perception* NewTempPerception(UAbsorbedSubstance* outer, const
                    L"instead.");
     }
     void* cls = EB_Perception_StaticClass();
-    return StaticConstructObject_Internal(cls, outer, name, 0, 0, 0, false, 0, false);
+    return static_cast<UEB_Perception*>(StaticConstructObject_Internal(cls, outer, name, 0, 0, 0, false, 0, false));
 }
 
 void UAbsorbedSubstance::DeepCopyPerception(UEB_Perception* source)

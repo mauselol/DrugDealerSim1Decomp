@@ -7,6 +7,7 @@
 // uses: Unknown_140488e30 = 0x140488e30
 // uses: Unknown_14045abd0 = 0x14045abd0
 #include "core.h"
+#include "types/FSetBitIterator.h"
 #include <intrin.h>
 
 struct FElement
@@ -16,18 +17,10 @@ struct FElement
     int32 HashIndex;
 };
 
-struct FBitArray
-{
-    uint32 InlineData[4];
-    uint32* SecondaryData;
-    int32 NumBits;
-    int32 MaxBits;
-};
-
 struct FSparseSet
 {
     TArray<FElement> Elements;
-    FBitArray AllocationFlags;
+    FAllocationBits AllocationFlags;
     int32 FirstFreeIndex;
     int32 NumFreeIndices;
 };
@@ -46,16 +39,6 @@ struct FSet
     int32 HashSize;
 };
 
-struct FSetBitIterator
-{
-    int32 WordIndex;
-    uint32 Mask;
-    const FBitArray* Array;
-    uint32 UnvisitedBitMask;
-    int32 CurrentBitIndex;
-    int32 BaseBitIndex;
-};
-
 struct FElementIterator
 {
     const FSet* Set;
@@ -64,7 +47,7 @@ struct FElementIterator
 
 void FindFirstSetBit(FSetBitIterator* it);
 void ResizeSetElements(void* elements, int32 num);
-void ResizeBitArray(FBitArray* bits, int32 previousMax);
+void ResizeBitArray(FAllocationBits* bits, int32 prevMax);
 void Unknown_140488e30(FSet* set);
 void Unknown_14045abd0(FSet* set, int32* outId, const void* element, bool* alreadyInSet);
 
@@ -84,7 +67,7 @@ static inline int32& BucketWide(FSet* set, int32 i)
     return GetAllocation(&set->Hash)[i & ((int64)set->HashSize - 1)];
 }
 
-static inline const uint32* BitWords(const FBitArray& flags)
+static inline const uint32* BitWords(const FAllocationBits& flags)
 {
     uint64 inlineMask = 0ull - (flags.SecondaryData == nullptr);
     return (const uint32*)((uint64)flags.SecondaryData | (inlineMask & (uint64)flags.InlineData));
@@ -92,7 +75,7 @@ static inline const uint32* BitWords(const FBitArray& flags)
 
 static inline void SeekSetBit(FSetBitIterator& it)
 {
-    const FBitArray& flags = *it.Array;
+    const FAllocationBits& flags = *it.Array;
     const uint32* words = BitWords(flags);
     int32 num = flags.NumBits;
     int32 lastWord = (num - 1) / 32;
@@ -117,7 +100,7 @@ static inline void SeekSetBit(FSetBitIterator& it)
         it.CurrentBitIndex = num;
 }
 
-static __forceinline FSetBitIterator MakeBitIterator(const FBitArray& flags, int32 start)
+static __forceinline FSetBitIterator MakeBitIterator(const FAllocationBits& flags, int32 start)
 {
     FSetBitIterator it;
     it.WordIndex = start >> 5;
@@ -157,7 +140,7 @@ static inline void Empty(FSet* set, int32 num)
         ResizeSetElements(set, num);
     set->Elements.FirstFreeIndex = -1;
     set->Elements.NumFreeIndices = 0;
-    FBitArray* bits = &set->Elements.AllocationFlags;
+    FAllocationBits* bits = &set->Elements.AllocationFlags;
     bits->NumBits = 0;
     int32 maxBits = (num + 31) / 32 * 32;
     if (bits->MaxBits != maxBits)

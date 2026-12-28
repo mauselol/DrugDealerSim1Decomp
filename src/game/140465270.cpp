@@ -13,7 +13,7 @@
 #include "core.h"
 
 void Unknown_14072dc20(void* self);
-extern uint64 VTable_141fa1730;
+extern void* VTable_141fa1730[];
 FName* FNameConstruct(FName* outName, const wchar_t* name, int32 findType);
 void NewObjectEmptyNameError(void* outer, const wchar_t* message);
 void* EB_BodyHealth_StaticClass();
@@ -54,7 +54,7 @@ static __forceinline void* CreateDefaultSubobject(void* outer, const wchar_t* na
 Unknown_140465270Object* Unknown_140465270(Unknown_140465270Object* self)
 {
     Unknown_14072dc20(self);
-    self->vtable = &VTable_141fa1730;
+    self->vtable = VTable_141fa1730;
     self->bodyHealth = CreateDefaultSubobject(self, L"BodyHealthData", EB_BodyHealth_StaticClass);
     self->spirit = CreateDefaultSubobject(self, L"SpirithData", EB_Spirit_StaticClass);
     self->perception = CreateDefaultSubobject(self, L"PerceptionData", EB_Perception_StaticClass);

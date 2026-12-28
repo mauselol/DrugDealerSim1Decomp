@@ -20,7 +20,7 @@
 #include "types/UEB_BrainFunctions.h"
 #include "types/UEB_Physical.h"
 
-void Unknown_141174200(void* self);
+void* Unknown_141174200(void* self);
 void Unknown_141fa6ea0(void);
 FName* FNameConstruct(FName* outName, const wchar_t* name, int32 findType);
 void* EB_BodyHealth_StaticClass();
@@ -31,26 +31,10 @@ void* EB_Physical_StaticClass();
 void* ConstructSubobject(void* outer, uint64 name, void* clsA, void* clsB, bool a, bool b, bool c);
 void FMemoryFree(void* ptr);
 
-struct FSetBits
-{
-    uint32 Inline[4];
-    uint32* Secondary;
-    int32 NumBits;
-    int32 MaxBits;
-};
-
 struct Unknown_140466f20_Allocator
 {
     int32 inlineValue;
     void* heapData;
-};
-
-struct FSparseElements
-{
-    TArray<void> Elements;
-    FSetBits Flags;
-    int32 FirstFreeIndex;
-    int32 NumFreeIndices;
 };
 
 struct Unknown_140466f20_Struct
@@ -62,7 +46,7 @@ struct Unknown_140466f20_Struct
 
 FSparseElements& sub_140467110(FSparseElements& to, FSparseElements& from);
 void ResizeSetElements(void* elements, int32 prevNum);
-void ResizeBitArray(FSetBits* bits, int32 prevMax);
+void ResizeBitArray(FAllocationBits* bits, int32 prevMax);
 
 static inline void MoveAllocator(Unknown_140466f20_Allocator& to, Unknown_140466f20_Allocator& from)
 {
@@ -82,7 +66,7 @@ static inline void InitStorageFirst(FSparseElements& set)
     elements.Num = 0;
     elements.Max = 0;
     auto& flags = set.Flags;
-    flags.Secondary = nullptr;
+    flags.SecondaryData = nullptr;
     flags.NumBits = 0;
     flags.MaxBits = 0;
 }
@@ -124,8 +108,8 @@ static inline void ResetSet(Unknown_140466f20_Struct& set)
         sparse.Flags.MaxBits = 0;
         ResizeBitArray(&sparse.Flags, 0);
     }
-    if (sparse.Flags.Secondary)
-        FMemoryFree(sparse.Flags.Secondary);
+    if (sparse.Flags.SecondaryData)
+        FMemoryFree(sparse.Flags.SecondaryData);
     if (sparse.Elements.Data)
         FMemoryFree(sparse.Elements.Data);
 }

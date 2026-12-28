@@ -18,14 +18,14 @@ struct Unknown_140460200_This {
     float f_0x33c;      // 0x33c = 15.0f
 };
 
-extern char VTable_141fa1968;   // data (vtable) at 0x141fa1968
-extern void Unknown_141174200(void*);
+extern void* VTable_141fa1968[];
+extern void* Unknown_141174200(void*);
 
 Unknown_140460200_This* Unknown_140460200(Unknown_140460200_This* aThis)
 {
     Unknown_141174200(aThis);
     aThis->flags_0x34 |= 2;
-    aThis->vfptr = &VTable_141fa1968;
+    aThis->vfptr = VTable_141fa1968;
     aThis->f_0x330 = 66.5f;
     aThis->f_0x334 = 1.0f;
     aThis->f_0x338 = 12.0f;

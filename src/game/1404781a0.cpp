@@ -6,29 +6,21 @@
 
 struct FSetElementId { int32 Index; };
 
-struct FStringIntElement
-{
-    FString Key;
-    int32 Value;
-    int32 HashNextId;
-    int32 HashIndex;
-};
-
-FSetElementId* StringIntMapFindId(const void* map, FSetElementId* outId, const FString& key);
+FSetElementId* StringIntMapFindId(const void* map, FSetElementId* outId, const FString* key);
 void FMemoryFree(void* ptr);
 
 static inline bool Contains(const void* map, const FString& key)
 {
     FSetElementId id;
-    return StringIntMapFindId(map, &id, key)->Index != -1;
+    return StringIntMapFindId(map, &id, &key)->Index != -1;
 }
 
-static inline FStringIntElement* FindPair(const void* map, const FString& key)
+static inline FStringIntEntry* FindPair(const void* map, const FString& key)
 {
     FSetElementId id;
-    StringIntMapFindId(map, &id, key);
+    StringIntMapFindId(map, &id, &key);
     if (id.Index != -1)
-        return &(*(FStringIntElement* const*)map)[id.Index];
+        return &(*(FStringIntEntry* const*)map)[id.Index];
     return 0;
 }
 

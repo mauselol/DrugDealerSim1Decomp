@@ -4,7 +4,7 @@
 // uses: VTable_141fa5c90 = 0x141fa5c90
 #include "core.h"
 
-void Unknown_141174200(void* self);
+void* Unknown_141174200(void* self);
 extern uint64 VTable_141fa5c90;
 
 // Constructor of an unnamed class, so its fields are bare offsets.

@@ -5,11 +5,11 @@
 #include "core.h"
 
 void Unknown_14072dc20(void* this_ptr);
-extern void* const VTable_141fa1730[];
+extern void* VTable_141fa1730[];
 void* Unknown_140463eb0(void* this_ptr)
 {
     Unknown_14072dc20(this_ptr);
-    *(void**)this_ptr = (void*)VTable_141fa1730;
+    *(void**)this_ptr = VTable_141fa1730;
     uint8* bytes = (uint8*)this_ptr;
     uint64 zero = 0;
     *(uint64*)(bytes + 0x28) = zero;

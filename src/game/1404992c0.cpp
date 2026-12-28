@@ -10,7 +10,7 @@
 #include "core.h"
 
 void TArrayWCharResizeGrow(TArray<wchar_t>* array, int32 unused);
-void FMemoryCopy(void* dest, const void* src, uint64 size);
+void* FMemoryCopy(void* dst, const void* src, uint64 size);
 extern const wchar_t SebaText[];
 
 void* Unknown_1404992c0(void*, TArray<wchar_t>* out)

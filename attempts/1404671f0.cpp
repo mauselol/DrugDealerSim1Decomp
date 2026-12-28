@@ -5,18 +5,11 @@
 // uses: FindFirstSetBit = 0x14023f060
 // uses: FMemoryFree = 0x1404ec100
 // uses: FMemory_Memcpy = 0x141e3e33e
+#include "types/FSetBitIterator.h"
 #include "core.h"
 #include <intrin.h>
 
 void* FMemory_Memcpy(void* dest, const void* src, uint64 size);
-
-struct FBitArray
-{
-    uint32 InlineData[4];
-    uint32* SecondaryData;
-    int32 NumBits;
-    int32 MaxBits;
-};
 
 struct FElement
 {
@@ -27,19 +20,9 @@ struct FElement
 struct FSparseSet
 {
     TArray<FElement> Elements;
-    FBitArray AllocationFlags;
+    FAllocationBits AllocationFlags;
     int32 FirstFreeIndex;
     int32 NumFreeIndices;
-};
-
-struct FSetBitIterator
-{
-    int32 WordIndex;
-    uint32 Mask;
-    const FBitArray* Array;
-    uint32 UnvisitedBitMask;
-    int32 CurrentBitIndex;
-    int32 BaseBitIndex;
 };
 
 struct FElementIterator
@@ -50,7 +33,7 @@ struct FElementIterator
 
 void FindFirstSetBit(FSetBitIterator* it);
 void FMemoryFree(void* ptr);
-static inline const uint32* BitWords(const FBitArray& flags)
+static inline const uint32* BitWords(const FAllocationBits& flags)
 {
     uint64 inlineMask = 0ull - (flags.SecondaryData == nullptr);
     return (const uint32*)((uint64)flags.SecondaryData | (inlineMask & (uint64)flags.InlineData));
@@ -58,7 +41,7 @@ static inline const uint32* BitWords(const FBitArray& flags)
 
 static inline void SeekSetBit(FSetBitIterator& it)
 {
-    const FBitArray& flags = *it.Array;
+    const FAllocationBits& flags = *it.Array;
     const uint32* words = BitWords(flags);
     int32 lastWord = (flags.NumBits - 1) / 32;
     uint32 remaining = words[it.WordIndex] & it.UnvisitedBitMask;
@@ -82,7 +65,7 @@ static inline void SeekSetBit(FSetBitIterator& it)
         it.CurrentBitIndex = flags.NumBits;
 }
 
-static __forceinline FSetBitIterator MakeBitIterator(const FBitArray& flags, int32 start)
+static __forceinline FSetBitIterator MakeBitIterator(const FAllocationBits& flags, int32 start)
 {
     FSetBitIterator it;
     it.WordIndex = start >> 5;

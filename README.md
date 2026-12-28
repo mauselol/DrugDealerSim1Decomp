@@ -42,7 +42,9 @@ Small pull requests are best. `next` skips functions that are already in an open
 request, but if it says it could not check them (or not all), look through the open ones yourself so you don't solve the
 same function twice. For a big function, open an issue to say you are working on it.
 
-GitHub checks the code bytes by itself, and that solved files declare each other's functions the same way. It has no
+GitHub checks the code bytes and compares MSVC symbols, including references to external functions and data.
+Until a definition is submitted, all users of the address must agree. Symbols don't encode struct fields, so share
+layouts between callers and providers and check their offsets. GitHub has no
 copy of the game, so it can't check constants, strings or call targets. Before merging, a maintainer runs `python tools/review_pr.py NUMBER`, which checks everything, and reads the code.
 
 The few functions already in `src/game` are there as examples, and the checker's own tests use them.

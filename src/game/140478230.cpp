@@ -11,16 +11,7 @@ struct FSetElementId
     int32 Index;
 };
 
-struct FStringIntMapElement
-{
-    FString Key;
-    int32 Value;
-    int32 HashNextId;
-    int32 HashIndex;
-    int32 Pad;
-};
-
-void FNameToString(const FName* name, FString* outString);
+FString* FNameToString(const FName* name, FString* outString);
 FSetElementId* StringIntMapFindId(const void* map, FSetElementId* outId, const FString* key);
 void FMemoryFree(void* ptr);
 
@@ -40,7 +31,7 @@ int32 ATS_Manager::GetEntrenceInnerIndexByActor(class ATS_TunnelEntrence* const&
     }
     FSetElementId id2;
     StringIntMapFindId(EntrancesIndex_raw, &id2, &nameStr);
-    FStringIntMapElement* pair = (id2.Index != -1) ? &(*(FStringIntMapElement* const*)EntrancesIndex_raw)[id2.Index] : 0;
+    FStringIntEntry* pair = (id2.Index != -1) ? &(*(FStringIntEntry* const*)EntrancesIndex_raw)[id2.Index] : 0;
     int32 result = pair->Value;
     if (nameStr.Text.Data)
     {

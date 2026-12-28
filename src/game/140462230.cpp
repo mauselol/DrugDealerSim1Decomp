@@ -10,14 +10,14 @@
 #include "core.h"
 
 void* Unknown_141174200(void* this_ptr);
-extern void* const VTable_141fa1968[];
+extern void* VTable_141fa1968[];
 
 void* Unknown_140462230(void* this_ptr)
 {
     Unknown_141174200(this_ptr);
     uint8* bytes = (uint8*)this_ptr;
     bytes[0x34] |= 2;
-    *(void**)this_ptr = (void*)VTable_141fa1968;
+    *(void**)this_ptr = VTable_141fa1968;
     bytes[0x328] = 1;
     return this_ptr;
 }

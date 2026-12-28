@@ -5,67 +5,21 @@
 // uses: sub_1404745f0 = 0x1404745f0
 // uses: Emplace = 0x14045af80
 #include "core.h"
+#include "types/FStringIntMap.h"
+#include "types/FSetBitIterator.h"
 #include <intrin.h>
 
-struct FElement
-{
-    uint8 Pair[0x18];
-    int32 HashNextId;
-    int32 HashIndex;
-};
-
-struct FBitArray
-{
-    uint32 InlineData[4];
-    uint32* SecondaryData;
-    int32 NumBits;
-    int32 MaxBits;
-};
-
-struct FSparseSet
-{
-    TArray<FElement> Elements;
-    FBitArray AllocationFlags;
-    int32 FirstFreeIndex;
-    int32 NumFreeIndices;
-};
-
-struct FHashAllocator
-{
-    int32 Inline;
-    uint8 unknown_004[0x4];
-    int32* Secondary;
-};
-
-struct FStringIntMap
-{
-    FSparseSet Elements;
-    FHashAllocator Hash;
-    int32 HashSize;
-};
-
-struct FSetBitIterator
-{
-    int32 WordIndex;
-    uint32 Mask;
-    const FBitArray* Array;
-    uint32 UnvisitedBitMask;
-    int32 CurrentBitIndex;
-    int32 BaseBitIndex;
-};
-
-struct FElementIterator
+struct FStringIntMapIterator
 {
     const FStringIntMap* Set;
     FSetBitIterator Bits;
 };
 
-
 void FindFirstSetBit(FSetBitIterator* it);
 void sub_1404745f0(void* map, int32 expected);
 void Emplace(FStringIntMap* set, int32* outId, const void* pair, bool* alreadyInSet);
 
-static inline const uint32* BitWords(const FBitArray& flags)
+static inline const uint32* BitWords(const FAllocationBits& flags)
 {
     uint64 inlineMask = 0ull - (flags.SecondaryData == nullptr);
     return (const uint32*)((uint64)flags.SecondaryData | (inlineMask & (uint64)flags.InlineData));
@@ -73,7 +27,7 @@ static inline const uint32* BitWords(const FBitArray& flags)
 
 static inline void SeekSetBit(FSetBitIterator& it)
 {
-    const FBitArray& flags = *it.Array;
+    const FAllocationBits& flags = *it.Array;
     const uint32* words = BitWords(flags);
     int32 num = flags.NumBits;
     int32 lastWord = (num - 1) / 32;
@@ -98,7 +52,7 @@ static inline void SeekSetBit(FSetBitIterator& it)
         it.CurrentBitIndex = num;
 }
 
-static __forceinline FSetBitIterator MakeBitIterator(const FBitArray& flags, int32 start)
+static __forceinline FSetBitIterator MakeBitIterator(const FAllocationBits& flags, int32 start)
 {
     FSetBitIterator it;
     it.WordIndex = start >> 5;
@@ -112,10 +66,10 @@ static __forceinline FSetBitIterator MakeBitIterator(const FBitArray& flags, int
     return it;
 }
 
-static inline FElementIterator MakeElementIterator(const FStringIntMap* set)
+static inline FStringIntMapIterator MakeElementIterator(const FStringIntMap* set)
 {
-    FElementIterator it;
-    it.Bits = MakeBitIterator(set->Elements.AllocationFlags, 0);
+    FStringIntMapIterator it;
+    it.Bits = MakeBitIterator(set->Sparse.Flags, 0);
     it.Set = set;
     return it;
 }
@@ -124,11 +78,11 @@ FStringIntMap* sub_140466f80(FStringIntMap* to, const FStringIntMap* from)
 {
     if (to != from)
     {
-        sub_1404745f0(to, from->Elements.Elements.Num - from->Elements.NumFreeIndices);
-        for (FElementIterator it = MakeElementIterator(from); it.Bits.CurrentBitIndex < it.Bits.Array->NumBits;)
+        sub_1404745f0(to, from->Sparse.Elements.Num - from->Sparse.NumFreeIndices);
+        for (FStringIntMapIterator it = MakeElementIterator(from); it.Bits.CurrentBitIndex < it.Bits.Array->NumBits;)
         {
             int32 id;
-            Emplace(to, &id, &it.Set->Elements.Elements.Data[it.Bits.CurrentBitIndex], nullptr);
+            Emplace(to, &id, &it.Set->Sparse.Elements.Data[it.Bits.CurrentBitIndex], nullptr);
             it.Bits.UnvisitedBitMask &= ~it.Bits.Mask;
             FindFirstSetBit(&it.Bits);
         }

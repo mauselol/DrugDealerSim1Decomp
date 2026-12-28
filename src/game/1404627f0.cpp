@@ -49,7 +49,7 @@ struct Unknown_1404627f0_Object
     int32 value428;
 };
 
-void Unknown_141174200(void* self);
+void* Unknown_141174200(void* self);
 extern uint64 VTable_141fa8f10;
 
 Unknown_1404627f0_Object* Unknown_1404627f0(Unknown_1404627f0_Object* p)

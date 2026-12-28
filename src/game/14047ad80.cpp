@@ -3,24 +3,7 @@
 // uses: FStringCopyConstruct = 0x14024f5d0
 // uses: Unknown_140466800 = 0x140466800
 #include "types/ATS_Manager.h"
-
-// The game copy constructs the string and the set, which the shared type holds as plain data,
-// so the members are copied one by one.
-struct FIntSet
-{
-    int32* Data;
-    int32 Num;
-    int32 Max;
-    uint8 InlineFlags[0x10];
-    void* SecondaryFlags;
-    int32 NumBits;
-    int32 MaxBits;
-    int32 FirstFreeIndex;
-    int32 NumFreeIndices;
-    uint8 InlineHash[0x8];
-    void* SecondaryHash;
-    int32 HashSize;
-};
+#include "types/FIntSet.h"
 
 void FStringCopyConstruct(FString* out, const FString& source);
 FIntSet* Unknown_140466800(FIntSet* to, const FIntSet* from);
@@ -52,15 +35,16 @@ static __forceinline void CopyUpgrade(FTS_ConnectionWorkUpgrade& out, const FTS_
     out.UsingConnectionIndex = in.UsingConnectionIndex;
 
     FIntSet& set = *reinterpret_cast<FIntSet*>(out.WorkingInConnections_raw);
-    set.Data = 0;
-    set.Num = 0;
-    set.Max = 0;
-    set.SecondaryFlags = 0;
-    set.NumBits = 0;
-    set.MaxBits = 0;
-    set.FirstFreeIndex = -1;
-    set.NumFreeIndices = 0;
-    set.SecondaryHash = 0;
+    // The game copy constructs the set in the upgrade's raw storage.
+    set.Sparse.Elements.Data = 0;
+    set.Sparse.Elements.Num = 0;
+    set.Sparse.Elements.Max = 0;
+    set.Sparse.Flags.SecondaryData = 0;
+    set.Sparse.Flags.NumBits = 0;
+    set.Sparse.Flags.MaxBits = 0;
+    set.Sparse.FirstFreeIndex = -1;
+    set.Sparse.NumFreeIndices = 0;
+    set.Hash.Secondary = 0;
     set.HashSize = 0;
     Unknown_140466800(&set, reinterpret_cast<const FIntSet*>(in.WorkingInConnections_raw));
 }

@@ -6,6 +6,7 @@
 // uses: FMemoryFree = 0x1404ec100
 // uses: DestroyEffectSetElements = 0x140465c80
 #include "core.h"
+#include "types/FTriggeredEffectSet.h"
 
 struct FSetElementId
 {
@@ -39,84 +40,68 @@ struct FIndexMap
     uint8 unknown_4c[0x4];
 };
 
-struct FSparseElements;
-struct FTriggeredEffectSet;
 FSparseElements& sub_140467110(FSparseElements& to, FSparseElements& from);
 FTriggeredEffectSet* sub_140466a60(FTriggeredEffectSet* to, const FTriggeredEffectSet* from);
 void FMemoryFree(void* ptr);
 void DestroyEffectSetElements(void* set);
 
-struct FSparseElements
+// This by-value result owns its storage; other callers manage it explicitly.
+struct FOwnedEffectSet : FTriggeredEffectSet
 {
-    TArray<uint8> Elements; // Element type is unknown; the set helpers manage the storage.
-    uint8 inlineFlags[0x10];                                    // 0x10
-    void* secondaryFlags;                                       // 0x20
-    int32 NumBits;                                              // 0x28
-    int32 MaxBits;                                              // 0x2c
-    int32 FirstFreeIndex;                                       // 0x30
-    int32 NumFreeIndices;                                       // 0x34
-};
-
-struct FTriggeredEffectSet
-{
-    FSparseElements Sparse;                                     // 0x0
-    int32 inlineHash;                                           // 0x38
-    void* heapHash;                                             // 0x40
-    int32 HashSize;                                             // 0x48
-    uint8 unknown_4c[0x4];
-
-    __forceinline FTriggeredEffectSet()
+    __forceinline FOwnedEffectSet()
     {
         Sparse.Elements.Data = 0;
         int32& count = Sparse.Elements.Num;
         count = 0;
         Sparse.Elements.Max = 0;
-        Sparse.secondaryFlags = 0;
-        Sparse.NumBits = 0;
-        Sparse.MaxBits = 0;
+        Sparse.Flags.SecondaryData = 0;
+        Sparse.Flags.NumBits = 0;
+        Sparse.Flags.MaxBits = 0;
         Sparse.FirstFreeIndex = -1;
         Sparse.NumFreeIndices = 0;
-        heapHash = 0;
+        Hash.Secondary = 0;
         HashSize = 0;
     }
 
-    __forceinline FTriggeredEffectSet(FTriggeredEffectSet&& fallback) : FTriggeredEffectSet()
+    __forceinline FOwnedEffectSet(FOwnedEffectSet&& fallback) : FOwnedEffectSet()
     {
         sub_140467110(Sparse, fallback.Sparse);
-        if (!fallback.heapHash)
-            inlineHash = fallback.inlineHash;
-        if (heapHash)
-            FMemoryFree(heapHash);
-        heapHash = fallback.heapHash;
-        void*& sourceHash = fallback.heapHash;
+        if (!fallback.Hash.Secondary)
+            Hash.Inline = fallback.Hash.Inline;
+        if (Hash.Secondary)
+            FMemoryFree(Hash.Secondary);
+        Hash.Secondary = fallback.Hash.Secondary;
+        int32*& sourceHash = fallback.Hash.Secondary;
         sourceHash = 0;
         HashSize = fallback.HashSize;
     }
 
-    __forceinline FTriggeredEffectSet(const FTriggeredEffectSet& value) : FTriggeredEffectSet()
+    __forceinline FOwnedEffectSet(const FOwnedEffectSet& value) : FOwnedEffectSet()
     {
         sub_140466a60(this, &value);
     }
 
-    __forceinline ~FTriggeredEffectSet()
+    __forceinline ~FOwnedEffectSet()
     {
         HashSize = 0;
-        void*& allocation = heapHash;
+        int32*& allocation = Hash.Secondary;
         if (allocation)
             FMemoryFree(allocation);
         DestroyEffectSetElements(this);
     }
 };
 
+static_assert(sizeof(FOwnedEffectSet) == 0x50 && alignof(FOwnedEffectSet) == 8);
+
 struct Unknown_14047b1a0Class
 {
     FIndexMap rows;                                             // 0x0
     TArray<FIndexMap> columns;                                  // 0x50
     uint8 unknown_60[0x50];
-    TArray<FTriggeredEffectSet> values;                                 // 0xb0
+    TArray<FOwnedEffectSet> values;                                 // 0xb0
 
     bool Unknown_14047b1a0(int32 first, int32 second);
-    FTriggeredEffectSet Unknown_1404778a0(int32 first, int32 second, FTriggeredEffectSet fallback);
+    FOwnedEffectSet Unknown_1404778a0(int32 first, int32 second, FOwnedEffectSet fallback);
 };
 
 static inline const FSetElementId* GetAllocation(const FHashAllocator& hash)
@@ -144,7 +129,7 @@ static inline const FIndexPair* FindPair(const FIndexMap& map, int32 key)
     return 0;
 }
 
-FTriggeredEffectSet Unknown_14047b1a0Class::Unknown_1404778a0(int32 first, int32 second, FTriggeredEffectSet fallback)
+FOwnedEffectSet Unknown_14047b1a0Class::Unknown_1404778a0(int32 first, int32 second, FOwnedEffectSet fallback)
 {
     if (!Unknown_14047b1a0(first, second))
         return fallback;

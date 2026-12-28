@@ -40,7 +40,7 @@ struct FHashBuckets
 };
 
 // The part of TMap<FString, int32> that a lookup reads.
-struct FStringIntMap
+struct FStringIntMapView
 {
     TArray<FStringIntMapElement> Elements;
     uint8 unknown_010[0x24];
@@ -60,7 +60,7 @@ static inline const wchar_t* Chars(const FString& text)
     return text.Text.Num ? text.Text.Data : L"";
 }
 
-static inline FSetElementId FindId(FStringIntMap& map, const FString& key)
+static inline FSetElementId FindId(FStringIntMapView& map, const FString& key)
 {
     if (map.Elements.Num - map.NumFreeIndices)
     {
@@ -86,7 +86,7 @@ bool ATS_Manager::RegisterNewEntrance(class ATS_TunnelEntrence* entranceActor)
     FName name = actor->namePrivate;
     FString nameStr;
     FNameToString(&name, &nameStr);
-    bool result = FindId(*(FStringIntMap*)EntDataIndex_raw, nameStr).IsValidId();
+    bool result = FindId(*(FStringIntMapView*)EntDataIndex_raw, nameStr).IsValidId();
     if (nameStr.Text.Data)
         FMemoryFree(nameStr.Text.Data);
     return result;

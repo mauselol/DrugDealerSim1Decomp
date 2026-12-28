@@ -24,6 +24,7 @@
 // uses: NewObjectEmptyNameError = 0x140731190
 // uses: StaticConstructObject_Internal = 0x1407462c0
 // uses: gNextSingleton = 0x142dab208
+#include "types/FTriggeredEffectSet.h"
 #include "types/AHumanoidActor.h"
 #include "types/ASubstancesAndEffects.h"
 #include "types/ATriggeredDrugEffect.h"
@@ -62,46 +63,29 @@ void* StaticConstructObject_Internal(void* cls, void* outer, FName name, uint32 
 
 struct FSetElementId { int32 Index; };
 FSetElementId* AddInBodySubstance(void* set, FSetElementId* id, UAbsorbedSubstanceComp* const* item, bool* alreadyPresent);
-struct FEffectElement {
-    ATriggeredDrugEffect* Effect;
-    int32 HashNextId, HashIndex;
-};
-struct FAllocationFlags {
-    uint32 InlineWords[4];
-    uint32* Data;
-    int32 Num, Max;
-};
-struct FTriggeredEffectSet {
-    TArray<FEffectElement> Elements;
-    FAllocationFlags Flags;
-    int32 FirstFreeIndex, NumFreeIndices;
-    int32 InlineHash;
-    int32* Hash;
-    int32 HashSize;
-};
-void ResizeSetElements(TArray<FEffectElement>* elements, int32 size);
-void ResizeBitArray(FAllocationFlags* flags, int32 size);
+void ResizeSetElements(void* elements, int32 size);
+void ResizeBitArray(FAllocationBits* flags, int32 size);
 
 static inline void ReleaseEffects(FTriggeredEffectSet& effects)
 {
     effects.HashSize = 0;
-    if (effects.Hash)
-        FMemoryFree(effects.Hash);
-    effects.Elements.Num = 0;
-    if (effects.Elements.Max)
-        ResizeSetElements(&effects.Elements, 0);
-    effects.FirstFreeIndex = -1;
-    effects.NumFreeIndices = 0;
-    effects.Flags.Num = 0;
-    if (effects.Flags.Max)
+    if (effects.Hash.Secondary)
+        FMemoryFree(effects.Hash.Secondary);
+    effects.Sparse.Elements.Num = 0;
+    if (effects.Sparse.Elements.Max)
+        ResizeSetElements(&effects.Sparse.Elements, 0);
+    effects.Sparse.FirstFreeIndex = -1;
+    effects.Sparse.NumFreeIndices = 0;
+    effects.Sparse.Flags.NumBits = 0;
+    if (effects.Sparse.Flags.MaxBits)
     {
-        effects.Flags.Max = 0;
-        ResizeBitArray(&effects.Flags, 0);
+        effects.Sparse.Flags.MaxBits = 0;
+        ResizeBitArray(&effects.Sparse.Flags, 0);
     }
-    if (effects.Flags.Data)
-        FMemoryFree(effects.Flags.Data);
-    if (effects.Elements.Data)
-        FMemoryFree(effects.Elements.Data);
+    if (effects.Sparse.Flags.SecondaryData)
+        FMemoryFree(effects.Sparse.Flags.SecondaryData);
+    if (effects.Sparse.Elements.Data)
+        FMemoryFree(effects.Sparse.Elements.Data);
 }
 
 static inline FName NameFromString(const FString& text)
@@ -227,13 +211,13 @@ static inline void AddDose(void* set, UAbsorbedSubstanceComp* item)
 static inline void CheckTriggers(AHumanoidActor* actor, ATriggeredDrugEffect* effect)
 {
     FTriggeredEffectSet effects;
-    effects.Elements.Data = nullptr;
-    effects.Elements.Num = effects.Elements.Max = 0;
-    effects.Flags.Data = nullptr;
-    effects.Flags.Num = effects.Flags.Max = 0;
-    effects.FirstFreeIndex = -1;
-    effects.NumFreeIndices = 0;
-    effects.Hash = nullptr;
+    effects.Sparse.Elements.Data = nullptr;
+    effects.Sparse.Elements.Num = effects.Sparse.Elements.Max = 0;
+    effects.Sparse.Flags.SecondaryData = nullptr;
+    effects.Sparse.Flags.NumBits = effects.Sparse.Flags.MaxBits = 0;
+    effects.Sparse.FirstFreeIndex = -1;
+    effects.Sparse.NumFreeIndices = 0;
+    effects.Hash.Secondary = nullptr;
     effects.HashSize = 0;
     actor->SAEptr->GetTriggeredEffectsByIndex(effect->substanceIndexTriggering, effects);
     actor->SAEptr->CheckEffectTriggers(effects, effect->substanceIndexTriggering);

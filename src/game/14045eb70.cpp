@@ -8,13 +8,13 @@
 #include "core.h"
 
 void* Unknown_141174200(void* this_ptr);
-extern void* const VTable_141fa1968[];
+extern void* VTable_141fa1968[];
 
 void* Unknown_14045eb70(void* this_ptr)
 {
     Unknown_141174200(this_ptr);
     uint8* bytes = (uint8*)this_ptr;
-    *(void**)this_ptr = (void*)VTable_141fa1968;
+    *(void**)this_ptr = VTable_141fa1968;
     *(float*)(bytes + 0x328) = 10.0f;
     *(float*)(bytes + 0x32c) = 5.0f;
     *(float*)(bytes + 0x330) = 15.0f;

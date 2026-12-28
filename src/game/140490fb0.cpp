@@ -3,7 +3,7 @@
 // uses: TArrayFloatResizeGrow = 0x1402468e0
 #include "types/UEB_BrainFunctions.h"
 
-void TArrayFloatResizeGrow(TArray<float>* arr, int32 prevNum);
+void TArrayFloatResizeGrow(void* arr, int32 prevNum);
 
 void UEB_BrainFunctions::StoreSelfData(TArray<float>& data, int32 index)
 {

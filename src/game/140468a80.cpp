@@ -7,7 +7,7 @@
 #include "core.h"
 
 int32 FCString_Stricmp(const wchar_t* a, const wchar_t* b);
-void TArrayFStringResizeGrow(TArray<FString>* arr, int32 prevNum);
+void TArrayFStringResizeGrow(void* arr, int32 prevNum);
 void FStringCopyConstruct(FString* dest, const FString& source);
 void FMemoryFree(void* ptr);
 

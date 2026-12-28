@@ -10,9 +10,9 @@
 FName* FNameConstruct(FName* outName, const wchar_t* name, int32 findType);
 void NewObjectEmptyNameError(void* outer, const wchar_t* message);
 void* EB_BrainFuncs_StaticClass();
-UEB_BrainFunctions* StaticConstructObject_Internal(void* cls, void* outer, FName name, uint32 flags,
-                                                  uint32 internalFlags, void* templateObj, bool copyTransients,
-                                                  void* instanceGraph, bool assumeTemplateIsArchetype);
+void* StaticConstructObject_Internal(void* cls, void* outer, FName name, uint32 flags,
+                                     uint32 internalFlags, void* templateObj, bool copyTransients,
+                                     void* instanceGraph, bool assumeTemplateIsArchetype);
 
 void UAbsorbedSubstance::DeepCopyBrainFuncs(UEB_BrainFunctions* source)
 {
@@ -29,7 +29,7 @@ void UAbsorbedSubstance::DeepCopyBrainFuncs(UEB_BrainFunctions* source)
                       L"instead.");
         }
         void* cls = EB_BrainFuncs_StaticClass();
-        takenBrainFuncs = StaticConstructObject_Internal(cls, this, name, 0, 0, nullptr, false, nullptr, false);
+        takenBrainFuncs = static_cast<UEB_BrainFunctions*>(StaticConstructObject_Internal(cls, this, name, 0, 0, nullptr, false, nullptr, false));
     }
 
     takenBrainFuncs->innerType = source->innerType;

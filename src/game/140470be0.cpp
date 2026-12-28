@@ -15,11 +15,12 @@
 // uses: FMemoryMove = 0x141e3e34a
 // uses: Unknown_141e3e440 = 0x141e3e440
 #include "types/ATS_Manager.h"
+#include "types/FIntSet.h"
 
 void TArrayWCharResizeGrow(TArray<wchar_t>* arr, int32 prevNum);
-void* FMemoryCopy(void* dst, const wchar_t* src, int32 size);
+void* FMemoryCopy(void* dst, const void* src, uint64 size);
 void FStringResize(TArray<wchar_t>* arr, int32 newNum, int32 oldMax);
-void* FMemoryMove(void* dst, const wchar_t* src, uint64 size);
+void* FMemoryMove(void* dst, const void* src, uint64 size);
 void TArrayRaidLogResizeGrow(TArray<FTS_RaidLog>* arr, int32 prevNum);
 void FMemoryFree(void* ptr);
 float Unknown_141e3e440(float a, float b);
@@ -34,38 +35,21 @@ struct FSetElementId
     __forceinline bool IsValidId() const { return Index != -1; }
 };
 
-struct FHashAllocator
+static __forceinline const int32* GetAllocation(const FSetHashBuckets& hash)
 {
-    int32 Inline[2];
-    FSetElementId* Secondary;
-    __forceinline FSetElementId* GetAllocation() const
-    {
-        uint64 data = (uint64)Secondary;
-        return (FSetElementId*)(data | (-(int64)!data & (uint64)Inline));
-    }
-};
+    uint64 data = (uint64)hash.Secondary;
+    return (const int32*)(data | (-(int64)!data & (uint64)&hash.Inline));
 }
-
-struct FIntSet
-{
-    struct FElement { int32 Value; FSetElementId NextId; int32 HashIndex; } * Elements;
-    int32 Num;
-    int32 Max;
-    uint8 AllocationFlags[0x20];
-    int32 FirstFreeIndex;
-    int32 NumFreeIndices;
-    FHashAllocator Hash;
-    int32 HashSize;
-};
+}
 
 int32 Unknown_140489e50(FIntSet* set, int32 key);
 
 static __forceinline FSetElementId FindId(const FIntSet& set, int32 key)
 {
-    if (set.Num - set.NumFreeIndices)
+    if (set.Sparse.Elements.Num - set.Sparse.NumFreeIndices)
     {
-        for (FSetElementId id = set.Hash.GetAllocation()[key & ((int64)set.HashSize - 1)]; id.IsValidId(); id = set.Elements[id.Index].NextId)
-            if (set.Elements[id.Index].Value == key)
+        for (FSetElementId id = GetAllocation(set.Hash)[key & ((int64)set.HashSize - 1)]; id.IsValidId(); id = set.Sparse.Elements.Data[id.Index].NextId)
+            if (set.Sparse.Elements.Data[id.Index].Value == key)
                 return id;
     }
     return FSetElementId(-1);

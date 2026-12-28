@@ -34,7 +34,7 @@ struct FHashAllocator
     }
 };
 
-struct FIntSet
+struct FIntSetView
 {
     struct FElement { int32 Value; int32 NextId; int32 HashIndex; } * Elements;
     int32 Num;
@@ -53,7 +53,7 @@ void TArrayA8ResizeShrink(TArray<FElemA8>* arr);
 int32 Unknown_140489e50(void* set, int32 key);
 int32* Unknown_14045a150(void* set, int32* outId, const int32& value, bool* alreadyInSet);
 
-static __forceinline FSetElementId FindId(const FIntSet& set, int32 key)
+static __forceinline FSetElementId FindId(const FIntSetView& set, int32 key)
 {
     if (set.Num - set.NumFreeIndices != 0)
     {
@@ -66,7 +66,7 @@ static __forceinline FSetElementId FindId(const FIntSet& set, int32 key)
     return FSetElementId(-1);
 }
 
-static __forceinline FSetElementId AddToSet(FIntSet& set, int32 value)
+static __forceinline FSetElementId AddToSet(FIntSetView& set, int32 value)
 {
     FSetElementId id;
     Unknown_14045a150(&set, &id.Index, value, nullptr);
@@ -104,7 +104,7 @@ void ATS_Manager::RemoveConnection(int32 connectionIndex)
                 {
                     if (upgrade.CanUpgradeBeUsedParallel == true)
                     {
-                        FIntSet& set = *(FIntSet*)upgrade.WorkingInConnections_raw;
+                        FIntSetView& set = *(FIntSetView*)upgrade.WorkingInConnections_raw;
                         if (FindId(set, i + 1).IsValidId())
                             Unknown_140489e50(&set, i + 1);
                         if (!FindId(set, i).IsValidId())

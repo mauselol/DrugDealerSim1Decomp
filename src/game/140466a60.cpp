@@ -7,56 +7,11 @@
 // uses: Unknown_140488e30 = 0x140488e30
 // uses: Unknown_14045a650 = 0x14045a650
 #include "core.h"
+#include "types/FTriggeredEffectSet.h"
+#include "types/FSetBitIterator.h"
 #include <intrin.h>
 
-struct FElement
-{
-    void* Key;
-    int32 HashNextId;
-    int32 HashIndex;
-};
-
-struct FBitArray
-{
-    uint32 InlineData[4];
-    uint32* SecondaryData;
-    int32 NumBits;
-    int32 MaxBits;
-};
-
-struct FSparseSet
-{
-    TArray<FElement> Elements;
-    FBitArray AllocationFlags;
-    int32 FirstFreeIndex;
-    int32 NumFreeIndices;
-};
-
-struct FHashAllocator
-{
-    int32 Inline;
-    uint8 unknown_004[0x4];
-    int32* Secondary;
-};
-
-struct FTriggeredEffectSet
-{
-    FSparseSet Elements;
-    FHashAllocator Hash;
-    int32 HashSize;
-};
-
-struct FSetBitIterator
-{
-    int32 WordIndex;
-    uint32 Mask;
-    const FBitArray* Array;
-    uint32 UnvisitedBitMask;
-    int32 CurrentBitIndex;
-    int32 BaseBitIndex;
-};
-
-struct FElementIterator
+struct FTriggeredEffectSetIterator
 {
     const FTriggeredEffectSet* Set;
     FSetBitIterator Bits;
@@ -64,12 +19,12 @@ struct FElementIterator
 
 void FindFirstSetBit(FSetBitIterator* it);
 void ResizeSetElements(void* elements, int32 num);
-void ResizeBitArray(FBitArray* bits, int32 previousMax);
+void ResizeBitArray(FAllocationBits* bits, int32 prevMax);
 struct FSet;                    // any set of pointers
 void Unknown_140488e30(FSet* set);
-void Unknown_14045a650(FTriggeredEffectSet* set, int32* outId, void* const* element, bool* alreadyInSet);
+void Unknown_14045a650(FTriggeredEffectSet* set, int32* outId, ATriggeredDrugEffect* const* element, bool* alreadyInSet);
 
-static inline int32* GetAllocation(FHashAllocator* hash)
+static inline int32* GetAllocation(FSetHashBuckets* hash)
 {
     uint64 inlineMask = 0ull - (hash->Secondary == nullptr);
     return (int32*)((uint64)hash->Secondary | (inlineMask & (uint64)&hash->Inline));
@@ -85,7 +40,7 @@ static inline int32& BucketWide(FTriggeredEffectSet* set, int32 i)
     return GetAllocation(&set->Hash)[i & ((int64)set->HashSize - 1)];
 }
 
-static inline const uint32* BitWords(const FBitArray& flags)
+static inline const uint32* BitWords(const FAllocationBits& flags)
 {
     uint64 inlineMask = 0ull - (flags.SecondaryData == nullptr);
     return (const uint32*)((uint64)flags.SecondaryData | (inlineMask & (uint64)flags.InlineData));
@@ -93,7 +48,7 @@ static inline const uint32* BitWords(const FBitArray& flags)
 
 static inline void SeekSetBit(FSetBitIterator& it)
 {
-    const FBitArray& flags = *it.Array;
+    const FAllocationBits& flags = *it.Array;
     const uint32* words = BitWords(flags);
     int32 num = flags.NumBits;
     int32 lastWord = (num - 1) / 32;
@@ -118,7 +73,7 @@ static inline void SeekSetBit(FSetBitIterator& it)
         it.CurrentBitIndex = num;
 }
 
-static __forceinline FSetBitIterator MakeBitIterator(const FBitArray& flags, int32 start)
+static __forceinline FSetBitIterator MakeBitIterator(const FAllocationBits& flags, int32 start)
 {
     FSetBitIterator it;
     it.WordIndex = start >> 5;
@@ -153,12 +108,12 @@ static inline uint32 GetNumberOfHashBuckets(uint32 num)
 
 static inline void Empty(FTriggeredEffectSet* set, int32 num)
 {
-    set->Elements.Elements.Num = 0;
-    if (set->Elements.Elements.Max != num)
+    set->Sparse.Elements.Num = 0;
+    if (set->Sparse.Elements.Max != num)
         ResizeSetElements(set, num);
-    set->Elements.FirstFreeIndex = -1;
-    set->Elements.NumFreeIndices = 0;
-    FBitArray* bits = &set->Elements.AllocationFlags;
+    set->Sparse.FirstFreeIndex = -1;
+    set->Sparse.NumFreeIndices = 0;
+    FAllocationBits* bits = &set->Sparse.Flags;
     bits->NumBits = 0;
     int32 maxBits = (num + 31) / 32 * 32;
     if (bits->MaxBits != maxBits)
@@ -185,10 +140,10 @@ static inline void Reset(FTriggeredEffectSet* set, int32 num)
     }
 }
 
-static inline FElementIterator MakeElementIterator(const FTriggeredEffectSet* set)
+static inline FTriggeredEffectSetIterator MakeElementIterator(const FTriggeredEffectSet* set)
 {
-    FElementIterator it;
-    it.Bits = MakeBitIterator(set->Elements.AllocationFlags, 0);
+    FTriggeredEffectSetIterator it;
+    it.Bits = MakeBitIterator(set->Sparse.Flags, 0);
     it.Set = set;
     return it;
 }
@@ -197,12 +152,13 @@ FTriggeredEffectSet* sub_140466a60(FTriggeredEffectSet* to, const FTriggeredEffe
 {
     if (to != from)
     {
-        TArray<FElement> elements = from->Elements.Elements; // NOTE: only a copy of the array gives these bytes
-        Reset(to, elements.Num - from->Elements.NumFreeIndices);
-        for (FElementIterator it = MakeElementIterator(from); it.Bits.CurrentBitIndex < it.Bits.Array->NumBits;)
+        TArray<void> elements = from->Sparse.Elements; // NOTE: only a copy of the array gives these bytes
+        Reset(to, elements.Num - from->Sparse.NumFreeIndices);
+        for (FTriggeredEffectSetIterator it = MakeElementIterator(from); it.Bits.CurrentBitIndex < it.Bits.Array->NumBits;)
         {
             int32 id;
-            Unknown_14045a650(to, &id, &it.Set->Elements.Elements.Data[it.Bits.CurrentBitIndex].Key, nullptr);
+            auto data = static_cast<const FTriggeredEffectElement*>(it.Set->Sparse.Elements.Data);
+            Unknown_14045a650(to, &id, &data[it.Bits.CurrentBitIndex].Effect, nullptr);
             it.Bits.UnvisitedBitMask &= ~it.Bits.Mask;
             FindFirstSetBit(&it.Bits);
         }

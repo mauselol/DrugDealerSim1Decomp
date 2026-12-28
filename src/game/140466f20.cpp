@@ -24,22 +24,11 @@ static inline void MoveAllocator(Unknown_140466f20_Allocator& to, Unknown_140466
     from.heapData = 0;
 }
 
-struct FSparseElements
-{
-    TArray<void> Elements;                  // 0x0
-    uint32 InlineFlags[4];                  // 0x10
-    void* SecondaryFlags;                   // 0x20
-    int32 NumBits;                          // 0x28
-    int32 MaxBits;                          // 0x2c
-    int32 FirstFreeIndex;                   // 0x30
-    int32 NumFreeIndices;                   // 0x34
-};
-
 struct Unknown_140466f20_Struct
 {
-    FSparseElements sparse;
+    FSparseElements Sparse;
     Unknown_140466f20_Allocator allocator;  // 0x38
-    int32 num;                              // 0x48
+    int32 HashSize;                        // 0x48
 };
 
 FSparseElements& sub_140467110(FSparseElements& to, FSparseElements& from);
@@ -48,10 +37,10 @@ Unknown_140466f20_Struct* Unknown_140466f20(Unknown_140466f20_Struct* to, Unknow
 {
     if (to != from)
     {
-        sub_140467110(to->sparse, from->sparse);
+        sub_140467110(to->Sparse, from->Sparse);
         MoveAllocator(to->allocator, from->allocator);
-        to->num = from->num;
-        from->num = 0;
+        to->HashSize = from->HashSize;
+        from->HashSize = 0;
     }
     return to;
 }
