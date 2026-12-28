@@ -17,3 +17,4 @@
     void PrepareInstancesForSaveEvent();
     bool IsGridOperational();
     FVector GetPlayerLocation();
+    void InitSystemsActors();
