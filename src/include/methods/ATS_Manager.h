@@ -48,3 +48,4 @@
     void CalcNextIndexBasedOnIndex();
     void SpawnEntranceAndRegister();
     int32 AddNewEntrence(class ATS_TunnelEntrence* const& entranceActor);
+    void PrepareDataForSave();
