@@ -1,6 +1,6 @@
 // address: 0x14045eee0
 // name: ABU_UpgradeLineActor_Constructor
-// attempt: 134 of 168 bytes right, 37 of 41 instructions match
+// attempt: 118 of 168 bytes right, 39 of 41 instructions match
 // uses: Unknown_141174200 = 0x141174200
 // uses: VTable_141fa36d8 = 0x141fa36d8
 // uses: FMemoryFree = 0x1404ec100
@@ -32,6 +32,7 @@ ABU_UpgradeLineActor* ABU_UpgradeLineActor_Constructor(ABU_UpgradeLineActor* sel
     TArray<FBU_ObjectsToDetailsBridge> emptyUpgrades = {};
     TArray<float>& saveSpace = self->SaveSpace;
     TArray<FBU_ObjectsToDetailsBridge>& upgrades = self->UpgradesSettings;
+    self->BuildingUpgradeManagerPtr = 0;
     self->CurrentLevel = 0;
     self->seenMaxLevel = 0;
     self->MaxLevel = 0;
@@ -40,11 +41,10 @@ ABU_UpgradeLineActor* ABU_UpgradeLineActor_Constructor(ABU_UpgradeLineActor* sel
     saveSpace.Max = 0;
     self->MaxLevelAutoAdaptAfterLoad = true;
     self->IsMainUpgradeLine = false;
-    self->BuildingUpgradeManagerPtr = 0;
     upgrades.Data = 0;
+    self->MainLineLevelRequirement = 0;
     upgrades.Num = 0;
     upgrades.Max = 0;
-    self->MainLineLevelRequirement = 0;
     AssignArray(upgrades, emptyUpgrades);
     AssignArray(saveSpace, emptySaveSpace);
     return self;
