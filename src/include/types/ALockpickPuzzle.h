@@ -19,7 +19,9 @@ public:
     float screwDriverAngle;                                     // 0x350
     float maxFailAngle;                                         // 0x354
     float bobbyPinHealth;                                       // 0x358
-    uint8 unknown_35c[0xc];
+    int32 unknown_35c;                                          // 0x35c
+    int32 unknown_360;                                          // 0x360
+    uint8 unknown_364[0x4];
     bool boobyPinBroke;                                         // 0x368
     bool isUnlocked;                                            // 0x369
     bool flag36a;                                               // 0x36a
@@ -45,17 +47,23 @@ public:
     bool flag43e;                                               // 0x43e
     bool flag43f;                                               // 0x43f
     bool flag440;                                               // 0x440
-    uint8 unknown_441[0x7];
+    bool flag441;                                               // 0x441
+    uint8 unknown_442[0x2];                                     // 0x442
+    int32 unknown_444;                                          // 0x444
     float shakeTimer;                                           // 0x448
     float shakeDuration;                                        // 0x44c
     float shakeAmplitude;                                       // 0x450
-    uint8 unknown_454[0xc];
+    int32 unknown_454;                                          // 0x454
+    uint8 unknown_458[0x4];                                     // 0x458
+    int32 unknown_45c;                                          // 0x45c
     float shakeDurationBase;                                    // 0x460
     float shakeAmplitudeBase;                                   // 0x464
     uint8 unknown_468[0x8];
     float unknown_470;                                          // 0x470
     float releaseScrewDriverAngle;                              // 0x474
-    uint8 unknown_478[0x8];
+    float unknown_478;                                          // 0x478
+    bool flag47c;                                               // 0x47c
+    uint8 unknown_47d[0x3];
     int32 extraReleaseCount;                                    // 0x480
     uint8 unknown_484[0x14];
 
@@ -108,3 +116,11 @@ static_assert(offsetof(ALockpickPuzzle, flag36a) == 0x36a, "layout");
 static_assert(offsetof(ALockpickPuzzle, unknown_470) == 0x470, "layout");
 static_assert(offsetof(ALockpickPuzzle, releaseScrewDriverAngle) == 0x474, "layout");
 static_assert(offsetof(ALockpickPuzzle, extraReleaseCount) == 0x480, "layout");
+static_assert(offsetof(ALockpickPuzzle, unknown_35c) == 0x35c, "layout");
+static_assert(offsetof(ALockpickPuzzle, unknown_360) == 0x360, "layout");
+static_assert(offsetof(ALockpickPuzzle, flag441) == 0x441, "layout");
+static_assert(offsetof(ALockpickPuzzle, unknown_444) == 0x444, "layout");
+static_assert(offsetof(ALockpickPuzzle, unknown_458) == 0x458, "layout");
+static_assert(offsetof(ALockpickPuzzle, unknown_45c) == 0x45c, "layout");
+static_assert(offsetof(ALockpickPuzzle, unknown_478) == 0x478, "layout");
+static_assert(offsetof(ALockpickPuzzle, flag47c) == 0x47c, "layout");

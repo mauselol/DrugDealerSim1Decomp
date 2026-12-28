@@ -4,7 +4,8 @@
 
 class ATrainControllerCode {
 public:
-    uint8 unknown_000[0x330];
+    uint8 unknown_000[0x328];
+    class ATrainRealSegment* unknown_328;                       // 0x328 (read as a segment; no known name)
     class ATrainRealSegment* segments[10];                      // 0x330
     class AActor* actorPath;                                    // 0x380
     TSubclassOf<class ATrainRealSegment> leaderBPLeader;        // 0x388
@@ -27,15 +28,19 @@ public:
     uint8 unknown_3ec[0x4f5c];                                  // 0x3ec
     bool isInitialized;                                         // 0x5348, our name: set by initOnWorld
     uint8 unknown_5349[0x7];                                    // 0x5349
-    float forwardEnginePower;                                   // 0x5350
-    float backwardEnginePower;                                  // 0x5354
-    uint8 unknown_5358[0x8];                                    // 0x5358
-    float totalWeigth;                                          // 0x5360
+    float forwardEnginePower;                                   // 0x5350, our name: set by calcSingleSegment
+    float backwardEnginePower;                                  // 0x5354, our name: set by calcSingleSegment
+    uint8 unknown_5358[0x4];                                    // 0x5358
+    bool hasForwardPower;                                       // 0x535c, our name: forwardEnginePower > 1.0
+    bool hasBackwardPower;                                      // 0x535d, our name: backwardEnginePower > 1.0
+    uint8 unknown_535e[0x2];                                    // 0x535e
+    float totalWeigth;                                          // 0x5360, our name: spelled as in calcTotalWeigthAndPower
     uint8 unknown_5364[0xc];                                    // 0x5364
 
 #include "methods/ATrainControllerCode.h"
 };
 
+static_assert(offsetof(ATrainControllerCode, unknown_328) == 0x328, "layout");
 static_assert(offsetof(ATrainControllerCode, segments) == 0x330, "layout");
 static_assert(offsetof(ATrainControllerCode, actorPath) == 0x380, "layout");
 static_assert(offsetof(ATrainControllerCode, leaderBPLeader) == 0x388, "layout");
@@ -56,5 +61,7 @@ static_assert(offsetof(ATrainControllerCode, slopeAngle) == 0x3e8, "layout");
 static_assert(offsetof(ATrainControllerCode, isInitialized) == 0x5348, "layout");
 static_assert(offsetof(ATrainControllerCode, forwardEnginePower) == 0x5350, "layout");
 static_assert(offsetof(ATrainControllerCode, backwardEnginePower) == 0x5354, "layout");
+static_assert(offsetof(ATrainControllerCode, hasForwardPower) == 0x535c, "layout");
+static_assert(offsetof(ATrainControllerCode, hasBackwardPower) == 0x535d, "layout");
 static_assert(offsetof(ATrainControllerCode, totalWeigth) == 0x5360, "layout");
 static_assert(sizeof(ATrainControllerCode) == 0x5370, "layout");
