@@ -60,6 +60,7 @@ struct FElementIterator
 
 void FindFirstSetBit(FSetBitIterator* it);
 
+// Reconstructs Unreal's inline-or-secondary bit storage; the mask picks InlineData when SecondaryData is null.
 static inline const uint32* BitWords(const FBitArray& flags)
 {
     uint64 inlineMask = 0ull - (flags.SecondaryData == nullptr);
@@ -122,6 +123,7 @@ bool AHumanoidActor::IsSubstanceBeingAbsorbed(int32 index, float time)
         FSet* set = reinterpret_cast<FSet*>(inBodySubstances_raw);
         FElementIterator it = MakeElementIterator(set, 0);
         FElementIterator end = MakeElementIterator(set, set->Elements.AllocationFlags.NumBits);
+        // This long end test matches Unreal's element-iterator end comparison.
         for (; it.Bits.CurrentBitIndex != end.Bits.CurrentBitIndex || it.Bits.Array != end.Bits.Array || it.Set != end.Set;)
         {
             UAbsorbedSubstanceComp* substance = it.Set->Elements.Elements.Data[it.Bits.CurrentBitIndex].Value;
