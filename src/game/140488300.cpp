@@ -1,6 +1,5 @@
 // address: 0x140488300
 // name: UCepWeatherComponent::RecoverDataSnapshot
-// attempt: 354 of 591 bytes right, 118 of 152 instructions match
 // uses: UCepWeatherComponent::Unknown_14047e110 = 0x14047e110
 #include "types/UCepWeatherComponent.h"
 #include "types/AWorldTimeAndConditions.h"
@@ -35,12 +34,24 @@ void UCepWeatherComponent::RecoverDataSnapshot()
     while (tomorrow >= yearDaysLen)
         tomorrow -= yearDaysLen;
 
-    UDayConditionsLogger_UE* logger = rootHandler->seasonClouds.Data[today];
-    Unknown_14047e110(logger, rootHandler->seasonClouds.Data[tomorrow], 200, MarkupIndex(logger, (float)hour));
-    logger = rootHandler->seasonRainDetails.Data[today];
-    Unknown_14047e110(logger, rootHandler->seasonRainDetails.Data[tomorrow], 250, MarkupIndex(logger, (float)hour));
-    logger = rootHandler->seasonHeatProfile.Data[today];
-    Unknown_14047e110(logger, rootHandler->seasonHeatProfile.Data[tomorrow], 300, MarkupIndex(logger, (float)hour));
-    logger = rootHandler->seasonClouds.Data[today];
-    Unknown_14047e110(logger, rootHandler->seasonClouds.Data[tomorrow], 350, MarkupIndex(logger, (float)hour));
+    {
+        UDayConditionsLogger_UE* logger = rootHandler->seasonClouds.Data[today];
+        UDayConditionsLogger_UE* next = rootHandler->seasonClouds.Data[tomorrow];
+        Unknown_14047e110(logger, next, 200, MarkupIndex(logger, (float)hour));
+    }
+    {
+        UDayConditionsLogger_UE* logger = rootHandler->seasonRainDetails.Data[today];
+        UDayConditionsLogger_UE* next = rootHandler->seasonRainDetails.Data[tomorrow];
+        Unknown_14047e110(logger, next, 250, MarkupIndex(logger, (float)hour));
+    }
+    {
+        UDayConditionsLogger_UE* logger = rootHandler->seasonHeatProfile.Data[today];
+        UDayConditionsLogger_UE* next = rootHandler->seasonHeatProfile.Data[tomorrow];
+        Unknown_14047e110(logger, next, 300, MarkupIndex(logger, (float)hour));
+    }
+    {
+        UDayConditionsLogger_UE* logger = rootHandler->seasonClouds.Data[today];
+        UDayConditionsLogger_UE* next = rootHandler->seasonClouds.Data[tomorrow];
+        Unknown_14047e110(logger, next, 350, MarkupIndex(logger, (float)hour));
+    }
 }

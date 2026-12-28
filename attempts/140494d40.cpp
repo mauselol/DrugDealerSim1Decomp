@@ -1,6 +1,6 @@
 // address: 0x140494d40
 // name: ATriggeredDrugEffect::ValidatePTRS
-// attempt: 342 of 838 bytes right, 142 of 210 instructions match
+// attempt: 336 of 838 bytes right, 143 of 210 instructions match
 // uses: Unknown_1402396a0 = 0x1402396a0
 // uses: InitActorState = 0x1402e0ad0
 // uses: AdvanceActor = 0x1402e14f0
@@ -23,7 +23,7 @@ struct ClassChain
 };
 struct ActorClass { uint8 unknown[0x88]; ClassChain Chain; };
 struct Actor { void* VTable; int32 Flags, Index; ActorClass* Class; };
-struct Collection { uint8 Type; };
+struct Collection { uint32 Type; };
 struct Level
 {
     uint8 unknown[0xc0];
@@ -86,9 +86,13 @@ static __forceinline bool ActiveLevel(Level* level)
 
 static inline ObjectItem* ObjectAt(int32 index)
 {
-    int32 chunk = index / 65536;
-    int32 offset = index - chunk * 65536;
-    return index < ObjectCount ? &ObjectChunks[chunk][offset] : nullptr;
+    if (index < ObjectCount)
+    {
+        int32 chunk = index / 65536;
+        int32 offset = index - chunk * 65536;
+        return &ObjectChunks[chunk][offset];
+    }
+    return nullptr;
 }
 
 static __forceinline void Next(ActorIterator& it)
