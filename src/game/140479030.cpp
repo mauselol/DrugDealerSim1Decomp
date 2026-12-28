@@ -26,6 +26,7 @@ struct ACharacter
 extern FVector ZeroVector;
 struct ACharacter* GetPlayerCharacter(const void* worldContext, int32 playerIndex);
 
+// As in Unreal: a plain struct of floats on the stack would get a /GS cookie.
 namespace {
 struct FVectorValue
 {
