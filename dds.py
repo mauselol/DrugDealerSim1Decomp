@@ -905,6 +905,12 @@ def open_pr_addresses(funcs):
     return found & set(funcs), None if complete else "could not check all open pull requests"
 
 
+def missing_instructions(text):
+    """How many instructions a saved attempt's '// attempt:' line says are still wrong, or None."""
+    m = re.search(r"^// attempt:.*?(\d+) of (\d+) instructions match", text, re.M)
+    return int(m[2]) - int(m[1]) if m else None
+
+
 def cmd_next(a):
     done = {int(p.stem, 16) for p in solved_files()}
     game = {va: r for va, r in functions().items() if r["kind"] == "game"}
@@ -914,6 +920,20 @@ def cmd_next(a):
     wanted = [va for va, r in game.items() if va not in done and a.min <= int(r["size"]) <= a.max]
     todo = sorted((game[va] for va in wanted if va not in taken), key=lambda r: int(r["size"]))
     skipped = len(wanted) - len(todo)
+    if a.closest:
+        left = {}
+        for r in todo:
+            path = find_attempt(int(r["address"], 16))
+            n = missing_instructions(path.read_text("utf-8-sig")) if path else None
+            if n is not None:
+                left[r["address"]] = n
+        for r in sorted((r for r in todo if r["address"] in left), key=lambda r: left[r["address"]])[:a.count]:
+            print(f"{r['address']}  {r['size']:>5} bytes  {left[r['address']]:>3} instructions off  "
+                  f"{r['name'] or '(no name known)'}")
+        if skipped:
+            print(f"\n{skipped} skipped because they are in open pull requests")
+        print("\nScores are as saved; 'show' measures again. Read one with: python dds.py show ADDR")
+        return
     # A random pick from the easy end, so two people rarely start on the same one.
     pick = sorted(random.sample(todo[:max(60, a.count)], min(a.count, len(todo))), key=lambda r: int(r["size"]))
     for r in pick:
@@ -1266,6 +1286,7 @@ def main():
     s = sub.add_parser("setup"); s.add_argument("--exe"); s.set_defaults(fn=cmd_setup)
     s = sub.add_parser("next"); s.set_defaults(fn=cmd_next)
     s.add_argument("--count", type=int, default=8)
+    s.add_argument("--closest", action="store_true", help="saved attempts with the fewest instructions left")
     s.add_argument("--min", type=int, default=0); s.add_argument("--max", type=int, default=1 << 30)
     s = sub.add_parser("show"); s.add_argument("addr", nargs="+", **addr)
     s.add_argument("--callers", action="store_true"); s.set_defaults(fn=cmd_show)

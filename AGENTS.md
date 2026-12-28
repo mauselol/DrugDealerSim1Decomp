@@ -20,6 +20,7 @@ Windows only. Run them in the project folder. Addresses look like `0x14047d610`.
 |---|---|
 | `python dds.py setup` | Once per PC: finds the game, downloads the compiler, tests both |
 | `python dds.py next --min 30 --max 90` | Suggests functions of that size in bytes that have no file yet |
+| `python dds.py next --closest` | Lists the saved attempts that are nearest to a match |
 | `python dds.py show ADDR` | The game's code for a function, also for engine functions it calls; takes several |
 | `python dds.py show ADDR --callers` | The same, plus the listed functions that refer to it |
 | `python dds.py new ADDR` | Creates `src/game/<address>.cpp` |
