@@ -56,3 +56,4 @@
     void EnableWeatherSystem();
     float GetSunPowerAfterBounced(float angle);
     void PureInit();
+    void ReInitLoggers();
