@@ -72,6 +72,52 @@ void Reset(Sample* obj)
             self.assertLess(result.index("a = 1"), result.index("a = 3"))
             self.assertLess(result.index("Observe"), result.index("b = 4"))
 
+    def test_guard_rejects_dropped_call_and_new_unused_local(self):
+        start = (
+            "static inline int Twice(int x) { return Read(x) + Read(x); }\n"
+            "void f()\n{\n    int a = Twice(1);\n}\n"
+        )
+        allow = permute.guard(start)
+        self.assertTrue(allow(start))
+        self.assertFalse(allow(start.replace("Twice(1)", "1")))
+        self.assertFalse(allow(start.replace("Read(x) + Read(x)", "Read(x)")))
+        self.assertTrue(allow(start.replace("Twice(1)", "Read(1) + Read(1)")))
+        self.assertTrue(allow("void f()\n{\n    int a = Read(1) + Read(1);\n}\n"))
+        self.assertFalse(allow(start.replace("    int a = Twice(1);",
+                                            "    int a = Twice(1);\n    auto spare = self->field;")))
+        self.assertTrue(allow(start.replace("    int a = Twice(1);",
+                                           "    int a = Twice(1);\n    auto spare = self->field;\n    Use(spare);")))
+
+    def test_protected_tokens_only_skip_their_own_code(self):
+        source = """struct Box
+{
+    int32 value;
+    __forceinline const wchar_t* operator*() const { return text; }
+};
+
+void guarded(int32 a, int32 b, int32* out)
+{
+    volatile int32 flag = 0;
+    if (a < b) Work();
+    goto done;
+done:
+    *out = 1;
+}
+
+void clean(int32 a, int32 b)
+{
+    if (a < b) Work();
+}
+"""
+        results = list(variants(source, random.Random(1)))
+        self.assertTrue(results)
+        for _, result in results:
+            self.assertIn("operator*() const { return text; }", result)
+            self.assertIn("volatile int32 flag = 0;", result)
+            self.assertIn("goto done;", result)
+            self.assertIn("done:\n    *out = 1;", result)
+        self.assertTrue(any("if (b > a) Work();" in text for _, text in results))
+
     def test_equal_score_can_lead_to_match(self):
         source = "void example()\n{\n    int a = Read();\n    int b = Read();\n}\n"
         seen = set()
