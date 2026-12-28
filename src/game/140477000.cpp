@@ -1,16 +1,16 @@
 // address: 0x140477000
 // name: UAbsorbedSubstanceComp::GetCurrentConcentration
-// attempt: 295 of 363 bytes right, 73 of 77 instructions match
 // uses: UAbsorbedSubstanceComp::GetDecompositedAmount = 0x140477bf0
 // uses: InverseLerp = 0x140499230
 #include "types/UAbsorbedSubstanceComp.h"
+#include <intrin.h>
 
 float InverseLerp(float from, float to, float value, bool unbound);
 
 static __forceinline float ExcretedAmount(UAbsorbedSubstanceComp* substance, float start, float end, float time)
 {
     if (time < start) return 0.0f;
-    float mass = substance->takenMass;
+    float mass = _mm_cvtss_f32(_mm_load1_ps(&substance->takenMass));
     if (time >= end) return mass;
     float fraction = substance->GetDecompositedAmount(time) / mass;
     float progress;
