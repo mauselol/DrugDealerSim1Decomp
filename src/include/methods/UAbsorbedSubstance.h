@@ -12,3 +12,4 @@
     float GetDecompositedAmunt(float time);
     float GetExcretedAmount(float time);
     void DeepCopyBrainFuncs(class UEB_BrainFunctions* source);
+    void CalcInjection(class AHumanoidActor* actor, float time);
