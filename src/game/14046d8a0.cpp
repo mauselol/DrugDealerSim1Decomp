@@ -1,6 +1,5 @@
 // address: 0x14046d8a0
 // name: AWorldTimeAndConditions::CalcSunRaysAngle
-// attempt: 49 of 754 bytes right, 33 of 161 instructions match
 // uses: ATimeProfile::dayFloatResult = 0x140495e10
 // uses: Lerp = 0x140495e80
 // uses: InverseLerp = 0x140499230
@@ -41,13 +40,15 @@ void AWorldTimeAndConditions::CalcSunRaysAngle()
     if (currentFactors->sunVisibility == true)
     {
         float angle = InlineLerp(0.0f, 360.0f, InlineInverseLerp(-1.0f, 1.0f, currentFactors->sunOrbit)) - 90.0f;
+
+        float blend;
         float orbitAngle = currentFactors->sunOrbitAngle;
         if (timeProfileInstance)
         {
             timeProfileInstance->dayFloatResult();
         }
         float margin = weatherProfileInstance->sunCeremonyDegMargin;
-        float blend;
+
         if (angle < 90.0f)
         {
             if (angle >= 0.0f)
@@ -65,10 +66,12 @@ void AWorldTimeAndConditions::CalcSunRaysAngle()
         }
         else if (angle <= 270.0f)
         {
-            float amount = InlineInverseLerp(90.0f, 180.0f, angle);
+            blend = 1.0f;
+            float amount;
+            amount = InlineInverseLerp(90.0f, 180.0f, angle);
             currentFactors->sunRaysAngle = Lerp(orbitAngle, 0.0f, amount);
             unknown_48c += (int32)amount;
-            blend = 1.0f;
+
         }
         else if (angle < margin + 270.0f)
         {
@@ -79,8 +82,8 @@ void AWorldTimeAndConditions::CalcSunRaysAngle()
         }
         else
         {
-            currentFactors->sunRaysAngle = -90.0f;
             blend = 0.0f;
+            currentFactors->sunRaysAngle = -90.0f;
         }
         unknown_48c++;
         unknown_490 = blend;
