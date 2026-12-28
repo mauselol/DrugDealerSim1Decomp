@@ -12,3 +12,6 @@
     bool IsBobbyPinInUnlockZone();
     void RandomizeShake();
     void BeginPlay();
+    void ActionButtonReleased();
+    void EndTakingDamage();
+    void UnlockedDone();

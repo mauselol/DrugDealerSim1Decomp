@@ -10,7 +10,7 @@ public:
     float ScrewDriverStartAngle;                                // 0x330
     float baseScrewDriverSpeed;                                 // 0x334
     float baseShakeDamageFactor;                                // 0x338
-    uint8 unknown_33c[0x1];
+    bool isTakingDamage;                                        // 0x33c
     bool hasReset;                                              // 0x33d
     uint8 unknown_33e[0x6];
     float targetedBobbyPinAngle;                                // 0x344
@@ -22,7 +22,7 @@ public:
     uint8 unknown_35c[0xc];
     bool boobyPinBroke;                                         // 0x368
     bool isUnlocked;                                            // 0x369
-    uint8 unknown_36a[0x1];
+    bool flag36a;                                               // 0x36a
     bool printLogToOutput;                                      // 0x36b
     uint8 unknown_36c[0x4];
     TArray<float> dfcRangeMin;                                  // 0x370
@@ -52,7 +52,12 @@ public:
     uint8 unknown_454[0xc];
     float shakeDurationBase;                                    // 0x460
     float shakeAmplitudeBase;                                   // 0x464
-    uint8 unknown_468[0x30];
+    uint8 unknown_468[0x8];
+    float unknown_470;                                          // 0x470
+    float releaseScrewDriverAngle;                              // 0x474
+    uint8 unknown_478[0x8];
+    int32 extraReleaseCount;                                    // 0x480
+    uint8 unknown_484[0x14];
 
 #include "methods/ALockpickPuzzle.h"
 };
@@ -98,3 +103,8 @@ static_assert(offsetof(ALockpickPuzzle, shakeAmplitude) == 0x450, "layout");
 static_assert(offsetof(ALockpickPuzzle, shakeDurationBase) == 0x460, "layout");
 static_assert(offsetof(ALockpickPuzzle, shakeAmplitudeBase) == 0x464, "layout");
 static_assert(sizeof(ALockpickPuzzle) == 0x498, "layout");
+static_assert(offsetof(ALockpickPuzzle, isTakingDamage) == 0x33c, "layout");
+static_assert(offsetof(ALockpickPuzzle, flag36a) == 0x36a, "layout");
+static_assert(offsetof(ALockpickPuzzle, unknown_470) == 0x470, "layout");
+static_assert(offsetof(ALockpickPuzzle, releaseScrewDriverAngle) == 0x474, "layout");
+static_assert(offsetof(ALockpickPuzzle, extraReleaseCount) == 0x480, "layout");
