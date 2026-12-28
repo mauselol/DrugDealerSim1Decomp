@@ -3,3 +3,4 @@
     void InitAsMaxClamp();
     void InitAsMinClamp();
     void RestoreFromData(TArray<float>& data, int32 index);
+    void StoreSelfData(TArray<float>& data, int32 offset);
