@@ -57,7 +57,8 @@ public:
     float DEARaidReportStepProgress;                            // 0x5c8
     uint8 unknown_5cc[0x4];
     TArray<FTS_RaidLog> RaidLog;                                // 0x5d0
-    uint8 unknown_5e0[0x18];
+    uint8 unknown_5e0[0x10];
+    double lastRecalcDay;                                       // 0x5f0
     float fRDT;                                                 // 0x5f8
     float TempDigDistancePerc;                                  // 0x5fc
     float LastMoneyTake;                                        // 0x600
@@ -147,3 +148,4 @@ static_assert(offsetof(ATS_Manager, HasCooldownLock) == 0x651, "layout");
 static_assert(offsetof(ATS_Manager, RaidReported) == 0x652, "layout");
 static_assert(offsetof(ATS_Manager, ParallelMethodExecutionTest) == 0x654, "layout");
 static_assert(sizeof(ATS_Manager) == 0x658, "layout");
+static_assert(offsetof(ATS_Manager, lastRecalcDay) == 0x5f0, "layout");
