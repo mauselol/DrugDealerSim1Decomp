@@ -1,6 +1,6 @@
 // address: 0x140465d60
 // name: Unknown_140465d60
-// attempt: 34 of 398 bytes right, 38 of 95 instructions match
+// attempt: 71 of 398 bytes right, 47 of 95 instructions match
 // uses: ResizeSetElements = 0x140246e60
 // uses: ResizeBitArray = 0x140245dd0
 // uses: DestroyEffectSetElements = 0x140465c80
@@ -8,6 +8,15 @@
 // uses: Unknown_1402b1ce0 = 0x1402b1ce0
 // uses: VTable_141fa2348 = 0x141fa2348
 #include "core.h"
+
+namespace
+{
+struct FSetElementId
+{
+    int32 Index;
+    __forceinline FSetElementId() : Index(-1) {}
+};
+}
 
 struct FSetBits
 {
@@ -19,8 +28,13 @@ struct FSetBits
 
 struct FHashAllocation
 {
-    int32 Inline[2];
-    int32* Secondary;
+    FSetElementId Inline[2];
+    FSetElementId* Secondary;
+    __forceinline FSetElementId* GetAllocation() const
+    {
+        const uint64 a = reinterpret_cast<uint64>(Secondary);
+        return reinterpret_cast<FSetElementId*>(a | (-static_cast<int64>(!a) & reinterpret_cast<uint64>(Inline)));
+    }
 };
 
 struct FEffectSet
@@ -33,6 +47,7 @@ struct FEffectSet
     int32 NumFreeIndices;
     FHashAllocation Hash;
     int32 HashSize;
+    __forceinline FSetElementId& GetTypedHash(int32 i) const { return Hash.GetAllocation()[i & (HashSize - 1)]; }
 };
 
 void ResizeSetElements(void* elements, int32 prevNum);
@@ -60,10 +75,6 @@ struct Unknown_140465d60_Object
     FName names_468[2];
 };
 
-static inline int32* HashBuckets(FHashAllocation* hash)
-{
-    return (int32*)((uint64)hash->Secondary | (uint64)(hash->Secondary ? nullptr : hash->Inline));
-}
 static inline void EmptyBits(FSetBits* bits)
 {
     bits->NumBits = 0;
@@ -85,11 +96,13 @@ static inline void EmptySet(FEffectSet* set)
     set->Num = 0;
     if (set->Max != 0)
         ResizeSetElements(set, 0);
-    set->FirstFreeIndex = -1;
-    set->NumFreeIndices = 0;
+    int32& first = set->FirstFreeIndex;
+    int32& count = set->NumFreeIndices;
+    first = -1;
+    count = 0;
     EmptyBits(&set->Flags);
     for (int32 i = 0, count = set->HashSize; i < count; ++i)
-        HashBuckets(&set->Hash)[i & (set->HashSize - 1)] = -1;
+        set->GetTypedHash(i) = FSetElementId();
 }
 
 static inline void FreeList(TArray<uint8>& list)
