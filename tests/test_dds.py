@@ -573,6 +573,36 @@ class Checker(unittest.TestCase):
             text = self.simple() + "\n" + extra + "\nint keep = H(1);\n" * extra.startswith("inline")
             self.assertEqual(self.source(SIMPLE, text + "\n", ci=True), "REFUSED", extra)
 
+    def test_inline_constructor_and_destructor_copies(self):
+        guard = """struct Guard {
+    ABU_UpgradeLineActor* actor;
+    Guard(ABU_UpgradeLineActor* a) : actor(a) {}
+    ~Guard() { actor->ProcessForLevel(actor->CurrentLevel); }
+};
+"""
+        text = (dds.SRC / "game" / f"{CALLS}.cpp").read_text("utf-8")
+        text = text.replace("void ABU", guard + "void ABU").replace(
+            "    ProcessForLevel(CurrentLevel);", "    Guard g(this);")
+        for ci in ([True, False] if GAME else [True]):
+            self.assertEqual(self.source(CALLS, text, ci), "MATCH")
+            self.assertEqual(self.source(CALLS, text.replace("// uses:", "// note:"), ci), "WRONG TARGET")
+            self.assertEqual(self.source(CALLS, text.replace("actor->CurrentLevel", "0"), ci), "DIFFERENT")
+            for member in ("Guard(ABU", "~Guard()"):
+                called = text.replace(member, "__declspec(noinline) " + member)
+                self.assertEqual(self.source(CALLS, called, ci), "REFUSED")
+        if GAME:
+            self.assertEqual(self.source(CALLS, text.replace("0x1404848c0", "0x1404848c1")), "WRONG TARGET")
+        # A /GS handler is fine; the extra buffer and call still change the target.
+        guarded = text.replace("Guard g(this);", "Guard g(this); char buf[64]; extern void Fill(char*); Fill(buf);")
+        self.assertEqual(self.source(CALLS, guarded, ci=True), "DIFFERENT")
+        with mock.patch.object(dds, "FLAGS", dds.FLAGS + ["/EHsc"]):
+            self.assertEqual(self.source(CALLS, text, ci=True), "REFUSED")
+
+    def test_out_of_line_special_members_are_not_inline_copies(self):
+        for member in ("Guard", "~Guard"):
+            extra = f"\nstruct Guard {{ {member}(); }};\nGuard::{member}() {{}}\n"
+            self.assertEqual(self.source(SIMPLE, self.simple() + extra, ci=True), "REFUSED")
+
     def test_helper_that_is_not_inlined(self):
         text = (dds.SRC / "game" / f"{CALLS}.cpp").read_text("utf-8")
         text = text.replace("// uses:", "// note:").replace(

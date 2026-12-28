@@ -59,7 +59,8 @@ The questions behind several of these come from the MIT-licensed
 
 ## TMap and TSet
 
-Write them as Unreal does, inside `namespace { }` (member functions elsewhere are refused by `check`).
+Write them as Unreal does, inside `namespace { }`. Outside it, `check` allows unused copies
+of inline constructors and destructors, but still refuses other extra public methods.
 
 ```cpp
 struct FSetElementId
