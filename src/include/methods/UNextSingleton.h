@@ -15,3 +15,4 @@
     void TestCallFunction();
     bool NPCSystemOperational();
     void PrepareInstancesForSaveEvent();
+    bool IsGridOperational();

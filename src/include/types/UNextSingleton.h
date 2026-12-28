@@ -11,7 +11,8 @@ public:
     bool SAEOperational;                                        // 0x038
     uint8 unknown_039[0x27];
     void* loadCachePtr;                                         // 0x060
-    uint8 unknown_068[0x28];
+    bool gridReady;                                             // 0x068
+    uint8 unknown_069[0x27];
     int32 loadState_090;                                        // 0x090
     uint8 unknown_094[0x14];
     bool loadFlag_0a8;                                          // 0x0a8
@@ -52,6 +53,7 @@ static_assert(offsetof(UNextSingleton, nativeTimeRecover) == 0x28, "layout");
 static_assert(offsetof(UNextSingleton, SAE) == 0x30, "layout");
 static_assert(offsetof(UNextSingleton, SAEOperational) == 0x38, "layout");
 static_assert(offsetof(UNextSingleton, loadCachePtr) == 0x60, "layout");
+static_assert(offsetof(UNextSingleton, gridReady) == 0x68, "layout");
 static_assert(offsetof(UNextSingleton, loadState_090) == 0x90, "layout");
 static_assert(offsetof(UNextSingleton, loadFlag_0a8) == 0xa8, "layout");
 static_assert(offsetof(UNextSingleton, loadFlag_0aa) == 0xaa, "layout");
