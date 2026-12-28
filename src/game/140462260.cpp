@@ -1,6 +1,5 @@
 // address: 0x140462260
 // name: Unknown_140462260
-// attempt: 1236 of 1420 bytes right, 253 of 261 instructions match
 // uses: ResizeBitArray = 0x140245dd0
 // uses: ResizeSetElements = 0x140246e60
 // uses: sub_140467110 = 0x140467110
@@ -76,7 +75,7 @@ static inline void MoveAllocator(Unknown_140466f20_Allocator& to, Unknown_140466
     from.heapData = nullptr;
 }
 
-static inline void InitStorage(FSparseElements& set)
+static inline void InitStorageFirst(FSparseElements& set)
 {
     auto& elements = set.Elements;
     elements.Data = nullptr;
@@ -86,6 +85,11 @@ static inline void InitStorage(FSparseElements& set)
     flags.Secondary = nullptr;
     flags.NumBits = 0;
     flags.MaxBits = 0;
+}
+
+static inline void InitStorage(FSparseElements& set)
+{
+    InitStorageFirst(set);
     set.FirstFreeIndex = -1;
     set.NumFreeIndices = 0;
 }
@@ -141,6 +145,11 @@ static inline void ClearSlots(ATriggeredDrugEffect* effect)
     ((uint64*)effect->unknown_3c0)[4] = 0;
 }
 
+// Stores through raw storage stay where they are written; the compiler moves
+// the same stores when they go through the typed fields (see 140461fd0).
+template <class T>
+static inline T& At(void* self, int32 offset) { return *(T*)((uint8*)self + offset); }
+
 // The eleven derived constructors and all five trigger component slots identify the base.
 void* Unknown_140462260(void* obj)
 {
@@ -162,9 +171,13 @@ void* Unknown_140462260(void* obj)
     effect->isNPCEffect = false;
     effect->bp_InnerIndex = 0;
     auto& blockList = *(Unknown_140466f20_Struct*)effect->StartBlockList_raw;
-    InitSet(blockList);
-    effect->StartCount = 0;
-    effect->LastTriggeredTime = 0;
+    InitStorageFirst(blockList.Sparse);
+    At<int32>(&blockList.Sparse.FirstFreeIndex, 0) = -1;
+    At<int32>(&blockList.Sparse.NumFreeIndices, 0) = 0;
+    At<void*>(&blockList.allocator.heapData, 0) = nullptr;
+    At<int32>(&blockList.HashSize, 0) = 0;
+    // StartCount and LastTriggeredTime are both zero: one qword store in the game.
+    At<uint64>(&effect->StartCount, 0) = 0;
     effect->LastTriggeredEndTime = 0;
     effect->isWorking = false;
     // The private fields between rootHandler and ETA have no reflected names.
@@ -189,7 +202,7 @@ void* Unknown_140462260(void* obj)
     effect->HBC_circulatory = false;
     effect->HBC_respiratory = false;
     effect->HBC_heart = false;
-    effect->BodyHealthTriggerValues = nullptr;
+    At<void*>(&effect->BodyHealthTriggerValues, 0) = nullptr;
     effect->Spirit_IsTriggering = false;
     effect->Spirit_CanTriggerAlone = false;
     effect->Spirit_ActivateWhenAll = true;
@@ -200,7 +213,7 @@ void* Unknown_140462260(void* obj)
     effect->SC_Happy = false;
     effect->SC_Calm = false;
     effect->SC_Enraged = false;
-    effect->SpiritTriggerValues = nullptr;
+    At<void*>(&effect->SpiritTriggerValues, 0) = nullptr;
     effect->Per_IsTriggering = false;
     effect->Per_CanTriggerAlone = false;
     effect->Per_ActivateWhenAll = false;
@@ -226,7 +239,7 @@ void* Unknown_140462260(void* obj)
     effect->PRC_Alkaloid = false;
     effect->PRC_Diamorfina = false;
     effect->PRC_Piperydyna = false;
-    effect->PerceptionTriggerValues = nullptr;
+    At<void*>(&effect->PerceptionTriggerValues, 0) = nullptr;
     effect->BFuncs_IsTriggering = false;
     effect->BFuncs_CanTriggerAlone = false;
     effect->BFuncs_ActivateWhenAll = true;
@@ -235,7 +248,7 @@ void* Unknown_140462260(void* obj)
     effect->BFC_Navigation = false;
     effect->BFC_Observation = false;
     effect->BFC_Communication = false;
-    effect->BrainFuncsTriggerValues = nullptr;
+    At<void*>(&effect->BrainFuncsTriggerValues, 0) = nullptr;
     effect->Phys_IsTriggering = false;
     effect->Phys_CanTriggerAlone = false;
     effect->Phys_ActivateWhenAll = true;
@@ -245,7 +258,7 @@ void* Unknown_140462260(void* obj)
     effect->PHC_MovementCoordination = false;
     effect->PHC_IrisDisfunction = false;
     effect->PHC_Seizures = false;
-    effect->PhysicalTriggerValues = nullptr;
+    At<void*>(&effect->PhysicalTriggerValues, 0) = nullptr;
     effect->tickTime = 0;
     effect->framesPassed = 0;
     effect->nonCalcFramesCount = 0;
@@ -329,10 +342,11 @@ void* Unknown_140462260(void* obj)
     physical.Seizures = 0;
 
     ResetSet(blockList);
+    float lastTriggeredEndTime = -1.1f * effect->cooldownTime;
     effect->hasTriggered = false;
     effect->LastTriggeredTime = 0;
-    effect->LastTriggeredEndTime = -1.1f * effect->cooldownTime;
     effect->isWorking = false;
+    effect->LastTriggeredEndTime = lastTriggeredEndTime;
     effect->TakeTriggered = false;
     effect->AddictionTriggered = false;
     effect->ToleranceTriggered = false;
