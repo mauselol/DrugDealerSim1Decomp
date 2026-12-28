@@ -1,6 +1,6 @@
 // address: 0x14046d510
 // name: AWorldTimeAndConditions::CalcSunPhysics
-// attempt: 106 of 912 bytes right, 71 of 192 instructions match
+// attempt: 458 of 912 bytes right, 138 of 192 instructions match
 // uses: AWorldTimeAndConditions::GetCurrentFloatHour = 0x1404771c0
 // uses: AWorldTimeAndConditions::GetCurrentCloudsLevel = 0x140476d00
 // uses: AWorldTimeAndConditions::GetSunLigthPower = 0x140479b30
@@ -26,11 +26,36 @@ static __forceinline float TimeFraction(float from, float to, float input)
     return (input - from) / (to - from);
 }
 
+static __forceinline float BouncedSunPower(float angle)
+{
+    float direct = 0.0f;
+    float reflected = 0.0f;
+    if (angle <= 0.0f)
+    {
+        reflected = 0.0f;
+        direct = 0.0f;
+    }
+    else
+    {
+        if (angle >= 1.0f / 0.016f)
+            direct = 1.0f;
+        else
+            direct = angle * 0.016f;
+        if (angle >= 90.0f)
+            reflected = 0.5f;
+        else
+            reflected = angle * (1.0f / 180.0f);
+    }
+    return reflected + direct;
+}
+
 static __forceinline void ShadowSettings(AWorldTimeAndConditions* self, bool& sunShadows, bool& moonShadows)
 {
-    float sunTime = EvalTimeCurve(self->GetCurrentFloatHour(), 0.0f, 24.0f, self->shadowCurveTimes, self->shadowCurveValues, 5);
+    float hour = self->GetCurrentFloatHour();
+    const float* values = self->shadowCurveValues;
+    float sunTime = EvalTimeCurve(hour, 0.0f, 24.0f, self->shadowCurveTimes, values, 5);
     sunShadows = sunTime >= self->sunrise_UltraSkyTime && !(sunTime > self->sunset_UltraSkyTime);
-    float moonTime = EvalTimeCurve(self->GetCurrentFloatHour(), 0.0f, 24.0f, self->shadowCurveTimes, self->shadowCurveValues, 5);
+    float moonTime = EvalTimeCurve(self->GetCurrentFloatHour(), 0.0f, 24.0f, self->shadowCurveTimes, values, 5);
     moonShadows = !(moonTime > 400.0f) || moonTime >= 2000.0f;
 }
 
@@ -70,7 +95,9 @@ void AWorldTimeAndConditions::CalcSunPhysics()
                     }
                     else
                     {
-                        float distance = offset >= 0.0f ? offset : -offset;
+                        float distance = offset;
+                        if (offset < 0.0f)
+                            distance = -offset;
                         currentFactors->atmosphereSunReflections = Lerp(1.0f, 2.0f, 1.0f - 2.0f * distance);
                         currentFactors->sunPower = 0.0f;
                     }
@@ -78,15 +105,15 @@ void AWorldTimeAndConditions::CalcSunPhysics()
                 else
                 {
                     currentFactors->atmosphereSunReflections = 1.0f;
-                    float low = angle < 62.5f ? angle * (1.0f / 62.5f) : 1.0f;
-                    float high = angle >= 90.0f ? 0.5f : angle * (1.0f / 180.0f);
+                    float bounced = BouncedSunPower(angle);
                     float scale = currentFactors->sunOrbitDistance;
-                    currentFactors->sunPower = (high + low) * scale * (scale * scale);
+                    currentFactors->sunPower = bounced * scale * (scale * scale);
                 }
 
                 UWTACFactorsComponent* factors = currentFactors;
                 float power = GetSunLigthPower();
-                float light = factors->atmosphereSunReflections * 200.0f + power * factors->sunPower;
+                float sunLight = power * factors->sunPower;
+                float light = factors->atmosphereSunReflections * 200.0f + sunLight;
                 factors->brightnessLevel = Lerp(0.0f, 1.0f, TimeFraction(0.0f, 100000.0f, light));
             }
         }

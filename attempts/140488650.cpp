@@ -1,6 +1,6 @@
 // address: 0x140488650
 // name: ATS_Manager::RegisterNewEntrance
-// attempt: 114 of 282 bytes right, 36 of 67 instructions match
+// attempt: 275 of 282 bytes right, 60 of 67 instructions match
 // uses: ATS_Manager::RegisterOnLoadTunnel = 0x140488770
 // uses: FNameToString = 0x1405cb260
 // uses: FCrcStrihash = 0x14023a210
@@ -9,9 +9,14 @@
 #include "types/ATS_Manager.h"
 #include "types/ATS_TunnelEntrence.h"
 
+namespace
+{
 struct FSetElementId
 {
     int32 Index;
+    __forceinline FSetElementId() {}
+    __forceinline FSetElementId(int32 i) : Index(i) {}
+    __forceinline bool IsValidId() const { return Index != -1; }
 };
 
 struct FStringIntMapElement
@@ -27,18 +32,23 @@ struct FHashBuckets
 {
     int32 Inline[2];
     int32* Secondary;
+    __forceinline const int32* GetAllocation() const
+    {
+        uint64 a = (uint64)Secondary;
+        return (const int32*)(a | (-(int64)!a & (uint64)Inline));
+    }
 };
 
 // The part of TMap<FString, int32> that a lookup reads.
 struct FStringIntMap
 {
-    FStringIntMapElement* Elements;
-    int32 Num;
-    uint8 unknown_00c[0x28];
+    TArray<FStringIntMapElement> Elements;
+    uint8 unknown_010[0x24];
     int32 NumFreeIndices;
     FHashBuckets Hash;
     int32 HashSize;
 };
+}
 
 void FNameToString(const FName* name, FString* outString);
 int32 FCrcStrihash(const wchar_t* text);
@@ -50,28 +60,22 @@ static inline const wchar_t* Chars(const FString& text)
     return text.Text.Num ? text.Text.Data : L"";
 }
 
-static inline const int32* GetBuckets(const FHashBuckets& hash)
+static inline FSetElementId FindId(FStringIntMap& map, const FString& key)
 {
-    return hash.Secondary ? hash.Secondary : hash.Inline;
-}
-
-static inline int32 FirstId(const FStringIntMap& map, int32 hash)
-{
-    size_t mask = map.HashSize - 1;
-    return GetBuckets(map.Hash)[hash & mask];
-}
-
-static inline FSetElementId FindId(const FStringIntMap& map, const FString& key)
-{
-    if (map.Num - map.NumFreeIndices != 0)
+    if (map.Elements.Num - map.NumFreeIndices)
     {
-        for (int32 id = FirstId(map, FCrcStrihash(Chars(key))); id != -1; id = map.Elements[id].HashNextId)
+        int32 h = FCrcStrihash(Chars(key));
+        int32 bucket = h & (map.HashSize - 1);
+        for (FSetElementId id = map.Hash.GetAllocation()[bucket]; id.IsValidId(); id = map.Elements.Data[id.Index].HashNextId)
         {
-            if (FStringStricmp(Chars(map.Elements[id].Key), Chars(key)) == 0)
-                return FSetElementId{ id };
+            const FString& elemKey = map.Elements.Data[id.Index].Key;
+            const wchar_t* b = Chars(key);
+            const wchar_t* a = elemKey.Text.Num ? elemKey.Text.Data : L"";
+            if (FStringStricmp(a, b) == 0)
+                return id;
         }
     }
-    return FSetElementId{ -1 };
+    return FSetElementId(-1);
 }
 
 bool ATS_Manager::RegisterNewEntrance(class ATS_TunnelEntrence* entranceActor)
@@ -82,7 +86,7 @@ bool ATS_Manager::RegisterNewEntrance(class ATS_TunnelEntrence* entranceActor)
     FName name = actor->namePrivate;
     FString nameStr;
     FNameToString(&name, &nameStr);
-    bool result = FindId(*(const FStringIntMap*)EntDataIndex_raw, nameStr).Index != -1;
+    bool result = FindId(*(FStringIntMap*)EntDataIndex_raw, nameStr).IsValidId();
     if (nameStr.Text.Data)
         FMemoryFree(nameStr.Text.Data);
     return result;
