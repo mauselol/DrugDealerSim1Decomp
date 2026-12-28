@@ -49,3 +49,5 @@
     void EndRain();
     float GetAnyTimeCloudsLevel(int32 index, float hour);
     float GetCurrentTimeForUltraSky();
+    float GetCurrentMoonPhase();
+    bool GetCurrentMoonShadows();

@@ -13,3 +13,4 @@
     int32 ReserveAndGetNextActorIndex();
     void GlobalRaidStart(int32 entranceIndex, int32 raidLevel, float raidTime);
     void StartDEARaid(int32 entranceIndex, int32 seekDeep, float raidTime);
+    int32 FindConnectionIndex(int32 indexA, int32 indexB);
