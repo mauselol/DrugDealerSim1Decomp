@@ -32,3 +32,4 @@
     void RegisterOnLoadTunnel(class ATS_TunnelEntrence* const& entranceActor);
     void PrintEntData();
     bool HasEntrenceRegistered(FString name);
+    FTS_ConnectionWorkUpgrade& GetUpgradeDataReferenced(int32 upgradeIndex);
