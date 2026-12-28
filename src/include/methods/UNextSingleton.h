@@ -13,3 +13,4 @@
     bool OptSystemOperational();
     void WTACRecover();
     void TestCallFunction();
+    bool IsGridOperational();

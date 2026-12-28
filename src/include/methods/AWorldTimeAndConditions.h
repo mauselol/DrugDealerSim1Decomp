@@ -29,6 +29,7 @@
     float GetCurrentSunDistance();
     void EndFog();
     bool GetCurrentSunShadows();
+    float GetCurrentTimeForUltraSky();
     void AddTime(float hours, float minutes);
     float GetRainValue();
     float ApplyEarlyNiceWeather(float normalValue, float earlyValue);
