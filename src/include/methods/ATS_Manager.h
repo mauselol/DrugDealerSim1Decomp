@@ -37,3 +37,5 @@
     FString GetEntranceName(int32 entranceIndex);
     void Unknown_140492880(float deltaTime);
     void CreateUpgradesIndex();
+    void RecalcTunnelsRates();
+    int32 CreateNewConnection(int32 indexA, int32 indexB);

@@ -1,0 +1,132 @@
+// address: 0x140471650
+// name: ATS_Manager::CreateNewConnection
+// attempt: 230 of 646 bytes right, 87 of 164 instructions match
+// Returns the connection between two entrances, adding one if there is none yet.
+// uses: ATS_Manager::ValidateActorIndex = 0x140493dd0
+// uses: ATS_Manager::TranslateActorToDataIndex = 0x140493300
+// uses: ATS_Manager::GetCurrentGameTime = 0x1404772a0
+// uses: ATS_Manager::RecalcTunnelsRates = 0x140487d50
+// uses: FStringCopyConstruct = 0x14024f5d0
+// uses: TArray168ResizeGrow = 0x14048b960
+// uses: CopyConnectionData = 0x140463690
+// uses: FMemoryFree = 0x1404ec100
+#include "types/ATS_Manager.h"
+
+extern "C" float sqrtf(float x);
+
+void FStringCopyConstruct(FString* dest, const FString& source);
+void TArray168ResizeGrow(void* arr, int32 prevNum);
+FTS_ConnectionData* CopyConnectionData(FTS_ConnectionData* dst, const FTS_ConnectionData* src);
+void FMemoryFree(void* ptr);
+
+struct FEntranceCopy
+{
+    double xy;
+    float z;
+    FString name;
+};
+
+static inline void CopyEntrance(FEntranceCopy& to, const FTS_EntrenceData& from)
+{
+    to.xy = *(const double*)&from.EntrenaceLoc;
+    to.z = from.EntrenaceLoc.Z;
+    FStringCopyConstruct(&to.name, from.EntrenceName);
+}
+
+static inline void InitConnection(FTS_ConnectionData& conn)
+{
+    conn.ConnectionIndex = 0;
+    conn.DugDistance = 0.0f;
+    conn.MoneyForDig = 0.0f;
+    conn.MoneySpend = 0.0f;
+    conn.CurrentDigSpeedPerHour = 0.0f;
+    conn.CurrentHourCost = 0.0f;
+    conn.CurrentMeterCost = 0.0f;
+    conn.CurrentWorkersWalkSpeed = 0.0f;
+    conn.CurrentWorkDigTime = 0.0f;
+    conn.CurrentDEASeekSpeedFactor = 0.0f;
+    conn.CurrentWorkersEffieciency = 0.0f;
+    conn.PayLog.Data = 0;
+    conn.PayLog.Num = 0;
+    conn.PayLog.Max = 0;
+    conn.UpgradesLog.Data = 0;
+    conn.UpgradesLog.Num = 0;
+    conn.UpgradesLog.Max = 0;
+    conn.Done = false;
+    conn.RaidedCount = 0;
+    conn.LastReportedProgress = 0.0f;
+    conn.LastReportedRaidProgress = 0.0f;
+    conn.BeeingRaided = false;
+    conn.RaidedDistance = 0.0f;
+    conn.RaidedPerc = 0.0f;
+    conn.RaidedEntranceA = false;
+    conn.RaidedEntranceB = false;
+    conn.RaidTime = 0.0f;
+    conn.DoubleRaidTime = 0.0f;
+    conn.DoubleRaidProgress = 0.0f;
+    conn.EndRaidTime = 0.0f;
+    conn.RaidChainIndex = 0;
+    conn.OldConnectionIndex = -1;
+}
+
+static inline float Distance(const FVector& a, const FVector& b)
+{
+    float x = b.X - a.X;
+    float y = b.Y - a.Y;
+    float z = b.Z - a.Z;
+    return sqrtf(x * x + y * y + z * z);
+}
+
+int32 ATS_Manager::CreateNewConnection(int32 indexA, int32 indexB)
+{
+    int32 index = -1;
+    if (EntConnections.Num >= 1)
+    {
+        for (const FTS_ConnectionData& found : EntConnections)
+        {
+            if ((found.EntIndexA == indexA && found.EntIndexB == indexB) ||
+                (found.EntIndexB == indexA && found.EntIndexA == indexB))
+            {
+                index = found.ConnectionIndex;
+                break;
+            }
+        }
+    }
+    if (index >= 0)
+        return index;
+    bool validA = ValidateActorIndex(indexA);
+    bool validB = ValidateActorIndex(indexB);
+    if (validA == true && validB == true)
+    {
+        int32 dataA = TranslateActorToDataIndex(indexA);
+        int32 dataB = TranslateActorToDataIndex(indexB);
+        FEntranceCopy entranceA;
+        CopyEntrance(entranceA, EntrencesData.Data[dataA]);
+        FEntranceCopy entranceB;
+        CopyEntrance(entranceB, EntrencesData.Data[dataB]);
+        FTS_ConnectionData conn;
+        InitConnection(conn);
+        conn.CreationTime = GetCurrentGameTime();
+        conn.BaseWorkersCount = BaseStartWorkers;
+        conn.EntIndexA = indexA;
+        conn.EntIndexB = indexB;
+        conn.TotalDistance = Distance(*(const FVector*)&entranceA, *(const FVector*)&entranceB);
+
+        index = EntConnections.Num++;
+        if (EntConnections.Num > EntConnections.Max)
+            TArray168ResizeGrow(&EntConnections, index);
+        CopyConnectionData(&EntConnections.Data[index], &conn);
+        EntConnections.Data[index].ConnectionIndex = index;
+        RecalcTunnelsRates();
+
+        if (conn.UpgradesLog.Data)
+            FMemoryFree(conn.UpgradesLog.Data);
+        if (conn.PayLog.Data)
+            FMemoryFree(conn.PayLog.Data);
+        if (entranceB.name.Text.Data)
+            FMemoryFree(entranceB.name.Text.Data);
+        if (entranceA.name.Text.Data)
+            FMemoryFree(entranceA.name.Text.Data);
+    }
+    return index;
+}
