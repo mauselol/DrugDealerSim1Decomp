@@ -35,3 +35,4 @@
     FTS_ConnectionWorkUpgrade& GetUpgradeDataReferenced(int32 upgradeIndex);
     int32 GetEntrenceInnerIndex(FString name);
     FString GetEntranceName(int32 entranceIndex);
+    void Unknown_140492880(float deltaTime);
