@@ -11,3 +11,4 @@
     bool HasAllUpgrades();
     float NextUpgradePrice();
     bool UpgradeToLevel(int32 level);
+    int32 GetMaxUpgradeLevel();
