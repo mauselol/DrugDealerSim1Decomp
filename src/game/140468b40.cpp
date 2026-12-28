@@ -26,8 +26,8 @@ int32 ATS_Manager::AddMoneyToConnection(int32 connectionIndex, float amount)
         LastDugDistance = connection.DugDistance;
         LastMoneyTake = time;
         LastMoneyAmount = connection.MoneyForDig;
-        // NOTE: reading the result through a reference makes the compiler place the
-        // return copy after the Last* stores, as the game does.
+        // REVISIT: the extra reference below only steers the compiler's order to match; a developer would
+        // likely just "return index;". Look for a natural form once more of the project is understood.
         const int32& result = index;
         return result;
     }
