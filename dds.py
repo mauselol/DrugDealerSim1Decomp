@@ -9,6 +9,7 @@
   python dds.py save ADDR        keep an unfinished file in attempts/ for the next solver
   python dds.py class NAME       list the functions of a class
   python dds.py field OFFSET     which classes have a known field there
+  python dds.py quality [ADDR]   list names and casts that still need work (advice only)
   python dds.py verify           re-check every solved function
   python dds.py verify --ci      the same without the game (checks code bytes only)
 """
@@ -1100,6 +1101,81 @@ def cmd_field(a):
         print("only unknown_ bytes there: " + (", ".join(blank) if len(blank) <= 8 else f"{len(blank)} classes"))
 
 
+# ---------------------------------------------------------------- code quality (advice only, never a failure)
+
+# Names that only say where something is, not what it is.
+OPEN_NAME = re.compile(
+    r"\b(?:[Uu]nknown_\w+|\w*RenameMe\w*|FElem\d+|some[A-Z]\w*"
+    r"|\w+_14[0-9a-f]{7}"                                       # after an address
+    r"|[a-z]\w*?_(?=[a-f]*\d)[0-9a-f]{3}"                       # loadFlag_0a8
+    r"|(?:[Ff]lag|[Ff]ield|[Bb]yte|[Dd]?[Ww]ord|[Qq]word|unk|var)_?(?=[a-fA-F]*\d)[0-9a-fA-F]{2,4})\b")
+QUALITY = [
+    ("raw offset", re.compile(
+        r"\(\s*(?:const\s+)?(?:u?int8|char|BYTE)\s*\*\s*\)\s*[\w.>-]+\s*[+-]\s*(?:0x[0-9a-fA-F]+|\d+)"
+        r"|\(\s*(?:const\s+)?\w+\s*\*+\s*\)\s*\(\s*(?:\(\s*\w+\s*\)\s*)?[\w.>-]+\s*[+-]\s*0x[0-9a-fA-F]+\s*\)")),
+    ("type pun", re.compile(r"\*\s*\(\s*(?:const\s+)?\w+\s*\*+\s*\)\s*&\s*[\w.>-]+")),
+]
+PROTOTYPE = re.compile(r'^(?:extern\s+""\s+)?(?:__declspec\(\w+\)\s+)?(?!return\b)[A-Za-z_][\w:<>]*[\w:<>\s*&]*?'
+                       r"\b(\w+)\(([^;{}()]*)\);", re.M)
+
+
+def signature(params):
+    """The parameter types of a prototype. The return type is left out: callers may name the class they get back."""
+    types = [re.sub(r"(?<=[\w>*&\s])\b[A-Za-z_]\w*$", "", p.strip()) for p in params.split(",")]
+    return tuple(re.sub(r"\b(class|struct)\b|\s", "", t) for t in types)
+
+
+def quality_findings(src):
+    """[(path, line, kind, text)] for the solved files and class headers under src."""
+    code = {}
+    for f in sorted(src.glob("game/*.cpp")) + sorted(src.glob("include/types/*.h")):
+        text = f.read_text("utf-8-sig", errors="replace")
+        # Comments and strings are blanked, but their line breaks stay so that line numbers hold.
+        code["src/" + f.relative_to(src).as_posix()] = TOKEN.sub(
+            lambda m: " " + "\n" * m[0].count("\n") if m["comment"] else '""' if m["text"] else m[0], text)
+    # A 'some...' field in a class header is the game's own name, not a placeholder of ours.
+    real = {n for path, text in code.items() if path.endswith(".h")
+            for n in re.findall(r"\b(some[A-Z]\w*)\s*[;\[]", text)}
+    out, declared = [], {}
+    for path, text in code.items():
+        seen = set()
+        for number, line in enumerate(text.split("\n"), 1):
+            if line.lstrip().startswith("static_assert"):
+                continue
+            line = re.sub(r"\buint8\s+unknown_\w+\s*\[\w+\]", "", line)  # bytes nobody has named are fine
+            for m in OPEN_NAME.finditer(line):
+                if m[0] not in seen and m[0] not in real:
+                    seen.add(m[0])
+                    out.append((path, number, "open name", m[0]))
+            out += [(path, number, kind, m[0]) for kind, pattern in QUALITY for m in pattern.finditer(line)]
+        for m in PROTOTYPE.finditer(text):
+            declared.setdefault(m[1], []).append((signature(m[2]), path, text.count("\n", 0, m.start()) + 1))
+    for name, places in declared.items():
+        kinds = [p[0] for p in places]
+        most = max(map(kinds.count, kinds))
+        usual = {k for k in kinds if kinds.count(k) == most}
+        if len(set(kinds)) > 1:
+            out += [(path, number, "declared two ways", name) for kind, path, number in places
+                    if len(usual) > 1 or kind not in usual]
+    return sorted(out)
+
+
+def cmd_quality(a):
+    found = quality_findings(SRC)
+    if a.addr is not None:
+        path = f"src/game/{a.addr:x}.cpp"
+        if not (SRC.parent / path).is_file():
+            die(f"no {path}")
+        found = [f for f in found if f[0] == path]
+    totals = {}
+    for path, number, kind, text in found:
+        totals[kind] = totals.get(kind, 0) + 1
+        print(f"{path}:{number}: {kind}: {text}")
+    summary = ", ".join(f"{n} {kind}" for kind, n in sorted(totals.items()))
+    print(f"{len(found)} warnings in {len({f[0] for f in found})} files" + (f" ({summary})" if summary else "")
+          + ". Advice only: see 'Code quality' in AGENTS.md")
+
+
 def main():
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")
@@ -1117,6 +1193,7 @@ def main():
     s = sub.add_parser("save"); s.add_argument("addr", **addr); s.set_defaults(fn=cmd_save)
     s = sub.add_parser("verify"); s.add_argument("--ci", action="store_true"); s.set_defaults(fn=cmd_verify)
     s = sub.add_parser("class"); s.add_argument("name"); s.set_defaults(fn=cmd_class)
+    s = sub.add_parser("quality"); s.add_argument("addr", nargs="?", **addr); s.set_defaults(fn=cmd_quality)
     s = sub.add_parser("field"); s.add_argument("offset", **addr); s.set_defaults(fn=cmd_field)
     a = p.parse_args()
     return a.fn(a) or 0

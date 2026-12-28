@@ -746,7 +746,7 @@ class Checker(unittest.TestCase):
             git("commit", "-qm", "base")
             git("switch", "-qc", "pr")
             header.write_bytes(b"    uint8 unknown_000[0x4];\n// \0\n")
-            solved.write_bytes(b"int b;\n")
+            solved.write_bytes(b"int flag43c;\n")
             git("commit", "-qam", "pr")
             git("switch", "-q", "main")
             out = io.StringIO()
@@ -756,6 +756,7 @@ class Checker(unittest.TestCase):
                 self.assertEqual(review_pr.main("pr"), 1)
         self.assertIn("changes something already known: int known;", out.getvalue())
         self.assertIn("src/game/1.cpp: changes a solved file", out.getvalue())
+        self.assertIn("WARNING src/game/1.cpp:1: open name: flag43c", out.getvalue())
 
     def test_file_must_name_its_function(self):
         self.assertEqual(self.check(SIMPLE, ("GetValuesLength\n", "Other\n"), ci=True), "BAD FILE")
@@ -1050,6 +1051,55 @@ class Attempts(unittest.TestCase):
             self.put(self.mine, self.solved)
 
         merged(solve)
+
+
+class Quality(unittest.TestCase):
+    def found(self, **files):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "src"
+            (src / "game").mkdir(parents=True)
+            (src / "include" / "types").mkdir(parents=True)
+            for name, text in files.items():
+                path = src / ("include/types/A.h" if name == "header" else f"game/{name}.cpp")
+                path.write_text(text, "utf-8")
+            return [(f[0].rsplit("/", 1)[1], f[2], f[3]) for f in dds.quality_findings(src)]
+
+    def test_placeholders_offsets_and_puns(self):
+        code = ("void Unknown_1404665a0(void* obj) {\n"
+                "    flag43c = loadFlag_0a8 + mark.unknown_18 + c->Field04;\n"
+                "    a = *(int32*)((uint8*)obj + 0x5a4);\n"
+                "    b = (T*)(obj->Class + 0x88);\n"
+                "    c = *(uint64*)&name;\n"
+                "}\n")
+        self.assertEqual(sorted((kind, text) for _, kind, text in self.found(a=code)), [
+            ("open name", "Field04"), ("open name", "Unknown_1404665a0"), ("open name", "flag43c"),
+            ("open name", "loadFlag_0a8"), ("open name", "unknown_18"),
+            ("raw offset", "(T*)(obj->Class + 0x88)"), ("raw offset", "(uint8*)obj + 0x5a4"),
+            ("type pun", "*(uint64*)&name")])
+
+    def test_honest_code_is_quiet(self):
+        header = ("class A {\n    uint8 unknown_000[0x328];\n    int32 someInt;  // 0x328\n};\n"
+                  'static_assert(offsetof(A, someInt) == 0x328, "layout");\n')
+        code = ('// uses: Unknown_141178e40 = 0x141178e40\n/* flag43c\n*/\n'
+                'const wchar_t* s = L"RenameMe";\n'
+                "int32 value = someInt + 0x10 + (int32)hours + (uint64)num + 0x10;\n"
+                "float x = *(float*)data + FMemory_Size;\n")
+        self.assertEqual(self.found(header=header, a=code), [])
+
+    def test_one_function_declared_two_ways(self):
+        usual = "void Grow(TArray<float>* arr, int32 prevNum);\n"
+        same = "void Grow(TArray<float>* list, int32 n);\n"
+        odd = "void Grow(TArray<int32>* arr, int32 prevNum);\n"
+        self.assertEqual(self.found(a=usual, b=same, c=odd), [("c.cpp", "declared two ways", "Grow")])
+        self.assertEqual(len(self.found(a=usual, c=odd)), 2)  # nobody can say which one is right
+
+    def test_the_command_never_fails(self):
+        out = io.StringIO()
+        with redirect_stdout(out), mock.patch.object(sys, "argv", ["dds.py", "quality"]), \
+                mock.patch.object(sys.stdout, "reconfigure", create=True), \
+                mock.patch.object(sys.stderr, "reconfigure", create=True):
+            self.assertEqual(dds.main(), 0)
+        self.assertIn("Advice only", out.getvalue())
 
 
 class JumpText(unittest.TestCase):
