@@ -16,3 +16,4 @@
     bool NPCSystemOperational();
     void PrepareInstancesForSaveEvent();
     bool IsGridOperational();
+    FVector GetPlayerLocation();

@@ -26,7 +26,12 @@ public:
     float slopeAngle;                                           // 0x3e8
     uint8 unknown_3ec[0x4f5c];                                  // 0x3ec
     bool isInitialized;                                         // 0x5348, our name: set by initOnWorld
-    uint8 unknown_5349[0x27];                                   // 0x5349
+    uint8 unknown_5349[0x7];                                    // 0x5349
+    float forwardEnginePower;                                   // 0x5350
+    float backwardEnginePower;                                  // 0x5354
+    uint8 unknown_5358[0x8];                                    // 0x5358
+    float totalWeigth;                                          // 0x5360
+    uint8 unknown_5364[0xc];                                    // 0x5364
 
 #include "methods/ATrainControllerCode.h"
 };
@@ -49,4 +54,7 @@ static_assert(offsetof(ATrainControllerCode, segmentsInit) == 0x3c4, "layout");
 static_assert(offsetof(ATrainControllerCode, IsRunning) == 0x3c8, "layout");
 static_assert(offsetof(ATrainControllerCode, slopeAngle) == 0x3e8, "layout");
 static_assert(offsetof(ATrainControllerCode, isInitialized) == 0x5348, "layout");
+static_assert(offsetof(ATrainControllerCode, forwardEnginePower) == 0x5350, "layout");
+static_assert(offsetof(ATrainControllerCode, backwardEnginePower) == 0x5354, "layout");
+static_assert(offsetof(ATrainControllerCode, totalWeigth) == 0x5360, "layout");
 static_assert(sizeof(ATrainControllerCode) == 0x5370, "layout");
