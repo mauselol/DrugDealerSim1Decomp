@@ -1,6 +1,6 @@
 // address: 0x140491480
 // name: ALockpickPuzzle::Tick
-// attempt: 210 of 1195 bytes right, 156 of 242 instructions match
+// attempt: 212 of 1195 bytes right, 156 of 242 instructions match
 // uses: ALockpickPuzzle::GetCurrentResistance = 0x140477630
 // uses: ALockpickPuzzle::IsBobbyPinInUnlockZone = 0x14047d590
 // uses: ALockpickPuzzle::Unknown_140482830 = 0x140482830
@@ -58,8 +58,8 @@ void ALockpickPuzzle::Tick(float deltaTime)
                 }
                 else
                 {
-                    screwDriverAngle = 0.f;
                     delay += deltaTime;
+                    screwDriverAngle = 0.f;
                     if (delay >= releaseDelay)
                     {
                         delay = 0.f;
