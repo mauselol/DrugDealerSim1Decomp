@@ -63,7 +63,11 @@ public:
     float debTimeSpeed;                                         // 0x458
     FVector actorLocation;                                      // 0x45c
     FRotator actorRotation;                                     // 0x468
-    uint8 unknown_474[0x24];
+    int32 calcPhasePendingA;                                    // 0x474
+    int32 calcPhasePendingB;                                    // 0x478
+    uint8 unknown_47c[0x4];
+    uint8 calcPhase;                                            // 0x480
+    uint8 unknown_481[0x17];
     class ASeasonProfile* tempSeasonProfileA;                   // 0x498
     class ASeasonProfile* tempSeasonProfileB;                   // 0x4a0
     class UAirComponent* tempAirProfileA;                       // 0x4a8
@@ -136,6 +140,9 @@ static_assert(offsetof(AWorldTimeAndConditions, debMinute) == 0x454, "layout");
 static_assert(offsetof(AWorldTimeAndConditions, debTimeSpeed) == 0x458, "layout");
 static_assert(offsetof(AWorldTimeAndConditions, actorLocation) == 0x45c, "layout");
 static_assert(offsetof(AWorldTimeAndConditions, actorRotation) == 0x468, "layout");
+static_assert(offsetof(AWorldTimeAndConditions, calcPhasePendingA) == 0x474, "layout");
+static_assert(offsetof(AWorldTimeAndConditions, calcPhasePendingB) == 0x478, "layout");
+static_assert(offsetof(AWorldTimeAndConditions, calcPhase) == 0x480, "layout");
 static_assert(offsetof(AWorldTimeAndConditions, tempSeasonProfileA) == 0x498, "layout");
 static_assert(offsetof(AWorldTimeAndConditions, tempSeasonProfileB) == 0x4a0, "layout");
 static_assert(offsetof(AWorldTimeAndConditions, tempAirProfileA) == 0x4a8, "layout");

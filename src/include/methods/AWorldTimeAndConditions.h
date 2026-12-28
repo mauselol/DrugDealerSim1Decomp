@@ -61,3 +61,4 @@
     void Calc();
     float GetCurrentNigthBrightness();
     float GetCurrentMoonBrigthness();
+    void NoticeCalcPhaseDone();

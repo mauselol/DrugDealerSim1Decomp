@@ -1,6 +1,5 @@
 // address: 0x1404992c0
 // name: Unknown_1404992c0
-// attempt: 19 of 62 bytes right, 12 of 17 instructions match
 // No known name and no clue which class this belongs to (called by AShiroActor::execretName, which ignores
 // its return value's origin). It builds a TArray<wchar_t> holding L"Seba": Num=5, allocates Data via
 // TArrayWCharResizeGrow, copies 10 bytes ("Seba\\0") into it, returns the array pointer. The first parameter
@@ -23,9 +22,9 @@ extern const wchar_t SebaText[];
 
 void* Unknown_1404992c0(void*, TArray<wchar_t>* out)
 {
-    uint8* p = (uint8*)out;
-    *(uint64*)(p + 8) = 5;
-    out->Data = NullPtr();
+    out->Num = 5;
+    out->Max = 0;
+    out->Data = nullptr;
     TArrayWCharResizeGrow(out, 0);
     FMemoryCopy(out->Data, SebaText, 10);
     return out;
