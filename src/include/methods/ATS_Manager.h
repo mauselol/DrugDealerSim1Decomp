@@ -41,3 +41,6 @@
     int32 CreateNewConnection(int32 indexA, int32 indexB);
     void RemoveConnection(int32 connectionIndex);
     bool ReopenEntrance(int32 actorIndex);
+    bool GetAvailableDigDestinations(int32 actorIndex, TArray<struct FTS_AvailableDestinations>& destinations);
+    bool BuyUpgradeForConn(int32 connectionIndex, int32 upgradeIndex);
+    bool GetAvailableTeleportDestinations(int32 actorIndex, TArray<struct FTS_AvailableDestinations>& destinations);
