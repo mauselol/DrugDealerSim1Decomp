@@ -8,3 +8,4 @@
     void InitInnerClass();
     void PureEffectEnd();
     void OnPureEffectEnd();
+    bool CheckTrigger(class AHumanoidActor* healthObject, float time);

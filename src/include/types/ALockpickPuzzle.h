@@ -58,14 +58,17 @@ public:
     int32 unknown_45c;                                          // 0x45c
     float shakeDurationBase;                                    // 0x460
     float shakeAmplitudeBase;                                   // 0x464
-    uint8 unknown_468[0x8];
+    float releaseDelay;
+    float releaseDuration;
     float unknown_470;                                          // 0x470
     float releaseScrewDriverAngle;                              // 0x474
     float unknown_478;                                          // 0x478
     bool flag47c;                                               // 0x47c
     uint8 unknown_47d[0x3];
     int32 extraReleaseCount;                                    // 0x480
-    uint8 unknown_484[0x14];
+    uint8 unknown_484[0xc];
+    float resistanceAngle;
+    uint8 unknown_494[4];
 
 #include "methods/ALockpickPuzzle.h"
 };
@@ -111,6 +114,9 @@ static_assert(offsetof(ALockpickPuzzle, shakeAmplitude) == 0x450, "layout");
 static_assert(offsetof(ALockpickPuzzle, shakeDurationBase) == 0x460, "layout");
 static_assert(offsetof(ALockpickPuzzle, shakeAmplitudeBase) == 0x464, "layout");
 static_assert(sizeof(ALockpickPuzzle) == 0x498, "layout");
+static_assert(offsetof(ALockpickPuzzle, releaseDelay) == 0x468, "layout");
+static_assert(offsetof(ALockpickPuzzle, releaseDuration) == 0x46c, "layout");
+static_assert(offsetof(ALockpickPuzzle, resistanceAngle) == 0x490, "layout");
 static_assert(offsetof(ALockpickPuzzle, isTakingDamage) == 0x33c, "layout");
 static_assert(offsetof(ALockpickPuzzle, flag36a) == 0x36a, "layout");
 static_assert(offsetof(ALockpickPuzzle, unknown_470) == 0x470, "layout");
