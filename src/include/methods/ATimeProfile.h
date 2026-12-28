@@ -6,3 +6,4 @@
     int32 getIntTimeData(int32 part);
     void setDayHourMinuteTime(int32 day, int32 hour, int32 minute);
     void addSeconds(float seconds);
+    void setTimeMultiplier(float NewMultiplier, float TransitionTime);
