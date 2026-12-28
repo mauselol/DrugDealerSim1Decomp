@@ -24,7 +24,9 @@ public:
     bool IsRunning;                                             // 0x3c8
     uint8 unknown_3c9[0x1f];
     float slopeAngle;                                           // 0x3e8
-    uint8 unknown_3ec[0x4f84];
+    uint8 unknown_3ec[0x4f5c];                                  // 0x3ec
+    bool isInitialized;                                         // 0x5348, our name: set by initOnWorld
+    uint8 unknown_5349[0x27];                                   // 0x5349
 
 #include "methods/ATrainControllerCode.h"
 };
@@ -46,4 +48,5 @@ static_assert(offsetof(ATrainControllerCode, loadSimulate) == 0x3c0, "layout");
 static_assert(offsetof(ATrainControllerCode, segmentsInit) == 0x3c4, "layout");
 static_assert(offsetof(ATrainControllerCode, IsRunning) == 0x3c8, "layout");
 static_assert(offsetof(ATrainControllerCode, slopeAngle) == 0x3e8, "layout");
+static_assert(offsetof(ATrainControllerCode, isInitialized) == 0x5348, "layout");
 static_assert(sizeof(ATrainControllerCode) == 0x5370, "layout");
