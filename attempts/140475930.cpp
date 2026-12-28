@@ -1,6 +1,6 @@
 // address: 0x140475930
 // name: AWorldTimeAndConditions::GetAnyTimeSunPower
-// attempt: 229 of 548 bytes right, 84 of 135 instructions match
+// attempt: 229 of 548 bytes right, 86 of 135 instructions match
 // uses: AWorldTimeAndConditions::GetAnyTimeCloudsSunFactor = 0x140475860
 // uses: AWorldTimeAndConditions::GetSunPowerAfterBounced = 0x140479c50
 // uses: InverseLerp = 0x140499230
@@ -14,11 +14,11 @@ float Lerp(float from, float to, float amount);
 
 static __forceinline float InverseLerpClamped(float from, float to, float value)
 {
-    if (!(to >= from))
+    if (from > to)
     {
         return 1.0f - InverseLerp(to, from, value, false);
     }
-    if (!(value > from))
+    if (value <= from)
     {
         return 0.0f;
     }

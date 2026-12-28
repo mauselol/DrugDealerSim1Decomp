@@ -1,6 +1,6 @@
 // address: 0x140476e50
 // name: AHumanoidActor::GetCurrentConcentration
-// attempt: 58 of 230 bytes right, 26 of 62 instructions match
+// attempt: 129 of 230 bytes right, 37 of 62 instructions match
 #include "types/AHumanoidActor.h"
 
 struct FSetElementId { int32 Index; };
@@ -65,14 +65,18 @@ static inline bool Contains(const ConcentrationMap& map, int32 key)
 
 static inline const ConcentrationElement* FindPair(const ConcentrationMap& map, const int32& key)
 {
-    FSetElementId id = FindId(map, key);
-    if (id.Index != -1) return &map.Elements.Data[id.Index];
+    for (FSetElementId id = GetBucket(map, key); id.Index != -1; id = map.Elements.Data[id.Index].HashNextId)
+    {
+        if (map.Elements.Data[id.Index].Key == key)
+            return &map.Elements.Data[id.Index];
+    }
     return nullptr;
 }
 
 float AHumanoidActor::GetCurrentConcentration(int32 index)
 {
-    if (Contains(AsMap(curConcetrations_raw), index))
-        return FindPair(AsMap(curConcetrations_raw), index)->Value;
+    const ConcentrationMap& map = *reinterpret_cast<const ConcentrationMap*>(curConcetrations_raw);
+    if (Contains(map, index))
+        return FindPair(map, index)->Value;
     return 0.0f;
 }
