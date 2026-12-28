@@ -1,7 +1,7 @@
 # Codegen patterns
 
 Look here when a diff will not close. Each line was tested with the project's compiler (MSVC 19.38, x64) and flags, on
-small functions. A large function can behave differently, so `check` decides.
+small functions or the attempts named below. A large function can behave differently, so `check` decides.
 
 | The game has | Write | Not |
 |---|---|---|
@@ -23,6 +23,19 @@ small functions. A large function can behave differently, so `check` decides.
 
 No effect in these tests, so do not spend tries on it: swapping the two sides of `+` or `*` (locals or fields), `const`
 on a local, and `inline` on a small `static` function.
+
+## Measured on large attempts
+
+- **Missing both bit scans (`SaveDataSnapshot`):** check for calls to the iterator builder. With `inline`,
+  MSVC called `MakeBitIterator` twice (55/254 instructions matched). With `__forceinline` on that builder,
+  both scans appeared (195/254). Forcing `SeekSetBit` as well changed no code.
+- **Missing just the end scan:** the end iterator starts at `flags.NumBits`. Comparing `it.CurrentBitIndex`
+  with `flags.NumBits` left one scan (156/254). Reading the count through `it.Array->NumBits` kept both.
+  Replacing `it.CurrentBitIndex` with `start` in the two-scan version changed no code.
+- **Registers differ long after cleanup (`NoticeDrugTook`):** check when the result of an output parameter
+  is copied. Returning the constructed `FName` by value from a helper loaded it before `FMemoryFree`.
+  An explicit copy before cleanup gave identical code. Using the output local directly loaded it after
+  cleanup and swapped registers throughout the later field copies. Both builds were 2075 bytes.
 
 ## Reading hints
 
