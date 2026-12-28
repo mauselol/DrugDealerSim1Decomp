@@ -5,19 +5,21 @@
 // uses: Unknown_141192150 = 0x141192150
 // uses: VTable_141fa1968 = 0x141fa1968
 #include "types/AAS_Amfetamina.h"
+#include "types/AActiveSubstance.h"
 #include "types/UEB_BaseFactors.h"
 #include "types/UEB_Perception.h"
 #include "core.h"
 
 // Class evidence: the stored name string "Amfetamina" matches AAS_Amfetamina.
 FName* FNameConstruct(FName*, const wchar_t*, int32);
-extern void sub_14045e5d0(AAS_Amfetamina*);
+AActiveSubstance* sub_14045e5d0(AActiveSubstance* self);
 extern void Unknown_141192150(AAS_Amfetamina*, int32);
 extern char VTable_141fa1968;
 
 AAS_Amfetamina* Unknown_14045de50(AAS_Amfetamina* aThis)
 {
-    sub_14045e5d0(aThis);
+    // The headers do not model inheritance: AAS_Amfetamina has exactly the fields of its Unreal parent.
+    sub_14045e5d0(reinterpret_cast<AActiveSubstance*>(aThis));
     void* vtbl = &VTable_141fa1968;
     aThis->innerIndex = 3;
     *(void**)aThis = vtbl;

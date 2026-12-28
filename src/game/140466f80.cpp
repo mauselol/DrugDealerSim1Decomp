@@ -37,7 +37,7 @@ struct FHashAllocator
     int32* Secondary;
 };
 
-struct FSet
+struct FStringIntMap
 {
     FSparseSet Elements;
     FHashAllocator Hash;
@@ -56,14 +56,14 @@ struct FSetBitIterator
 
 struct FElementIterator
 {
-    const FSet* Set;
+    const FStringIntMap* Set;
     FSetBitIterator Bits;
 };
 
 
 void FindFirstSetBit(FSetBitIterator* it);
-void sub_1404745f0(FSet* set, int32 num);
-void Emplace(FSet* set, int32* outId, const void* pair, bool* alreadyInSet);
+void sub_1404745f0(void* map, int32 expected);
+void Emplace(FStringIntMap* set, int32* outId, const void* pair, bool* alreadyInSet);
 
 static inline const uint32* BitWords(const FBitArray& flags)
 {
@@ -112,7 +112,7 @@ static __forceinline FSetBitIterator MakeBitIterator(const FBitArray& flags, int
     return it;
 }
 
-static inline FElementIterator MakeElementIterator(const FSet* set)
+static inline FElementIterator MakeElementIterator(const FStringIntMap* set)
 {
     FElementIterator it;
     it.Bits = MakeBitIterator(set->Elements.AllocationFlags, 0);
@@ -120,7 +120,7 @@ static inline FElementIterator MakeElementIterator(const FSet* set)
     return it;
 }
 
-FSet* sub_140466f80(FSet* to, const FSet* from)
+FStringIntMap* sub_140466f80(FStringIntMap* to, const FStringIntMap* from)
 {
     if (to != from)
     {

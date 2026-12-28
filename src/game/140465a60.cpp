@@ -7,7 +7,8 @@
 #include "core.h"
 
 void FMemoryFree(void* ptr);
-void Unknown_1404658f0(void* ptr);
+struct FElem38;
+void Unknown_1404658f0(TArray<FElem38>* arr);
 void Unknown_140251650(void* ptr);
 void Unknown_14027ef60(void* arr, int32 value);
 
@@ -29,7 +30,7 @@ void Unknown_140465a60(void* self)
             if (*(void**)(e + 0x200)) FMemoryFree(*(void**)(e + 0x200));
             if (*(void**)(e + 0x1f0)) FMemoryFree(*(void**)(e + 0x1f0));
             if (*(void**)(e + 0x1e0)) FMemoryFree(*(void**)(e + 0x1e0));
-            Unknown_1404658f0(e + 0x1d0);
+            Unknown_1404658f0((TArray<FElem38>*)(e + 0x1d0));
             Unknown_140251650(e + 0x158);
             Unknown_140251650(e + 0xe8);
             if (*(void**)(e + 0xd0)) FMemoryFree(*(void**)(e + 0xd0));

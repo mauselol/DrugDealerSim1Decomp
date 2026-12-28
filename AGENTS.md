@@ -28,7 +28,7 @@ Windows only. Run them in the project folder. Addresses look like `0x14047d610`.
 | `python dds.py field OFFSET` | Which classes have a known field at that offset |
 | `python dds.py save ADDR` | Moves your unfinished file to `attempts/` for the next solver |
 | `python dds.py quality [ADDR]` | Lists placeholder names, raw offsets and casts left to fix. Advice only |
-| `python dds.py verify` | Checks every file in `src/game`, the shared headers, and that names agree |
+| `python dds.py verify` | Checks every file in `src/game`, the shared headers, that names agree, and that solved files fit together |
 
 If the game is not set up, run `setup`. If it cannot find the game, ask the user where the exe is
 (`python dds.py setup --exe "PATH"`). Do not download or copy game files from anywhere.
@@ -145,7 +145,10 @@ disassembly?** Where a rule and the bytes disagree, keep the match and say why i
 - **Fields, not offsets.** `(uint8*)obj + 0x330` and `*(uint64*)&x` are last resorts: name the field or add the
   type. If you cannot, say why in a comment.
 - **One declaration per function.** Before declaring a function that other files already call, copy their
-  declaration. If it looks wrong, tell the user.
+  declaration. If it looks wrong, tell the user. If the function itself is solved, `verify` insists: the return type,
+  every parameter type, `const` and `*` or `&` must be the same as in its own file, because they are part of the
+  symbol a linker looks for. Fix the types, or cast the argument where you call. `check` looks at one file and does
+  not see this, so solving a function can also bring up a wrong declaration in an older file.
 - **One local, one meaning**, named for what it holds.
 - **No filler code**: unused or dummy locals, `volatile`, empty blocks, `do { } while (0)`, `x = x`, casts to the
   same type. When only such a thing matches, something real is missing: often a wrong type or an inline helper.
@@ -189,7 +192,8 @@ Follow *Submit* in `.agents/skills/solve/SKILL.md`. In short: `verify` shows 0 p
 `mauselol/DrugDealerSim1Decomp` with the addresses in the title. Keep pull requests small, and do not merge your own.
 Fill in the checklist in `.github/pull_request_template.md` only with what you really checked.
 
-GitHub's automatic check has no copy of the game: it compares code bytes, not constants, strings or call targets. A
+GitHub's automatic check has no copy of the game: it compares code bytes, not constants, strings or call targets. It
+does compare the symbols between solved files, but goes by the addresses in the `// uses:` lines without proving them. A
 green check there is not a full `MATCH`, so always run `verify` with the game first.
 
 ## Reviewing pull requests (only when the project's owner asks)

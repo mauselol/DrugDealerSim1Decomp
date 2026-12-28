@@ -3,9 +3,9 @@
 // uses: sub_140466f80 = 0x140466f80
 #include "types/ATS_Manager.h"
 
-// Output struct filled from the ATS_Manager entrance index map. Only the fields
+// The TMap<FString, int32> copied from the ATS_Manager entrance index map. Only the fields
 // this function writes are known; the rest are filled by sub_140466f80.
-struct Out {
+struct FStringIntMap {
     void* f00;                                  // 0x00
     void* f08;                                  // 0x08
     uint8 gap_10[0x10];                         // 0x10
@@ -18,11 +18,11 @@ struct Out {
     int32 i48;                                  // 0x48
 };
 
-extern void sub_140466f80(Out*, uint8*);
+FStringIntMap* sub_140466f80(FStringIntMap* to, const FStringIntMap* from);
 
-Out* Unknown_1404782e0(ATS_Manager* aThis, Out* out)
+FStringIntMap* Unknown_1404782e0(ATS_Manager* aThis, FStringIntMap* out)
 {
-    volatile Out* vout = out;
+    volatile FStringIntMap* vout = out;
     vout->f00 = nullptr;
     vout->f08 = nullptr;
     vout->f20 = nullptr;
@@ -31,6 +31,6 @@ Out* Unknown_1404782e0(ATS_Manager* aThis, Out* out)
     vout->i34 = 0;
     vout->f40 = nullptr;
     vout->i48 = 0;
-    sub_140466f80(out, aThis->EntrancesIndex_raw);
+    sub_140466f80(out, reinterpret_cast<const FStringIntMap*>(aThis->EntrancesIndex_raw));
     return out;
 }

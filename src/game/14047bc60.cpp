@@ -1,40 +1,66 @@
 // address: 0x14047bc60
 // name: Unknown_14047bc60
-#include "core.h"
+#include "types/USDB_BodyHealthComp.h"
+#include "types/UEB_BodyHealth.h"
+#include "types/UEB_Spirit.h"
+#include "types/UEB_Perception.h"
+#include "types/UEB_BrainFunctions.h"
+#include "types/UEB_Physical.h"
 
-struct Unknown_Block
+// Class evidence: ASubstancesAndEffects::ClassInit passes its FactorDefaults.
+void Unknown_14047bc60(USDB_BodyHealthComp* self)
 {
-    uint8 unknown_000[0x100];
-    float values[0x15];
-};
+    UEB_BodyHealth* health = self->MainBodyHealth;
+    health->nervousSystem = 0.0f;
+    health->digestiveSystem = 0.0f;
+    health->urinaryTract = 0.0f;
+    health->liver = 0.0f;
+    health->kidneys = 0.0f;
+    health->circulatory = 0.0f;
+    health->respiratory = 0.0f;
+    health->heart = 0.0f;
 
-struct Unknown_14047bc60Owner
-{
-    uint8 unknown_000[0xf0];
-    Unknown_Block* first;
-    Unknown_Block* second;
-    Unknown_Block* third;
-    Unknown_Block* fourth;
-    Unknown_Block* fifth;
-};
+    UEB_Spirit* spirit = self->Spirit;
+    spirit->Afraid = 0.0f;
+    spirit->Agrresive = 0.0f;
+    spirit->Sad = 0.0f;
+    spirit->Happy = 0.0f;
+    spirit->Calm = 0.0f;
+    spirit->Enraged = 0.0f;
 
-void Unknown_14047bc60(Unknown_14047bc60Owner* self)
-{
-    Unknown_Block* v = self->first;
-    v->values[0] = 0.0f; v->values[1] = 0.0f; v->values[2] = 0.0f; v->values[3] = 0.0f;
-    v->values[4] = 0.0f; v->values[5] = 0.0f; v->values[6] = 0.0f; v->values[7] = 0.0f;
-    v = self->second;
-    v->values[0] = 0.0f; v->values[1] = 0.0f; v->values[2] = 0.0f; v->values[3] = 0.0f;
-    v->values[4] = 0.0f; v->values[5] = 0.0f;
-    v = self->third;
-    v->values[0] = 0.0f; v->values[1] = 0.0f; v->values[2] = 0.0f; v->values[3] = 0.0f;
-    v->values[4] = 0.0f; v->values[5] = 0.0f; v->values[6] = 0.0f; v->values[7] = 0.0f;
-    v->values[8] = 1.0f; v->values[9] = 1.0f; v->values[10] = 0.0f;
-    v->values[11] = 0.0f; v->values[12] = 0.0f; v->values[13] = 0.0f; v->values[14] = 0.0f; v->values[15] = 0.0f;
-    v->values[16] = 0.0f; v->values[17] = 0.0f; v->values[18] = 0.0f; v->values[19] = 0.0f; v->values[20] = 0.0f;
-    v = self->fourth;
-    v->values[0] = 0.0f; v->values[1] = 0.0f; v->values[2] = 0.0f; v->values[3] = 0.0f;
-    v = self->fifth;
-    v->values[0] = 1.0f; v->values[1] = 1.0f; v->values[2] = 0.0f;
-    v->values[3] = 0.0f; v->values[4] = 0.0f;
+    UEB_Perception* perception = self->Perception;
+    perception->soundHal = 0.0f;
+    perception->VoiceHal = 0.0f;
+    perception->Scotomas = 0.0f;
+    perception->ColorTrans = 0.0f;
+    perception->SizeTrans = 0.0f;
+    perception->Contours = 0.0f;
+    perception->ImgCreation = 0.0f;
+    perception->SelfHearthHear = 0.0f;
+    perception->TimeMultiplier = 1.0f;
+    perception->FOVMultiplier = 1.0f;
+    perception->THC = 0.0f;
+    perception->THCSativa = 0.0f;
+    perception->Amfetamina = 0.0f;
+    perception->Metaamfetamina = 0.0f;
+    perception->MDMA = 0.0f;
+    perception->Ergolina = 0.0f;
+    perception->Tryptamina = 0.0f;
+    perception->Psylocybina = 0.0f;
+    perception->Alkaloid = 0.0f;
+    perception->Diamorfina = 0.0f;
+    perception->Piperydyna = 0.0f;
+
+    UEB_BrainFunctions* brain = self->brainFuncs;
+    brain->Mathematics = 0.0f;
+    brain->Navigation = 0.0f;
+    brain->Observation = 0.0f;
+    brain->Communication = 0.0f;
+
+    UEB_Physical* physical = self->Physical;
+    physical->MovementSpeed = 1.0f;
+    physical->staminaMultiplier = 1.0f;
+    physical->MovementCoordination = 0.0f;
+    physical->IrisDisfunction = 0.0f;
+    physical->Seizures = 0.0f;
 }

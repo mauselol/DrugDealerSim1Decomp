@@ -5,6 +5,7 @@
 // uses: Unknown_141192150 = 0x141192150
 // uses: VTable_141fa1968 = 0x141fa1968
 #include "types/AAS_THCSativa.h"
+#include "types/AActiveSubstance.h"
 #include "types/UEB_BaseFactors.h"
 #include "types/UEB_BodyHealth.h"
 #include "types/UEB_Spirit.h"
@@ -14,13 +15,14 @@
 
 // Class evidence: the stored substance name "THCSativa".
 FName* FNameConstruct(FName*, const wchar_t*, int32);
-extern void sub_14045e5d0(AAS_THCSativa*);
+AActiveSubstance* sub_14045e5d0(AActiveSubstance* self);
 extern void Unknown_141192150(AAS_THCSativa*, int32);
 extern char VTable_141fa1968;
 
 AAS_THCSativa* Unknown_14045e320(AAS_THCSativa* aThis)
 {
-    sub_14045e5d0(aThis);
+    // The headers do not model inheritance: AAS_THCSativa has exactly the fields of its Unreal parent.
+    sub_14045e5d0(reinterpret_cast<AActiveSubstance*>(aThis));
     void* vtbl = &VTable_141fa1968;
     aThis->innerIndex = 2;
     *(void**)aThis = vtbl;

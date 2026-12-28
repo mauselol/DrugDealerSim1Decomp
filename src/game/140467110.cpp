@@ -22,7 +22,7 @@ struct Unknown_140467110_Bits
     int32 maxBits;
 };
 
-struct Unknown_140467110_Struct
+struct FSparseElements
 {
     Unknown_140467110_Array items;
     Unknown_140467110_Bits bits;
@@ -46,7 +46,7 @@ static inline void MoveArrayCounts(Unknown_140467110_Array& to, Unknown_14046711
     from.max = 0;
 }
 
-Unknown_140467110_Struct& sub_140467110(Unknown_140467110_Struct& to, Unknown_140467110_Struct& from)
+FSparseElements& sub_140467110(FSparseElements& to, FSparseElements& from)
 {
     if (&to != &from)
     {

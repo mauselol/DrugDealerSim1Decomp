@@ -23,7 +23,7 @@ struct FIntSet
 };
 
 void FStringCopyConstruct(FString* out, const FString& source);
-void Unknown_140466800(FIntSet* out, const FIntSet& source);
+FIntSet* Unknown_140466800(FIntSet* to, const FIntSet* from);
 
 static __forceinline void CopyUpgrade(FTS_ConnectionWorkUpgrade& out, const FTS_ConnectionWorkUpgrade& in)
 {
@@ -62,7 +62,7 @@ static __forceinline void CopyUpgrade(FTS_ConnectionWorkUpgrade& out, const FTS_
     set.NumFreeIndices = 0;
     set.SecondaryHash = 0;
     set.HashSize = 0;
-    Unknown_140466800(&set, *reinterpret_cast<const FIntSet*>(in.WorkingInConnections_raw));
+    Unknown_140466800(&set, reinterpret_cast<const FIntSet*>(in.WorkingInConnections_raw));
 }
 
 struct FSetElementId
