@@ -1,6 +1,6 @@
 // address: 0x140478bd0
 // name: ABU_UpgradeLineActor::GetMaxUpgradeLevel
-// attempt: 113 of 725 bytes right, 101 of 205 instructions match
+// attempt: 114 of 725 bytes right, 103 of 205 instructions match
 // uses: FindFirstSetBit = 0x14023f060
 #include "types/FSetBitIterator.h"
 #include "types/ABU_UpgradeLineActor.h"
@@ -36,7 +36,8 @@ static inline void SeekSetBit(FSetBitIterator& it)
     it.Mask = remaining & (0u - remaining);
     unsigned long bit;
     int32 leading = _BitScanReverse(&bit, it.Mask) ? 31 - bit : 32;
-    it.CurrentBitIndex = it.BaseBitIndex + 31 - leading;
+    int32 baseBitIndex = it.BaseBitIndex;
+    it.CurrentBitIndex = baseBitIndex + 31 - leading;
     if (it.CurrentBitIndex > num)
         it.CurrentBitIndex = num;
 }
@@ -45,8 +46,8 @@ static __forceinline FSetBitIterator MakeBitIterator(const FAllocationBits& flag
 {
     FSetBitIterator it;
     it.WordIndex = start >> 5;
-    it.Mask = 1u << (start & 31);
     it.Array = &flags;
+    it.Mask = 1u << (start & 31);
     it.UnvisitedBitMask = ~0u << (start & 31);
     it.CurrentBitIndex = start;
     it.BaseBitIndex = start & ~31;
@@ -84,15 +85,16 @@ static __forceinline TSetIterator<T> MakeSetIterator(const TSetView<T>& set, int
 {
     TSetIterator<T> it;
     FSetBitIterator bits = MakeBitIterator(set.AllocationFlags, start);
-    it.Set = &set;
     it.Bits = bits;
+    it.Set = &set;
     return it;
 }
 
 template <typename T>
 static inline bool NotEqual(const TSetIterator<T>& a, const TSetIterator<T>& b)
 {
-    return !(a.Bits.CurrentBitIndex == b.Bits.CurrentBitIndex && a.Bits.Array == b.Bits.Array && a.Set == b.Set);
+    int32 endBit = b.Bits.CurrentBitIndex;
+    return !(a.Bits.CurrentBitIndex == endBit && a.Bits.Array == b.Bits.Array && a.Set == b.Set);
 }
 static inline int32 HighestLevel(const ABU_UpgradeDetails* detail)
 {
@@ -109,8 +111,8 @@ int32 ABU_UpgradeLineActor::GetMaxUpgradeLevel()
     if (UpgradesSettings.Num >= 1)
     for (const FBU_ObjectsToDetailsBridge& setting : UpgradesSettings)
     {
-        const TSetView<void*>& meshes = *(const TSetView<void*>*)setting.TargetStaticMeshes_raw;
         const TSetView<ABU_UpgradeDetails*>& details = *(const TSetView<ABU_UpgradeDetails*>*)setting.UpgradeDetails_raw;
+        const TSetView<void*>& meshes = *(const TSetView<void*>*)setting.TargetStaticMeshes_raw;
         if (meshes.Elements.Num - meshes.NumFreeIndices < 1 || details.Elements.Num - details.NumFreeIndices < 1)
             continue;
         TSetIterator<ABU_UpgradeDetails*> it = MakeSetIterator(details, 0);
