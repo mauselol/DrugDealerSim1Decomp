@@ -31,3 +31,4 @@
     bool RegisterNewEntrance(class ATS_TunnelEntrence* entranceActor);
     void RegisterOnLoadTunnel(class ATS_TunnelEntrence* const& entranceActor);
     void PrintEntData();
+    bool HasEntrenceRegistered(FString name);
