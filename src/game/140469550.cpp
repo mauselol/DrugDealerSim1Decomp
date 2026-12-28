@@ -1,6 +1,5 @@
 // address: 0x140469550
 // name: ABU_ManagerActor::BeginPlay
-// attempt: 178 of 250 bytes right, 33 of 61 instructions match
 // Name is a guess: Super-style call first, ends by calling PrepareDataForUse.
 // uses: Unknown_141178e40 = 0x141178e40
 // uses: sub_1404748d0 = 0x1404748d0
@@ -25,7 +24,8 @@ struct FHashAllocator
 static inline FSetElementId* GetAllocation(FHashAllocator* hash)
 {
         uint64 inlineMask = 0ull - (hash->Secondary == nullptr);
-        return (FSetElementId*)((uint64)hash->Secondary | (inlineMask & (uint64)&hash->Inline));
+        auto secondaryValue = hash->Secondary;
+        return (FSetElementId*)((uint64)secondaryValue | (inlineMask & (uint64)&hash->Inline));
 }
 
 struct FSetHash
@@ -39,11 +39,15 @@ void sub_1404748d0(void* map, int32 slack);
 void FreeStringIntMap(void* map, int32 slack);
 void TArrayIntResizeTo(void* list, int32 newMax);
 
-static inline void ClearHash(void* map)
+static inline FSetElementId& Bucket(FSetHash* set, int32 i)
 {
-    FSetHash* set = (FSetHash*)map;
-    for (int32 i = 0, size = set->HashSize; i < size; ++i)
-        GetAllocation(&set->Hash)[i & (set->HashSize - 1)].Index = -1;
+    return GetAllocation(&set->Hash)[i & (set->HashSize - 1)];
+}
+
+static inline void ClearHash(FSetHash* set)
+{
+    for (int32 i = 0, count = set->HashSize; i < count; ++i)
+        Bucket(set, i).Index = -1;
 }
 
 static inline void EmptyList(TArray<float>* list)
@@ -55,14 +59,16 @@ static inline void EmptyList(TArray<float>* list)
 
 static inline void EmptyNameIndex(void* map)
 {
+    FSetHash* set = (FSetHash*)map;
     sub_1404748d0(map, 0);
-    ClearHash(map);
+    ClearHash(set);
 }
 
 static inline void EmptySeen(void* map)
 {
+    FSetHash* set = (FSetHash*)map;
     FreeStringIntMap(map, 0);
-    ClearHash(map);
+    ClearHash(set);
 }
 
 void ABU_ManagerActor::BeginPlay()
