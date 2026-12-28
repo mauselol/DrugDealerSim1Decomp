@@ -1,6 +1,6 @@
 // address: 0x140468550
 // name: Unknown_140468550
-// attempt: 95 of 387 bytes right, 39 of 84 instructions match
+// attempt: 128 of 387 bytes right, 62 of 84 instructions match
 // Opens a web page in the Steam overlay; returns false without Steam. Takes over the string.
 // uses: __imp_SteamInternal_ContextInit = 0x142da49d0
 // uses: SteamContextData = 0x142b4d210
@@ -18,7 +18,7 @@ extern "C" uint64 wcslen(const wchar_t* text);
 
 class ISteamFriends
 {
-public:
+    public:
     virtual void V00(); virtual void V01(); virtual void V02(); virtual void V03(); virtual void V04();
     virtual void V05(); virtual void V06(); virtual void V07(); virtual void V08(); virtual void V09();
     virtual void V10(); virtual void V11(); virtual void V12(); virtual void V13(); virtual void V14();
@@ -41,61 +41,64 @@ static inline FSteamContext* SteamContext()
 }
 
 namespace {
-
-struct FAnsiBuffer
-{
-    char Inline[128];
-    char* Secondary;
-
-    FAnsiBuffer() : Secondary(nullptr) {}
-    ~FAnsiBuffer()
+    struct FAnsiBuffer
     {
-        if (Secondary)
-            FMemoryFree(Secondary);
-    }
-};
+        char Inline[128];
+        char* Secondary;
 
-struct FAnsiString
-{
-    FAnsiBuffer Buffer;
-    char* Ptr;
-    int32 Length;
+        FAnsiBuffer() : Secondary(nullptr) {}
+        ~FAnsiBuffer()
+        {
+            if (Secondary)
+                FMemoryFree(Secondary);
+        }
+    };
 
-    __forceinline FAnsiString(const wchar_t* source)
+    struct FAnsiString
     {
-        if (source)
+        FAnsiBuffer Buffer;
+        char* Ptr;
+        int32 Length;
+
+        __forceinline FAnsiString(const wchar_t* source)
         {
-            int32 length = (int32)wcslen(source);
-            int32 size = length + 1;
-            Length = length;
-            if ((uint32)size > 128 && size != 0)
-                Buffer.Secondary = (char*)FMemory_Realloc(Buffer.Secondary, size, 0);
-            uint64 inlineMask = 0ull - (Buffer.Secondary == nullptr);
-            Ptr = (char*)((uint64)Buffer.Secondary | (inlineMask & (uint64)Buffer.Inline));
-            ConvertToAnsi(Ptr, size, source, size, '?');
+            if (source)
+            {
+                int32 length = (int32)wcslen(source);
+                int32 size = length + 1;
+                Length = length;
+                if ((uint32)size > 128 && size != 0)
+                    Buffer.Secondary = (char*)FMemory_Realloc(Buffer.Secondary, size, 0);
+                uint64 inlineMask = 0ull - (Buffer.Secondary == nullptr);
+                Ptr = (char*)((uint64)Buffer.Secondary | (inlineMask & (uint64)Buffer.Inline));
+                ConvertToAnsi(Ptr, size, source, size, '?');
+            }
+            else
+            {
+                Ptr = nullptr;
+                Length = 0;
+            }
         }
-        else
-        {
-            Ptr = nullptr;
-            Length = 0;
-        }
-    }
-};
+    };
 
 }
 
 static inline const wchar_t* Chars(const FString& text)
 {
-    return text.Text.Num ? text.Text.Data : L"";
+    auto textValue = text.Text;
+    {
+        if (text.Text.Num)
+            return textValue.Data;
+        return L"";
+    }
 }
 
 bool Unknown_140468550(FString url)
 {
     if (SteamContext()->user)
     {
-        ISteamFriends* friends = SteamContext()->friends;
-        friends->ActivateGameOverlayToWebPage(
-            FAnsiString(Chars(url)).Ptr);
+        (SteamContext()->friends)->ActivateGameOverlayToWebPage(
+        FAnsiString(Chars(url)).Ptr);
         if (url.Text.Data)
             FMemoryFree(url.Text.Data);
         return true;

@@ -1,6 +1,6 @@
 // address: 0x14048fb30
 // name: Unknown_14048fb30
-// attempt: 118 of 993 bytes right, 155 of 266 instructions match
+// attempt: 120 of 993 bytes right, 156 of 266 instructions match
 // uses: ResizeBitArray = 0x140245dd0
 // uses: ResizeSetElements = 0x140246e60
 // uses: Unknown_1402ff4a0 = 0x1402ff4a0
@@ -43,38 +43,36 @@ struct FIndexMap
     int32 HashSize;                         // 0x48
 };
 
-
 namespace {
-struct FSetElementId
-{
-    int32 Index;
-    __forceinline FSetElementId(int32 i) : Index(i) {}
-    __forceinline bool IsValidId() const { return Index != -1; }
-};
-
-template<class Element>
-static __forceinline FSetElementId FindId(FIndexMap& map, int32 key)
-{
-    if (map.Elements.Num - map.NumFreeIndices)
+    struct FSetElementId
     {
-        Element* data = (Element*)map.Elements.Data;
-        uint64 address = (uint64)map.Hash.Secondary;
-        auto hash = (int32*)(address | (-(int64)!address & (uint64)&map.Hash.Inline));
-        for (FSetElementId id = hash[(int64)key & ((int64)map.HashSize - 1)];
-             id.IsValidId(); id = data[id.Index].HashNextId)
+        int32 Index;
+        __forceinline FSetElementId(int32 i) : Index(i) {}
+        __forceinline bool IsValidId() const { return Index != -1; }
+    };
+
+    template<class Element>
+    static __forceinline FSetElementId FindId(FIndexMap& map, int32 key)
+    {
+        if (map.Elements.Num - map.NumFreeIndices)
+        {
+            Element* data = (Element*)map.Elements.Data;
+            uint64 address = (uint64)map.Hash.Secondary;
+            auto hash = (int32*)(address | (-(int64)!address & (uint64)&map.Hash.Inline));
+            for (FSetElementId id = hash[(int64)key & ((int64)map.HashSize - 1)];
+            id.IsValidId(); id = data[id.Index].HashNextId)
             if (data[id.Index].Key == key) return id;
+        }
+        return -1;
     }
-    return -1;
-}
 
-template<class Element>
-static __forceinline Element* Find(FIndexMap& map, int32 key)
-{
-    FSetElementId id = FindId<Element>(map, key);
-    return id.IsValidId() ? (Element*)map.Elements.Data + id.Index : nullptr;
+    template<class Element>
+    static __forceinline Element* Find(FIndexMap& map, int32 key)
+    {
+        FSetElementId id = FindId<Element>(map, key);
+        return id.IsValidId() ? (Element*)map.Elements.Data + id.Index : nullptr;
+    }
 }
-}
-
 
 struct FIndexEntry { int32 Key, Value, HashNextId, HashIndex; };
 struct FIndexPair { const int32* Key; const int32* Value; };
@@ -132,7 +130,6 @@ static __forceinline void Destroy(FIndexMap& set)
         FMemoryFree(set.Elements.Data);
 }
 
-
 static __forceinline int32 Append(TArray<FIndexMap>& maps)
 {
     uint32 index = maps.Num++;
@@ -145,7 +142,8 @@ void Unknown_14048fb30(FEffectLookup* lookup, int32 key, int32 type, FIndexMap* 
 {
     if (!FindId<FIndexEntry>(lookup->Outer, key).IsValidId())
     {
-        FIndexMap empty = {};
+        FIndexMap empty;
+        empty = {};
         empty.FirstFreeIndex = -1;
         int32 index = Append(lookup->Inner);
         Unknown_140398b40(&lookup->Inner.Data[index], &empty);
@@ -171,6 +169,7 @@ void Unknown_14048fb30(FEffectLookup* lookup, int32 key, int32 type, FIndexMap* 
         sub_140466a60(&lookup->Effects.Data[index], effects);
     }
     effects->HashSize = 0;
-    if (effects->Hash.Secondary) FMemoryFree(effects->Hash.Secondary);
+    auto& hashValue = effects->Hash;
+    if (hashValue.Secondary) FMemoryFree(effects->Hash.Secondary);
     DestroyEffectSetElements(effects);
 }

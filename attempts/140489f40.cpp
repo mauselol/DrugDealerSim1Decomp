@@ -1,6 +1,6 @@
 // address: 0x140489f40
 // name: SubstanceFloatMapRemove
-// attempt: 45 of 349 bytes right, 73 of 107 instructions match
+// attempt: 40 of 349 bytes right, 74 of 107 instructions match
 // The name is ours, from another solved file, not the game's.
 // uses: Unknown_14048a160 = 0x14048a160
 #include "core.h"
@@ -72,7 +72,7 @@ static __forceinline FSetElementId& GetTypedHash(FSubstanceFloatMap* map, int32 
 static __forceinline void RemoveById(FSubstanceFloatMap* map, int32 id)
 {
     for (FSetElementId* next = &GetTypedHash(map, map->Elements.Data[id].HashIndex); next->Index != -1;
-         next = &map->Elements.Data[next->Index].HashNextId)
+    next = &map->Elements.Data[next->Index].HashNextId)
     {
         if (next->Index == id)
         {
@@ -86,15 +86,16 @@ static __forceinline void RemoveById(FSubstanceFloatMap* map, int32 id)
 int32 SubstanceFloatMapRemove(void* mapPtr, class AActiveSubstance* key)
 {
     FSubstanceFloatMap* map = (FSubstanceFloatMap*)mapPtr;
-    if (!(map->Elements.Num - map->NumFreeIndices))
-        return 0;
-    for (int32 i = GetTypedHash(map, HashCombine((uint32)((uint64)key >> 4), 0)).Index; i != -1;
-         i = map->Elements.Data[i].HashNextId.Index)
+    if (map->NumFreeIndices != map->Elements.Num)
     {
-        if (map->Elements.Data[i].Key == key)
+        for (size_t i = GetTypedHash(map, HashCombine((uint32)((uint64)key >> 4), 0)).Index; i != -1;
+        i = map->Elements.Data[i].HashNextId.Index)
         {
-            RemoveById(map, i);
-            return 1;
+            if (map->Elements.Data[i].Key == key)
+            {
+                RemoveById(map, i);
+                return 1;
+            }
         }
     }
     return 0;

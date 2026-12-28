@@ -9,7 +9,11 @@ public:
     uint8 unknown_029[0x7];
     class ASubstancesAndEffects* SAE;                           // 0x030
     bool SAEOperational;                                        // 0x038
-    uint8 unknown_039[0x27];
+    uint8 unknown_039[0x7];
+    void* systemsActors_040;                                    // 0x040
+    void* systemsActors_048;                                    // 0x048
+    void* systemsActors_050;                                    // 0x050
+    void* systemsActors_058;                                    // 0x058
     void* loadCachePtr;                                         // 0x060
     bool gridReady;                                             // 0x068
     uint8 unknown_069[0x27];
@@ -52,6 +56,10 @@ public:
 static_assert(offsetof(UNextSingleton, nativeTimeRecover) == 0x28, "layout");
 static_assert(offsetof(UNextSingleton, SAE) == 0x30, "layout");
 static_assert(offsetof(UNextSingleton, SAEOperational) == 0x38, "layout");
+static_assert(offsetof(UNextSingleton, systemsActors_040) == 0x40, "layout");
+static_assert(offsetof(UNextSingleton, systemsActors_048) == 0x48, "layout");
+static_assert(offsetof(UNextSingleton, systemsActors_050) == 0x50, "layout");
+static_assert(offsetof(UNextSingleton, systemsActors_058) == 0x58, "layout");
 static_assert(offsetof(UNextSingleton, loadCachePtr) == 0x60, "layout");
 static_assert(offsetof(UNextSingleton, gridReady) == 0x68, "layout");
 static_assert(offsetof(UNextSingleton, loadState_090) == 0x90, "layout");

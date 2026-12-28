@@ -12,6 +12,7 @@ import os
 import re
 import subprocess
 import sys
+import tarfile
 import unicodedata
 from pathlib import Path
 
@@ -158,6 +159,151 @@ def size_rows(functions, all_sizes):
     return rows
 
 
+TOPIC_ORDER = [
+    "Drugs and body effects", "Addiction and tolerance", "Saving", "Weather and time",
+    "Economy and contacts", "Police", "Upgrades and buildings", "Lockpicking", "Trains",
+    "Game world and startup", "Helpers and containers", "Unknown",
+]
+DRUG_EVIDENCE = {"0x14047ec30", "0x14047f3a0", "0x14047fff0", "0x140480330"}
+# Ordered: label regex or class prefix. Evidence is the csv name, the "// name:" line,
+# includes, and class names used in the function's src/game or attempts file.
+TOPIC_RULES = [
+    ("Helpers and containers", (),
+     r"^(tarray|tmap|free[a-z]|destroy(set|effectset)?elements$|emptysetelements$|allocatememory|"
+     r"freememory|lerp$|inverselerp$|frictioncurve$|evaltimecurve$|substancefloatmap|setbit_autocleanup$)"),
+    ("Helpers and containers", ("UDdsSteamHelpersFunctionLibrary",), r"(^|::)(getconfigbool|setconfigbool)$"),
+    ("Saving", ("ACepSaveTester",), r"(save|load|snapshot|store|restore)"),
+    ("Police", (), r"(police|arrest)"),
+    ("Lockpicking", ("ALockpickPuzzle",), r"lockpick"),
+    ("Trains", ("ATrain",), r"\btrain"),
+    ("Economy and contacts", ("ATS_Manager", "ATS_TunnelEntrence", "FTS_"), None),
+    ("Upgrades and buildings", ("ABU_", "FBU_"), None),
+    ("Economy and contacts", (), r"(connection|entrence|entrance|tunnel|raid|money|price|paydata|tsmanager)"),
+    ("Upgrades and buildings", (), r"(upgrade|building)"),
+    ("Addiction and tolerance", ("UAddictionComp", "FAddictionMark", "UHumanoidComponent"),
+     r"(addict|toleran)"),
+    ("Drugs and body effects", ("AActiveSubstance", "ASubstancesAndEffects", "ATriggeredDrugEffect", "AAS_",
+     "ATDE_", "UAbsorbedSubstance", "UAbsorbedSubstanceComp", "UAbsorbedSubstancesComponent",
+     "UDrugsEffectsBase", "FDrugsSubData", "FSubstanceMeta", "UEB_", "USDB_BodyHealth", "USDB_BodyHealthComp"),
+     r"(drug|substance|concentration|purity|quality|absorbed)"),
+    ("Weather and time", ("AWorldTimeAndConditions", "AWorldTimeAndConditionsCurFactors", "ATimeProfile",
+     "ACepWeatherProfile", "AWeatherProfile", "UCepWeatherComponent", "ASeasonAstral", "USeasonAstralComponent",
+     "ASeasonProfile", "UWTACFactorsComponent", "UDayConditionsLogger", "AAstralProfile", "AAirProfile",
+     "UAirComponent", "UWeatherHuman", "AWorldPhysicsConsts", "UWorldPhysicsComponent"),
+     r"(weather|time|sun|moon|rain|fog|cloud|season|astral|sky|brightness|heat|orbit|hour|minute|second|day|night|"
+     r"wtac|temperature|atmosphere)"),
+    ("Game world and startup", ("UNextSingleton", "ANextSingletonWorldHelper", "UNextSingletonLibrary"),
+     r"^(resetnextsingletonglobal|getsingleton)$"),
+]
+
+
+def classify_topic(addr, name, comment_name="", incs=(), code=""):
+    label = name or (comment_name if comment_name and not re.match(r"^(Unknown_|sub_)", comment_name) else "")
+    low = label.lower()
+    classes = set(re.findall(r"\b([AUF][A-Z][A-Za-z0-9_]*)\b",
+                             " ".join([name, comment_name, " ".join(incs), code])))
+    inc_bases = {os.path.basename(i) for i in incs}
+    if addr in DRUG_EVIDENCE:
+        return "Drugs and body effects"
+    containers = {"FIntSet.h", "FSetBitIterator.h", "FStringIntMap.h", "FTriggeredEffectSet.h"}
+    if (not label and (inc_bases & containers)
+            and inc_bases <= containers | {"core.h", "intrin.h"}):
+        return "Helpers and containers"
+    for topic, prefixes, pattern in TOPIC_RULES:
+        if (prefixes and any(c.startswith(prefixes) for c in classes)) or (pattern and re.search(pattern, low)):
+            return topic
+    if any(c.startswith("UShiroBlueprint") for c in classes) and re.search(
+            r"::(fastproportions|simplegrid|weightedarrayrand)$", low):
+        return "Helpers and containers"
+    return "Unknown"
+
+
+def topic_sources(root, ref):
+    texts = {}
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    for folder in ("src/game", "attempts"):
+        r = subprocess.run(["git", "-C", str(root), "archive", "--format=tar", ref, "--", folder],
+                           capture_output=True, env=env)
+        if r.returncode:
+            continue
+        with tarfile.open(fileobj=io.BytesIO(r.stdout)) as tar:
+            for member in tar.getmembers():
+                if member.isfile():
+                    f = tar.extractfile(member)
+                    if f:
+                        texts[member.name] = f.read().decode("utf-8", "replace")
+    return texts
+
+
+def topic_evidence(raw):
+    m = re.search(r"^// name:\s*(.+)$", raw, re.M)
+    comment = m.group(1).strip() if m else ""
+    incs = [x.replace("\\", "/") for x in re.findall(r'^#include\s+["<]([^">]+)', raw, re.M)]
+    code = "\n".join(re.sub(r"//.*", "", ln) for ln in raw.splitlines())
+    return comment, incs, code
+
+
+def shown_name(official, comment):
+    """The listed name, else the one a solver wrote in the file, marked as a guess."""
+    if official or not comment or comment.startswith("sub_") or "Unknown_" in comment:
+        return official
+    return f"{comment} (guess)"
+
+
+def topics(root, solved_addresses=None):
+    """{topic: [{"address", "name", "solved"}]} for every game function, once."""
+    ref = main_ref(root)
+    rows = csv.DictReader(io.StringIO(git(root, "show", f"{ref}:functions.csv")))
+    game = [r for r in rows if r["kind"] == "game"]
+    sources = topic_sources(root, ref)
+    solved_set = ({a.lower()[2:] if a.lower().startswith("0x") else a.lower()
+                   for a in solved_addresses} if solved_addresses is not None else None)
+    out = {t: [] for t in TOPIC_ORDER}
+    for r in game:
+        shown_addr = (r["address"] or "").strip()
+        addr = shown_addr.lower()
+        hex_addr = addr[2:] if addr.startswith("0x") else addr
+        solved_file = f"src/game/{hex_addr}.cpp"
+        raw = sources.get(solved_file) if solved_file in sources else sources.get(f"attempts/{hex_addr}.cpp", "")
+        comment, incs, code = topic_evidence(raw or "")
+        topic = classify_topic(addr, (r.get("name") or "").strip(), comment, incs, code)
+        done = (hex_addr in solved_set) if solved_set is not None else solved_file in sources
+        out[topic].append({"address": shown_addr, "name": shown_name((r.get("name") or "").strip(), comment),
+                           "solved": done})
+    return out
+
+
+def topic_section(topic_data):
+    number = ' class="n"'
+    total = sum(len(v) for v in topic_data.values())
+    summary_rows, details = [], []
+    for topic in TOPIC_ORDER:
+        items = sorted(topic_data.get(topic, []), key=lambda f: f["address"].lower())
+        if not items:
+            continue
+        done, n = sum(f["solved"] for f in items), len(items)
+        share = done / n if n else 0
+        summary_rows.append((html.escape(topic), f"{done:,} of {n:,}",
+                             f"{share:.1%}"
+                             f'<div class="bar" role="progressbar" aria-label="{html.escape(topic)} solved" '
+                             f'aria-valuemin="0" aria-valuemax="{n}" aria-valuenow="{done}">'
+                             f'<i style="width:{share:.2%}"></i></div>'))
+        body = "".join(
+            f"<tr><td>{html.escape(f['address'])}</td>"
+            f"<td>{html.escape(f['name'] or 'No name yet')}</td>"
+            f"<td>{'Solved' if f['solved'] else 'Not solved yet'}</td></tr>\n" for f in items)
+        details.append(
+            f'<details><summary>{html.escape(topic)}: {done:,} of {n:,} solved</summary>'
+            f'<div class="wide"><table><thead><tr><th scope="col">Address</th>'
+            f'<th scope="col">Name</th><th scope="col">Status</th></tr></thead>'
+            f"<tbody>\n{body}</tbody></table></div></details>\n")
+    note = (f'<p><small>This is an approximate grouping: each function is placed in one topic by its name and '
+            f'the classes and headers in its file. Every game function is counted once, so the topic totals add '
+            f'up to {total:,}. A name marked (guess) was chosen by a solver and is not from the game.</small></p>\n')
+    return (note + table([("Topic", ""), ("Solved", number), ("%", number)], summary_rows,
+                         "No functions yet.") + "".join(details))
+
+
 def who(shown, user):
     name = f"<bdi>{html.escape(shown)}</bdi>"
     return f'<a href="https://github.com/{user}" rel="noreferrer">{name}</a>' if user else name
@@ -220,6 +366,10 @@ small, footer { color: var(--dim); }
 th.n { white-space: normal; font-size: .72rem; }
 th.n:first-child, td.n:first-child { width: 1%; text-align: left; padding-right: 1rem; }
 footer { margin-top: 2rem; }
+details { border-top: 1px solid var(--line); padding: .6rem 0; }
+summary { cursor: pointer; font-weight: 700; }
+summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+details table { margin-top: .4rem; }
 @media (max-width: 30rem) {
   body { font-size: .9rem; }
   h1 { font-size: 1.5rem; }
@@ -247,6 +397,9 @@ pull request. You need your own copy of the game.</p>
 <p>Small functions are usually easier to do first. This shows how many are done in each size group.</p>
 @SIZES@</section>
 <section>
+<h2>Progress by topic</h2>
+@TOPICS@</section>
+<section>
 <h2>Ranking</h2>
 @RANKING@</section>
 <section>
@@ -259,7 +412,7 @@ pull request. You need your own copy of the game.</p>
 """
 
 
-def page(functions, total, total_bytes, all_sizes):
+def page(functions, total, total_bytes, all_sizes, topic_data=None):
     number = ' class="n"'
     progress = (bar("Functions", len(functions), total)
                 + bar("Bytes", sum(f["size"] for f in functions), total_bytes))
@@ -285,15 +438,20 @@ def page(functions, total, total_bytes, all_sizes):
             "author like any other.</small></p>\n" if examples else "")
     out = PAGE.replace("@REPO@", REPO)
     # One pass, so that a name holding a placeholder stays as it is.
-    parts = {"@PROGRESS@": progress, "@SIZES@": sizes, "@RANKING@": ranks, "@LATEST@": latest, "@NOTE@": note}
+    parts = {"@PROGRESS@": progress, "@SIZES@": sizes, "@TOPICS@": topic_section(topic_data or {}),
+             "@RANKING@": ranks, "@LATEST@": latest, "@NOTE@": note}
     return re.sub("|".join(parts), lambda m: parts[m[0]], out)
 
 
 def build(root, folder):
     functions, total, total_bytes, all_sizes = solved(root)
+    topic_data = topics(root, {f["address"] for f in functions})
+    names = {e["address"][2:].lower(): e["name"] for entries in topic_data.values() for e in entries}
+    for f in functions:
+        f["name"] = f["name"] or names.get(f["address"].lower(), "")
     out = Path(folder) / "index.html"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(page(functions, total, total_bytes, all_sizes), "utf-8", newline="\n")
+    out.write_text(page(functions, total, total_bytes, all_sizes, topic_data), "utf-8", newline="\n")
     return out, len(functions), total
 
 

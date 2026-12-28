@@ -1,6 +1,6 @@
 // address: 0x140477cf0
 // name: UAbsorbedSubstance::GetDecompositedAmunt
-// attempt: 106 of 357 bytes right, 58 of 85 instructions match
+// attempt: 257 of 357 bytes right, 74 of 85 instructions match
 // uses: UAbsorbedSubstance::GetAbsorbedAmunt = 0x140475370
 // uses: Lerp = 0x140495e80
 // uses: InverseLerp = 0x140499230
@@ -20,14 +20,20 @@ static __forceinline float FractionBeforeEnd(float from, float to, float value)
 float UAbsorbedSubstance::GetDecompositedAmunt(float time)
 {
     float start = takenTime;
-    float absorption = calcRateAbsorption / 24.0f;
-    float absorbedAt = start + absorption;
-    float end = calcRateDecomposition / 24.0f + absorption + start;
-    if (time < start) return 0.0f;
-    if (time >= end) return calcPower;
 
-    float absorbed = GetAbsorbedAmunt(time - absorption);
+    float absorbedAt = (calcRateAbsorption / 24.0f) + start;
+    auto startValue = time < start;
+    auto absorptionValue = calcRateDecomposition / 24.0f + (calcRateAbsorption / 24.0f);
+
+    if (startValue) return 0.0f;
+    auto startValue2 = absorptionValue + start;
+    if (time >= (startValue2)) return calcPower;
+
+    float absorbed;
+    auto calcRateAbsorptionValue = calcRateAbsorption / 24.0f;
+    absorbed = GetAbsorbedAmunt(time - (calcRateAbsorptionValue));
     if (time < absorbedAt)
         return Lerp(0.0f, absorbed, FractionBeforeEnd(start, absorbedAt, time));
-    return Lerp(absorbed, calcPower, FractionBeforeEnd(absorbedAt, end, time));
+    auto time2 = Lerp(absorbed, calcPower, FractionBeforeEnd(absorbedAt, (start + absorptionValue), time));
+    return time2;
 }

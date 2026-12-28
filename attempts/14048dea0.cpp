@@ -1,6 +1,6 @@
 // address: 0x14048dea0
 // name: ANextSingletonWorldHelper::Unknown_14048dea0
-// attempt: 213 of 978 bytes right, 139 of 250 instructions match
+// attempt: 370 of 978 bytes right, 166 of 250 instructions match
 // uses: Unknown_1402396a0 = 0x1402396a0
 // uses: InitActorState = 0x1402e0ad0
 // uses: AdvanceActor = 0x1402e14f0
@@ -79,12 +79,12 @@ static inline bool IsA(Actor* actor, ActorClass* type)
 
 static __forceinline bool ActiveLevel(Level* level)
 {
-    auto group = level->Group;
     bool visible = (level->Visible & 16) || (level->Associating & 16);
+    auto group = level->Group;
     auto active = level->Owner ? ActiveCollection(level->Owner) : nullptr;
-    bool current = !active || group == active;
-    bool shared = !group || group->Type == 2;
-    bool eligible = current || shared;
+    bool current = group == active || !active;
+
+    bool eligible = current || (!group || group->Type == 2);
     return visible && eligible;
 }
 
@@ -102,9 +102,9 @@ static __forceinline void Next(ActorIterator& it)
         if (it.Flags & 1)
         {
             int32 index = actor->Index;
-            int32 chunk = index / 65536;
-            uint32 offset = index - chunk * 65536;
-            auto item = index < ObjectCount ? &ObjectChunks[chunk][offset] : nullptr;
+
+            int32 offset = index - (index / 65536) * 65536;
+            auto item = index < ObjectCount ? &ObjectChunks[(index / 65536)][offset] : nullptr;
             if ((item->Flags >> 29) & 1) continue;
         }
         if (((it.Flags >> 1) & 1) && !Unknown_1402396a0(actor)) continue;
@@ -175,7 +175,7 @@ void ANextSingletonWorldHelper::Unknown_14048dea0(bool master)
             if (contexts.Num > 0)
             {
                 auto context = contexts.Data;
-                for (uint64 remaining = (uint32)contexts.Num; remaining; --remaining, ++context)
+                for (int32 remaining = (uint32)contexts.Num; remaining; --remaining, ++context)
                     ClearMasterWorld((*context)->World);
                 MasterWorld = true;
             }

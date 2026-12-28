@@ -20,6 +20,7 @@ Windows only. Run them in the project folder. Addresses look like `0x14047d610`.
 |---|---|
 | `python dds.py setup` | Once per PC: finds the game, downloads the compiler, tests both |
 | `python dds.py next --min 30 --max 90` | Suggests functions of that size in bytes that have no file yet |
+| `python dds.py next --closest` | Lists the saved attempts that are nearest to a match |
 | `python dds.py show ADDR` | The game's code for a function, also for engine functions it calls; takes several |
 | `python dds.py show ADDR --callers` | The same, plus the listed functions that refer to it |
 | `python dds.py new ADDR` | Creates `src/game/<address>.cpp` |
@@ -138,7 +139,7 @@ void ABU_UpgradeLineActor::RefreshDetails()
 ## Code quality
 
 A match is not enough. Ask: **would the game's programmer have typed this, and can a reader understand it without the
-disassembly?** Where a rule and the bytes disagree, keep the match and say why in a comment.
+disassembly?** **No tricks are allowed:** if it only matches with a trick, it is not solved. Save it as an attempt.
 
 - **A placeholder beats a guess.** `Unknown_<address>`, or bytes left in an `unknown_` block, is honest; a
   confident name without evidence misleads. Names the game gives are kept as written, even odd or misspelled ones.
@@ -154,8 +155,8 @@ disassembly?** Where a rule and the bytes disagree, keep the match and say why i
   same type. When only such a thing matches, something real is missing: often a wrong type or an inline helper.
 - **Check permuter output.** Read, clean up and check that the output of `tools/permute.py` keeps the same behaviour
   before sending it, and say in the pull request that the script was used.
-- **Keep the game's own oddities** (a bug, a value read and dropped) and mark them `// NOTE: the game ...`, but only
-  after the plain version did not match.
+- **Keep the game's own bugs** and mark them `// NOTE: the game ...`. This never covers a line, local or type added only
+  to steer the compiler, such as an unused read, `(void)x` or a wrapper struct around one value.
 - **Comments say what the code cannot**: why, and what is uncertain. Do not retell the code.
 
 `python dds.py quality ADDR` finds some of this. It never fails `verify` or a review, and a clean report does not
@@ -182,7 +183,8 @@ nested types or function bodies; `typedef`, `using`, `namespace` and `enum` are 
 
 - Assembly, raw bytes, compiler barriers, or pragmas (only `once` and `pack` are accepted).
 - Decompiler names such as `param_1`, `uVar2`, `undefined8` or `FUN_1404848c0`.
-- Odd code that is only there to please the checker, if a normal way to write it also matches.
+- Tricks: any code that is only there to please the checker, even when nothing else matches. A comment explaining it
+  does not make it allowed.
 - Game files, disassembly, local paths, people's names or e-mail addresses in a commit, pull request or issue.
 - Changing the game's own files.
 - Pushing, opening a pull request or issue, or merging without being asked.

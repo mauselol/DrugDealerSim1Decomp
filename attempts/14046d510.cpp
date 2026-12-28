@@ -1,6 +1,6 @@
 // address: 0x14046d510
 // name: AWorldTimeAndConditions::CalcSunPhysics
-// attempt: 458 of 912 bytes right, 138 of 192 instructions match
+// attempt: 448 of 912 bytes right, 140 of 192 instructions match
 // uses: AWorldTimeAndConditions::GetCurrentFloatHour = 0x1404771c0
 // uses: AWorldTimeAndConditions::GetCurrentCloudsLevel = 0x140476d00
 // uses: AWorldTimeAndConditions::GetSunLigthPower = 0x140479b30
@@ -96,7 +96,7 @@ void AWorldTimeAndConditions::CalcSunPhysics()
                     else
                     {
                         float distance = offset;
-                        if (offset < 0.0f)
+                        if (0.0f > offset)
                             distance = -offset;
                         currentFactors->atmosphereSunReflections = Lerp(1.0f, 2.0f, 1.0f - 2.0f * distance);
                         currentFactors->sunPower = 0.0f;
@@ -111,8 +111,8 @@ void AWorldTimeAndConditions::CalcSunPhysics()
                 }
 
                 UWTACFactorsComponent* factors = currentFactors;
-                float power = GetSunLigthPower();
-                float sunLight = power * factors->sunPower;
+
+                float sunLight = GetSunLigthPower() * factors->sunPower;
                 float light = factors->atmosphereSunReflections * 200.0f + sunLight;
                 factors->brightnessLevel = Lerp(0.0f, 1.0f, TimeFraction(0.0f, 100000.0f, light));
             }

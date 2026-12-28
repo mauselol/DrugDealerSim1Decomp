@@ -1,63 +1,63 @@
 // address: 0x140487d50
 // name: ATS_Manager::RecalcTunnelsRates
-// attempt: 410 of 727 bytes right, 135 of 155 instructions match
+// attempt: 527 of 727 bytes right, 142 of 155 instructions match
 // uses: ATS_Manager::RecalcProgressReports = 0x140487a60
 #include "types/ATS_Manager.h"
 
 namespace
 {
-struct FSetElementId
-{
-    int32 Index;
-    __forceinline FSetElementId() {}
-    __forceinline FSetElementId(int32 i) : Index(i) {}
-    __forceinline bool IsValidId() const { return Index != -1; }
-};
-struct IntSetElement
-{
-    int32 Value;
-    FSetElementId HashNextId;
-    int32 HashIndex;
-};
-template <class T> __forceinline T* IfAThenAElseB(T* A, T* B)
-{
-    return reinterpret_cast<T*>(reinterpret_cast<int64>(A) | (-(int64)!A & reinterpret_cast<int64>(B)));
-}
-struct FHashAllocator
-{
-    int32 InlineData[2];
-    FSetElementId* SecondaryData;
-    __forceinline FSetElementId* GetAllocation() const
+    struct FSetElementId
     {
-        return IfAThenAElseB<FSetElementId>(SecondaryData, (FSetElementId*)InlineData);
+        int32 Index;
+        __forceinline FSetElementId() {}
+        __forceinline FSetElementId(int32 i) : Index(i) {}
+        __forceinline bool IsValidId() const { return Index != -1; }
+    };
+    struct IntSetElement
+    {
+        int32 Value;
+        FSetElementId HashNextId;
+        int32 HashIndex;
+    };
+    template <class T> __forceinline T* IfAThenAElseB(T* A, T* B)
+    {
+        return reinterpret_cast<T*>(reinterpret_cast<int64>(A) | (-(int64)!A & reinterpret_cast<int64>(B)));
     }
-};
-struct IntSet
-{
-    TArray<IntSetElement> Elements;
-    uint8 AllocationFlags[0x20];
-    int32 FirstFreeIndex, NumFreeIndices;
-    FHashAllocator Hash;
-    int32 HashSize;
-
-    __forceinline int32 Num() const { return Elements.Num - NumFreeIndices; }
-    __forceinline FSetElementId GetTypedHash(int32 HashIndex) const
+    struct FHashAllocator
     {
-        return Hash.GetAllocation()[HashIndex & (HashSize - 1)];
-    }
-    __forceinline FSetElementId FindId(int32 Key) const
-    {
-        if (Num())
+        int32 InlineData[2];
+        FSetElementId* SecondaryData;
+        __forceinline FSetElementId* GetAllocation() const
         {
-            for (FSetElementId ElementId = GetTypedHash(Key); ElementId.IsValidId(); ElementId = Elements.Data[ElementId.Index].HashNextId)
-            {
-                if (Elements.Data[ElementId.Index].Value == Key) return ElementId;
-            }
+            return IfAThenAElseB<FSetElementId>(SecondaryData, (FSetElementId*)InlineData);
         }
-        return FSetElementId(-1);
-    }
-    __forceinline bool Contains(int32 Key) const { return FindId(Key).IsValidId(); }
-};
+    };
+    struct IntSet
+    {
+        TArray<IntSetElement> Elements;
+        uint8 AllocationFlags[0x20];
+        int32 FirstFreeIndex, NumFreeIndices;
+        FHashAllocator Hash;
+        int32 HashSize;
+
+        __forceinline int32 Num() const { return Elements.Num - NumFreeIndices; }
+        __forceinline FSetElementId GetTypedHash(int32 HashIndex) const
+        {
+            return Hash.GetAllocation()[HashIndex & (HashSize - 1)];
+        }
+        __forceinline FSetElementId FindId(int32 Key) const
+        {
+            if (Num())
+            {
+                for (FSetElementId ElementId = GetTypedHash(Key); ElementId.IsValidId(); ElementId = Elements.Data[ElementId.Index].HashNextId)
+                {
+                    if (Elements.Data[ElementId.Index].Value == Key) return ElementId;
+                }
+            }
+            return FSetElementId(-1);
+        }
+        __forceinline bool Contains(int32 Key) const { return FindId(Key).IsValidId(); }
+    };
 
 }
 
@@ -86,7 +86,7 @@ void ATS_Manager::RecalcTunnelsRates()
             float walkSpeed = WorkersWalkBaseSpeedMetersPerGameHour;
             float digTime = DigTimeHours;
             if (conn.UpgradesLog.Num >= 1)
-            for (const FTS_UpgradeBuyData& bought : conn.UpgradesLog)
+                for (const FTS_UpgradeBuyData& bought : conn.UpgradesLog)
             {
                 if (bought.UpgradeIndex < upgradeCount)
                 {
@@ -97,9 +97,8 @@ void ATS_Manager::RecalcTunnelsRates()
                     float addedCost = 0.0f;
                     if (upgrade.AdditionalWorkersCount > 0)
                     {
-                        float workers = (float)upgrade.AdditionalWorkersCount;
-                        digSpeed += workers * MeterDigSpeedPerWorkerPerGameHour * upgrade.AdditionalWorkersEfficiency;
-                        addedCost = workers * PricePerHour;
+                        addedCost = ((float)upgrade.AdditionalWorkersCount) * PricePerHour;
+                        digSpeed += ((float)upgrade.AdditionalWorkersCount) * MeterDigSpeedPerWorkerPerGameHour * upgrade.AdditionalWorkersEfficiency;
                     }
                     hourCost += addedCost + upgrade.AdditionalCostPerHour;
                     meterCost += upgrade.AdditionalCostPerMeter;
@@ -108,7 +107,7 @@ void ATS_Manager::RecalcTunnelsRates()
                     seekFactor += upgrade.DEARaidSeekSpeedFactor;
                 }
             }
-            conn.CurrentDigSpeedPerHour = digSpeed;
+
             conn.CurrentHourCost = hourCost;
             conn.CurrentMeterCost = meterCost;
             conn.CurrentWorkersWalkSpeed = (walkFactor + 1.0f) * walkSpeed;
@@ -120,6 +119,7 @@ void ATS_Manager::RecalcTunnelsRates()
             conn.CurrentDEASeekSpeedFactor = seekFactor;
             if (!(conn.CurrentDEASeekSpeedFactor > MinDEASeekSpeedAbsClamp))
                 conn.CurrentDEASeekSpeedFactor = MinDEASeekSpeedAbsClamp;
+            conn.CurrentDigSpeedPerHour = digSpeed;
         }
     }
     RecalcProgressReports();

@@ -1,6 +1,5 @@
 // address: 0x14048d250
 // name: AHumanoidActor::SaveDataSnapshot
-// attempt: 590 of 986 bytes right, 230 of 254 instructions match
 // uses: FindFirstSetBit = 0x14023f060
 // uses: TArrayFloatResizeGrow = 0x1402468e0
 // uses: UAddictionComp::StoreSaveData = 0x140490530
@@ -55,15 +54,16 @@ static inline void SeekSetBit(FSetBitIterator& it)
 {
     const FAllocationBits& flags = *it.Array;
     const uint32* words = BitWords(flags);
-    int32 lastWord = (flags.NumBits - 1) / 32;
-    uint64 remaining = words[it.WordIndex] & it.UnvisitedBitMask;
+    int32 num = flags.NumBits;
+    int32 lastWord = (num - 1) / 32;
+    uint32 remaining = words[it.WordIndex] & it.UnvisitedBitMask;
     while (!remaining)
     {
         ++it.WordIndex;
         it.BaseBitIndex += 32;
         if (it.WordIndex > lastWord)
         {
-            it.CurrentBitIndex = flags.NumBits;
+            it.CurrentBitIndex = num;
             return;
         }
         it.UnvisitedBitMask = ~0u;
@@ -73,8 +73,8 @@ static inline void SeekSetBit(FSetBitIterator& it)
     unsigned long bit;
     int32 leading = _BitScanReverse(&bit, it.Mask) ? 31 - bit : 32;
     it.CurrentBitIndex = it.BaseBitIndex + 31 - leading;
-    if (it.CurrentBitIndex > flags.NumBits)
-        it.CurrentBitIndex = flags.NumBits;
+    if (it.CurrentBitIndex > num)
+        it.CurrentBitIndex = num;
 }
 
 static __forceinline FSetBitIterator MakeBitIterator(const FAllocationBits& flags, int32 start)

@@ -1,6 +1,6 @@
 // address: 0x140494d40
 // name: ATriggeredDrugEffect::ValidatePTRS
-// attempt: 336 of 838 bytes right, 143 of 210 instructions match
+// attempt: 647 of 838 bytes right, 163 of 210 instructions match
 // uses: Unknown_1402396a0 = 0x1402396a0
 // uses: InitActorState = 0x1402e0ad0
 // uses: AdvanceActor = 0x1402e14f0
@@ -78,21 +78,17 @@ static __forceinline bool ActiveLevel(Level* level)
     bool visible = (level->Visible & 16) || (level->Associating & 16);
     auto group = level->Group;
     auto active = level->Owner ? ActiveCollection(level->Owner) : nullptr;
-    bool current = !active || group == active;
     bool shared = !group || group->Type == 2;
+    bool current = !active || group == active;
     bool eligible = current || shared;
     return visible && eligible;
 }
 
 static inline ObjectItem* ObjectAt(int32 index)
 {
-    if (index < ObjectCount)
-    {
-        int32 chunk = index / 65536;
-        int32 offset = index - chunk * 65536;
-        return &ObjectChunks[chunk][offset];
-    }
-    return nullptr;
+    int32 chunk = index / 65536;
+    uint32 offset = index - chunk * 65536;
+    return index < ObjectCount ? &ObjectChunks[chunk][offset] : nullptr;
 }
 
 static __forceinline void Next(ActorIterator& it)

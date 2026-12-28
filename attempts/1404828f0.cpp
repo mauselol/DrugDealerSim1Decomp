@@ -1,6 +1,6 @@
 // address: 0x1404828f0
 // name: AHumanoidActor::NoticeDrugTook
-// attempt: 485 of 2075 bytes right, 348 of 425 instructions match
+// attempt: 1193 of 2075 bytes right, 366 of 425 instructions match
 // uses: ResizeBitArray = 0x140245dd0
 // uses: ResizeSetElements = 0x140246e60
 // uses: AddInBodySubstance = 0x14045abd0
@@ -119,12 +119,10 @@ static inline void* NewObject(void* outer, FName name, void* (*staticClass)())
 template<class T>
 static inline void EnsureFactors(T*& dest, UAbsorbedSubstanceComp* taken, const wchar_t* label, void* (*staticClass)())
 {
-    if (!dest)
-    {
-        void* outer = taken->outerPrivate;
+    if (!(!dest)) return;
+    void* outer = taken->outerPrivate;
         FName name;
         dest = static_cast<T*>(NewObject(outer, *FNameConstruct(&name, label, 1), staticClass));
-    }
 }
 
 static inline float CurrentDayTime()
@@ -153,8 +151,9 @@ static inline void DeepCopyHealth(UAbsorbedSubstanceComp* taken, UEB_BodyHealth*
 {
     EnsureFactors(taken->takenHealth, taken, L"TempHealthFactors", EB_BodyHealth_StaticClass);
     taken->takenHealth->innerType = health->innerType;
+    auto digestiveSystemValue = health->digestiveSystem;
     taken->takenHealth->nervousSystem = health->nervousSystem;
-    taken->takenHealth->digestiveSystem = health->digestiveSystem;
+    taken->takenHealth->digestiveSystem = digestiveSystemValue;
     taken->takenHealth->urinaryTract = health->urinaryTract;
     taken->takenHealth->liver = health->liver;
     taken->takenHealth->kidneys = health->kidneys;

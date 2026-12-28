@@ -1,6 +1,6 @@
 // address: 0x140491480
 // name: ALockpickPuzzle::Tick
-// attempt: 212 of 1195 bytes right, 156 of 242 instructions match
+// attempt: 996 of 1195 bytes right, 214 of 242 instructions match
 // uses: ALockpickPuzzle::GetCurrentResistance = 0x140477630
 // uses: ALockpickPuzzle::IsBobbyPinInUnlockZone = 0x14047d590
 // uses: ALockpickPuzzle::Unknown_140482830 = 0x140482830
@@ -47,7 +47,7 @@ void ALockpickPuzzle::Tick(float deltaTime)
                 screwDriverAngle = ShakeAngle(progress, shakeAmplitude);
                 if (flag36a == true)
                     Unknown_140482830(deltaTime / difficultyTimeMargins.Data[difficultyLevel] *
-                        difficultyHealthDrops.Data[difficultyLevel] * baseShakeDamageFactor, false);
+                    difficultyHealthDrops.Data[difficultyLevel] * baseShakeDamageFactor, false);
             }
             else
             {
@@ -58,8 +58,8 @@ void ALockpickPuzzle::Tick(float deltaTime)
                 }
                 else
                 {
-                    delay += deltaTime;
                     screwDriverAngle = 0.f;
+                    delay += deltaTime;
                     if (delay >= releaseDelay)
                     {
                         delay = 0.f;
@@ -71,13 +71,8 @@ void ALockpickPuzzle::Tick(float deltaTime)
         if (unknown_458[0] == 1)
         {
             unknown_470 += deltaTime;
-            if (!(screwDriverAngle <= 0.f))
-            {
-                float fraction = 1.f - Progress(unknown_470, releaseDuration);
-                if (fraction < 1.f) screwDriverAngle = Lerp(0.f, releaseScrewDriverAngle, fraction);
-                else screwDriverAngle = 0.f;
-            }
-            else
+
+            if ((screwDriverAngle <= 0.f))
             {
                 delay += deltaTime;
                 if (delay >= releaseDelay)
@@ -86,6 +81,13 @@ void ALockpickPuzzle::Tick(float deltaTime)
                     unknown_458[0] = 0;
                     flag440 = false;
                 }
+            }
+            else
+            {
+                auto releaseDuration2 = Progress(unknown_470, releaseDuration);
+                float fraction = 1.f - releaseDuration2;
+                if (fraction < 1.f) screwDriverAngle = Lerp(0.f, releaseScrewDriverAngle, fraction);
+                else screwDriverAngle = 0.f;
             }
         }
     }
@@ -112,7 +114,7 @@ void ALockpickPuzzle::Tick(float deltaTime)
                     else RandomizeShake();
                 }
                 Unknown_140482830(deltaTime / difficultyTimeMargins.Data[difficultyLevel] *
-                    difficultyHealthDrops.Data[difficultyLevel], true);
+                difficultyHealthDrops.Data[difficultyLevel], true);
             }
             else if (!(screwDriverAngle < 89.5f))
             {
