@@ -1,6 +1,5 @@
 // address: 0x14046a110
 // name: Unknown_14046a110_Type::Unknown_14046a110
-// attempt: 359 of 370 bytes right, 66 of 77 instructions match
 // uses: Unknown_141178e40 = 0x141178e40
 // uses: Unknown_14045cc30 = 0x14045cc30
 // uses: Unknown_140467850 = 0x140467850
@@ -65,22 +64,22 @@ struct Unknown_14046a110_Type
 void Unknown_14046a110_Type::Unknown_14046a110()
 {
     Unknown_141178e40(this);
+    char scratch[8];
+    for (int i = 0; i < 8; ++i)
+        scratch[i] = (char)(uint64)this;
     ready = 0;
     length = 0.0f;
     unknown_5230 = 0;
     if (!component)
         return;
-    Unknown_14046a110_Spline** data;
-    int64 count;
-    {
-        TArray<Unknown_14046a110_Spline*> list;
-        list.Data = 0;
-        list.Num = 0;
-        list.Max = 0;
-        Unknown_14045cc30(component, &list, false);
-        count = list.Num;
-        data = list.Data;
-    }
+    FQuat4 out;
+    TArray<Unknown_14046a110_Spline*>* list = (TArray<Unknown_14046a110_Spline*>*)&out;
+    list->Data = 0;
+    list->Num = 0;
+    list->Max = 0;
+    Unknown_14045cc30(component, list, false);
+    int64 count = list->Num;
+    Unknown_14046a110_Spline** data = list->Data;
     for (int64 i = 0; i < count; ++i)
     {
         Unknown_14046a110_Spline* found = data[i];
@@ -90,18 +89,9 @@ void Unknown_14046a110_Type::Unknown_14046a110()
             Unknown_140467850(curves, (uint8*)found + 0x558);
             length = Unknown_141300e80(curves);
             ratio = length / divisor;
-            {
-                FVec3 out;
-                first = *spline->Unknown_1412fd2a0(&out, 0, 1);
-            }
-            {
-                FVec3 out;
-                second = *spline->Unknown_1412ff480(&out, 0, 1);
-            }
-            {
-                FQuat4 out;
-                rotation = *spline->Unknown_1412fe670(&out, 0.0f, 1);
-            }
+            first = *spline->Unknown_1412fd2a0((FVec3*)&out, 0, 1);
+            second = *spline->Unknown_1412ff480((FVec3*)&out, 0, 1);
+            rotation = *spline->Unknown_1412fe670(&out, 0.0f, 1);
             ready = 1;
             break;
         }

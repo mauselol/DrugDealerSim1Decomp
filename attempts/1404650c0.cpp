@@ -1,6 +1,6 @@
 // address: 0x1404650c0
 // name: Unknown_1404650c0
-// attempt: 335 of 383 bytes right, 70 of 73 instructions match
+// attempt: 369 of 383 bytes right, 71 of 73 instructions match
 // The constructor of UNextSingleton: it calls UNextSingleton::InitSystemsActors on itself.
 // uses: Unknown_14072dc20 = 0x14072dc20
 // uses: VTable_141fa6c68 = 0x141fa6c68
@@ -25,19 +25,14 @@ struct Unknown_1404650c0_Cache
     uint8 unknown_50[0x2b0];
 };
 
-static inline void SetVector(double* v, double value)
-{
-    v[0] = value;
-    v[1] = value;
-    v[2] = value;
-}
-
 static inline Unknown_1404650c0_Cache* Init(Unknown_1404650c0_Cache* cache)
 {
-    cache->b = 0;
     cache->a = 0;
-    SetVector(cache->min, 1000000.0);
-    SetVector(cache->max, -1000000.0);
+    cache->b = 0;
+    for (int i = 0; i < 3; ++i)
+        cache->min[i] = 1000000.0;
+    for (int i = 0; i < 3; ++i)
+        cache->max[i] = -1000000.0;
     cache->count = 0;
     cache->flags = 0;
     return cache;
@@ -52,8 +47,8 @@ UNextSingleton* Unknown_1404650c0(UNextSingleton* self)
 {
     Unknown_14072dc20(self);
     uint8* p = (uint8*)self;
-    *(void**)p = &VTable_141fa6c68;
     self->loadCachePtr = 0;
+    *(void**)p = &VTable_141fa6c68;
     self->worldAssigned = false;
     self->isLoading = false;
     self->canSaveDependedInstancesInit = true;
