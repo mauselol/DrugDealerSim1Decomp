@@ -116,6 +116,9 @@ there. Use a bare offset only if no class fits, and say why in a comment.
 
 More tested patterns, such as clamps, loops and stack layout: [codegen.md](codegen.md).
 
+Compare matching instructions first, then bytes in the right place, as `save` does. In `NoticeDrugTook`,
+copying the name before cleanup raised the instruction count from 322 to 348 while matching bytes fell from 492 to 485.
+
 - Swapped blocks, `je` where the game has `jne`: turn the `if` around or return early the other way.
 - `jae` where the game has `jbe`: swap the sides of the comparison (`a >= b` becomes `b <= a`) or test the opposite.
 - Different registers or order: change the order of operands or statements, or add or remove a local variable.
