@@ -13,3 +13,5 @@
     bool OptSystemOperational();
     void WTACRecover();
     void TestCallFunction();
+    bool NPCSystemOperational();
+    void PrepareInstancesForSaveEvent();

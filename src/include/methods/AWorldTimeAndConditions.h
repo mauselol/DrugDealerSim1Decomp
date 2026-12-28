@@ -49,3 +49,6 @@
     void EndRain();
     float GetAnyTimeCloudsLevel(int32 index, float hour);
     class UDayConditionsLogger_UE* GetFogLogger(int32 index);
+    float GetCurrentTimeForUltraSky();
+    float GetCurrentMoonPhase();
+    bool GetCurrentMoonShadows();
