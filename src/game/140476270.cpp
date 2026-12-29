@@ -61,7 +61,7 @@ static inline double DayResult(UNextSingleton* singleton)
     }
     return 0.0;
 }
-double Unknown_140476270()
+double Unknown_140476270(void*)
 {
     FUObjectBase* obj = GEngine->GameSingleton;
     if (obj && IsChildOf(obj, UNextSingletonStaticClass()) && IsValidLowLevelFast(obj))

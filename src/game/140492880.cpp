@@ -1,14 +1,13 @@
 // address: 0x140492880
 // name: ATS_Manager::Tick
-// attempt: 94 of 250 bytes right, 29 of 55 instructions match
 // uses: Unknown_1411954d0 = 0x1411954d0
 // uses: Unknown_140476270 = 0x140476270
 // uses: ATS_Manager::GetCurrentGameTime = 0x1404772a0
 // uses: sub_14046df80 = 0x14046df80
 #include "types/ATS_Manager.h"
 
-void Unknown_1411954d0(void* self);
-double Unknown_140476270();
+void Unknown_1411954d0(void* self, float deltaTime);
+double Unknown_140476270(void*);
 void sub_14046df80(ATS_Manager* manager, double elapsedDays, double gameTime);
 
 static inline double DaysSince(double last, double now)
@@ -21,16 +20,16 @@ static inline double DaysSince(double last, double now)
 
 void ATS_Manager::Tick(float deltaTime)
 {
-    Unknown_1411954d0(this);
+    Unknown_1411954d0(this, deltaTime);
     if (!InstanceReady)
         return;
     if (lastRecalcDay < 0.0)
-        lastRecalcDay = Unknown_140476270();
+        lastRecalcDay = Unknown_140476270(this);
     ++NonCalcFrames;
     NonCalcTime += deltaTime;
     if (NonCalcFrames >= StateRecalcMinFrames || NonCalcTime >= StateRecalcMinTime)
     {
-        double now = Unknown_140476270();
+        double now = Unknown_140476270(this);
         double elapsed = DaysSince(lastRecalcDay, now);
         if (elapsed > 0.0)
         {
