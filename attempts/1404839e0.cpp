@@ -1,6 +1,6 @@
 // address: 0x1404839e0
 // name: ATS_Manager::PrepareDataForSave
-// attempt: 254 of 1927 bytes right, 137 of 407 instructions match
+// attempt: 154 of 1927 bytes right, 237 of 407 instructions match
 // uses: TArrayFloatResizeGrow = 0x1402468e0
 // uses: TArray8ResizeTo = 0x1403092a0
 // uses: FMemoryMove = 0x141e3e34a
@@ -19,16 +19,16 @@ static inline TArray<T> CopyArray8(const TArray<T>& src)
 {
     TArray<T> dst;
     dst.Data = nullptr;
-    dst.Num = src.Num;
-    if (src.Num != 0)
-    {
-        TArray8ResizeTo(&dst, src.Num, 0);
-        FMemoryMove(dst.Data, src.Data, (uint64)src.Num * 8);
-    }
-    else
+    int32 num = src.Num;
+    T* srcData = src.Data;
+    dst.Num = num;
+    if (!num)
     {
         dst.Max = 0;
+        return dst;
     }
+    TArray8ResizeTo(&dst, num, 0);
+    FMemoryMove(dst.Data, srcData, (uint64)num * sizeof(T));
     return dst;
 }
 
@@ -89,9 +89,8 @@ static inline void DestroyIntMap(FLocalIntMap& m)
     FreeUpgradeIndex(&m);
 }
 
-static inline FTS_ConnectionData CopyConnection(const FTS_ConnectionData& src)
+static __forceinline void CopyConnection(FTS_ConnectionData& dst, const FTS_ConnectionData& src)
 {
-    FTS_ConnectionData dst;
     dst.ConnectionIndex = src.ConnectionIndex;
     dst.EntIndexA = src.EntIndexA;
     dst.EntIndexB = src.EntIndexB;
@@ -128,7 +127,6 @@ static inline FTS_ConnectionData CopyConnection(const FTS_ConnectionData& src)
     dst.RaidChainIndex = src.RaidChainIndex;
     dst.OldConnectionIndex = src.OldConnectionIndex;
     dst.RaidLeftTime = src.RaidLeftTime;
-    return dst;
 }
 
 void ATS_Manager::PrepareDataForSave()
@@ -173,43 +171,44 @@ void ATS_Manager::PrepareDataForSave()
 
     for (int32 i = 0; i < numConnections; ++i)
     {
-        FTS_ConnectionData conn = CopyConnection(EntConnections.Data[i]);
-        int32 base = conn.ConnectionIndex * 50;
-        SaveSpace0.Data[base + 25] = (float)conn.ConnectionIndex;
-        SaveSpace0.Data[base + 26] = (float)conn.EntIndexA;
-        SaveSpace0.Data[base + 27] = (float)conn.EntIndexB;
-        SaveSpace0.Data[base + 28] = (float)conn.BaseWorkersCount;
-        SaveSpace0.Data[base + 29] = conn.TotalDistance;
-        SaveSpace0.Data[base + 30] = conn.DugDistance;
-        SaveSpace0.Data[base + 31] = conn.MoneyForDig;
-        SaveSpace0.Data[base + 32] = conn.MoneySpend;
-        SaveSpace0.Data[base + 33] = conn.CurrentDigSpeedPerHour;
-        SaveSpace0.Data[base + 34] = conn.CurrentHourCost;
-        SaveSpace0.Data[base + 35] = conn.CurrentMeterCost;
-        SaveSpace0.Data[base + 36] = conn.CurrentWorkersWalkSpeed;
-        SaveSpace0.Data[base + 37] = conn.CurrentWorkDigTime;
-        SaveSpace0.Data[base + 38] = conn.CurrentDEASeekSpeedFactor;
-        SaveSpace0.Data[base + 39] = conn.CurrentWorkersEffieciency;
-        SaveSpace0.Data[base + 40] = conn.CreationTime;
-        if (conn.Done)
-            SaveSpace0.Data[base + 41] = 1.0f;
-        SaveSpace0.Data[base + 42] = (float)conn.RaidedCount;
-        SaveSpace0.Data[base + 43] = conn.LastReportedProgress;
-        SaveSpace0.Data[base + 44] = conn.LastReportedRaidProgress;
-        if (conn.BeeingRaided)
-            SaveSpace0.Data[base + 45] = 1.0f;
-        SaveSpace0.Data[base + 46] = conn.RaidedDistance;
-        SaveSpace0.Data[base + 47] = conn.RaidedPerc;
-        if (conn.RaidedEntranceA)
-            SaveSpace0.Data[base + 48] = 1.0f;
-        if (conn.RaidedEntranceB)
-            SaveSpace0.Data[base + 49] = 1.0f;
-        SaveSpace0.Data[base + 50] = conn.RaidTime;
-        SaveSpace0.Data[base + 51] = conn.DoubleRaidTime;
-        SaveSpace0.Data[base + 52] = conn.DoubleRaidProgress;
-        SaveSpace0.Data[base + 53] = conn.EndRaidTime;
-        SaveSpace0.Data[base + 54] = (float)conn.RaidChainIndex;
-        SaveSpace0.Data[base + 55] = (float)conn.OldConnectionIndex;
+        FTS_ConnectionData conn;
+        CopyConnection(conn, EntConnections.Data[i]);
+        int32 base = 25 + conn.ConnectionIndex * 50;
+        SaveSpace0.Data[base] = (float)conn.ConnectionIndex;
+        SaveSpace0.Data[base + 1] = (float)conn.EntIndexA;
+        SaveSpace0.Data[base + 2] = (float)conn.EntIndexB;
+        SaveSpace0.Data[base + 3] = (float)conn.BaseWorkersCount;
+        SaveSpace0.Data[base + 4] = conn.TotalDistance;
+        SaveSpace0.Data[base + 5] = conn.DugDistance;
+        SaveSpace0.Data[base + 6] = conn.MoneyForDig;
+        SaveSpace0.Data[base + 7] = conn.MoneySpend;
+        SaveSpace0.Data[base + 8] = conn.CurrentDigSpeedPerHour;
+        SaveSpace0.Data[base + 9] = conn.CurrentHourCost;
+        SaveSpace0.Data[base + 10] = conn.CurrentMeterCost;
+        SaveSpace0.Data[base + 11] = conn.CurrentWorkersWalkSpeed;
+        SaveSpace0.Data[base + 12] = conn.CurrentWorkDigTime;
+        SaveSpace0.Data[base + 13] = conn.CurrentDEASeekSpeedFactor;
+        SaveSpace0.Data[base + 14] = conn.CurrentWorkersEffieciency;
+        SaveSpace0.Data[base + 15] = conn.CreationTime;
+        if (conn.Done == true)
+            SaveSpace0.Data[base + 16] = 1.0f;
+        SaveSpace0.Data[base + 17] = (float)conn.RaidedCount;
+        SaveSpace0.Data[base + 18] = conn.LastReportedProgress;
+        SaveSpace0.Data[base + 19] = conn.LastReportedRaidProgress;
+        if (conn.BeeingRaided == true)
+            SaveSpace0.Data[base + 20] = 1.0f;
+        SaveSpace0.Data[base + 21] = conn.RaidedDistance;
+        SaveSpace0.Data[base + 22] = conn.RaidedPerc;
+        if (conn.RaidedEntranceA == true)
+            SaveSpace0.Data[base + 23] = 1.0f;
+        if (conn.RaidedEntranceB == true)
+            SaveSpace0.Data[base + 24] = 1.0f;
+        SaveSpace0.Data[base + 25] = conn.RaidTime;
+        SaveSpace0.Data[base + 26] = conn.DoubleRaidTime;
+        SaveSpace0.Data[base + 27] = conn.DoubleRaidProgress;
+        SaveSpace0.Data[base + 28] = conn.EndRaidTime;
+        SaveSpace0.Data[base + 29] = (float)conn.RaidChainIndex;
+        SaveSpace0.Data[base + 30] = (float)conn.OldConnectionIndex;
 
         FreeArrayData(conn.UpgradesLog.Data);
         FreeArrayData(conn.PayLog.Data);
