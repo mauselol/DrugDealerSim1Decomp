@@ -599,6 +599,28 @@ class Checker(unittest.TestCase):
         with mock.patch.object(dds, "FLAGS", dds.FLAGS + ["/EHsc"]):
             self.assertEqual(self.source(CALLS, text, ci=True), "REFUSED")
 
+    def test_chained_unwind_info_is_not_an_exception_cleanup(self):
+        # Registers saved only inside a branch give chained unwind entries, which refer to the function itself.
+        guard = """extern int Get(int);
+struct Guard {
+    int value;
+    Guard() : value(Get(0)) {}
+    ~Guard() { Get(value); }
+};
+"""
+        body = ("\n    Guard g;\n    if (a > 0) { int x = Get(1), y = Get(2), z = Get(3); "
+                "Get(x + y); Get(y + z); Get(z + x); }\n")
+        text = f"// address: 0x1404885f0\n// name: Chained\n#include \"core.h\"\n{guard}void Chained(int a)\n{{{body}}}\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "1404885f0.cpp"
+            f.write_text(text, "utf-8")
+            ok, out = dds.compile_file(f, Path(tmp) / "a.obj")
+            self.assertTrue(ok, out)
+            obj = dds.Obj(Path(tmp) / "a.obj")
+        self.assertTrue(any(obj.data(n)[0] >> 3 == 4 for n, s in enumerate(obj.secs, 1) if s[1] and s[2]
+                            and obj.d[20 + 40 * (n - 1):28 + 40 * (n - 1)].rstrip(b"\0") == b".xdata"))
+        self.assertTrue(obj.inline_copies)
+
     def test_out_of_line_special_members_are_not_inline_copies(self):
         for member in ("Guard", "~Guard"):
             extra = f"\nstruct Guard {{ {member}(); }};\nGuard::{member}() {{}}\n"

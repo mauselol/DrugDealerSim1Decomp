@@ -270,8 +270,11 @@ class Obj:
             # .pdata records function boundaries, not uses of a helper.
             if section != b".pdata":
                 references.update(s for _, s, _ in relocs)
-            if section == b".xdata":
-                unwind.update(s for _, s, _ in relocs)
+            if section == b".xdata" and relocs:
+                info = d[raw:raw + size]
+                # A chained entry (flag 4) ends with the start, end and unwind data of the code it continues.
+                chain = 4 + 2 * (info[2] + 1 & ~1) if info[0] >> 3 == 4 else size
+                unwind.update(s for at, s, _ in relocs if not chain <= at < chain + 12)
         self.syms, i = {}, 0
         self.inline_copies = set()
         while i < nsym:
