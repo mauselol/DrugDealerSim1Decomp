@@ -69,7 +69,7 @@ adds the class headers that are missing under `src/include/` from a UE4SS header
 new classes, and run `make_functions.py` again if it added any. Neither touches `core.h` or existing headers.
 
 The leaderboard page is built from `main` with `python tools/make_leaderboard.py public`: it writes
-`public/index.html`. It needs only Python and git, so a web host can run it on each push.
+`public/index.html` and the pictures in `public/img`. It needs only Python and git, so a web host can run it on each push.
 
 ## Rules
 

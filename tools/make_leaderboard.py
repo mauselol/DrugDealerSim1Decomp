@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the leaderboard page: python tools/make_leaderboard.py FOLDER
 
-Writes FOLDER/index.html from what is on main. Needs only Python and git.
+Writes FOLDER/index.html and FOLDER/img from what is on main. Needs only Python and git.
 A solved function is credited to the author of the commit that added its file.
 """
 import argparse
@@ -10,6 +10,7 @@ import html
 import io
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -18,6 +19,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 REPO = "https://github.com/mauselol/DrugDealerSim1Decomp"
+# Pictures the page shows, copied next to it. See tools/site/README.md for whose they are.
+PICTURES = Path(__file__).resolve().parent / "site"
 # The project's own examples, noted as such on the page.
 EXAMPLES = {"140474e80", "140477230", "14047b0d0", "14047d610", "1404885f0"}
 NOREPLY = re.compile(r"(?:\d+\+)?([^@+]+)@users\.noreply\.github\.com", re.I)
@@ -273,35 +276,41 @@ def topics(root, solved_addresses=None):
     return out
 
 
-def topic_section(topic_data):
-    number = ' class="n"'
-    total = sum(len(v) for v in topic_data.values())
-    summary_rows, details = [], []
-    for topic in TOPIC_ORDER:
-        items = sorted(topic_data.get(topic, []), key=lambda f: f["address"].lower())
-        if not items:
-            continue
-        done, n = sum(f["solved"] for f in items), len(items)
-        share = done / n if n else 0
-        summary_rows.append((html.escape(topic), f"{done:,} of {n:,}",
-                             f"{share:.1%}"
-                             f'<div class="bar" role="progressbar" aria-label="{html.escape(topic)} solved" '
-                             f'aria-valuemin="0" aria-valuemax="{n}" aria-valuenow="{done}">'
-                             f'<i style="width:{share:.2%}"></i></div>'))
-        body = "".join(
-            f"<tr><td>{html.escape(f['address'])}</td>"
-            f"<td>{html.escape(f['name'] or 'No name yet')}</td>"
-            f"<td>{'Solved' if f['solved'] else 'Not solved yet'}</td></tr>\n" for f in items)
-        details.append(
-            f'<details><summary>{html.escape(topic)}: {done:,} of {n:,} solved</summary>'
-            f'<div class="wide"><table><thead><tr><th scope="col">Address</th>'
-            f'<th scope="col">Name</th><th scope="col">Status</th></tr></thead>'
-            f"<tbody>\n{body}</tbody></table></div></details>\n")
-    note = (f'<p><small>This is an approximate grouping: each function is placed in one topic by its name and '
-            f'the classes and headers in its file. Every game function is counted once, so the topic totals add '
-            f'up to {total:,}. A name marked (guess) was chosen by a solver and is not from the game.</small></p>\n')
-    return (note + table([("Topic", ""), ("Solved", number), ("%", number)], summary_rows,
-                         "No functions yet.") + "".join(details))
+# Street names for the district map. The real topic name is always shown beside them.
+DISTRICTS = {
+    "Drugs and body effects": "The Lab", "Addiction and tolerance": "Rehab Row", "Saving": "Safehouse",
+    "Weather and time": "Skyline Heights", "Economy and contacts": "The Market", "Police": "The Precinct",
+    "Upgrades and buildings": "Hideout Works", "Lockpicking": "Back Alley", "Trains": "Rail Yard",
+    "Game world and startup": "Downtown", "Helpers and containers": "The Warehouse", "Unknown": "No Man's Land",
+}
+PACKAGES = {"1\u201316": "Crumbs", "17\u201332": "Pinch", "33\u201364": "Baggie", "65\u2013128": "Pouch",
+            "129\u2013256": "Parcel", "257\u2013512": "Brick", "513\u20131,024": "Crate",
+            "1,025\u20132,048": "Pallet", "Over 2,048": "Container"}
+TITLES = ["Kingpin", "Lieutenant", "Supplier"]
+NUMBER = ' class="n"'
+
+
+def bar(label, done, total, shown=None):
+    share = done / total if total else 0
+    return (f'<div class="bar" role="progressbar" aria-label="{shown or label} solved" aria-valuemin="0" '
+            f'aria-valuemax="{total}" aria-valuenow="{done}"><i style="width:{share:.2%}"></i></div>')
+
+
+def meter(label, hint, done, total):
+    share = done / total if total else 0
+    return (f'<div class="meter"><p><span class="label">{label}</span><small>{hint}</small></p>'
+            f'<p class="big">{share:.1%}</p><p class="of">{done:,} of {total:,}</p>'
+            f'{bar(label, done, total)}</div>\n')
+
+
+def table(heads, rows, empty, kind=""):
+    if not rows:
+        return f"<p>{empty}</p>\n"
+    head = "".join(f'<th scope="col"{c}>{h}</th>' for h, c in heads)
+    body = "".join("<tr>" + "".join(f"<td{c}>{v}</td>" for v, (_, c) in zip(row, heads)) + "</tr>\n"
+                   for row in rows)
+    return (f'<div class="wide"><table{kind}>\n<thead><tr>{head}</tr></thead>\n'
+            f'<tbody>\n{body}</tbody>\n</table></div>\n')
 
 
 def who(shown, user):
@@ -309,20 +318,76 @@ def who(shown, user):
     return f'<a href="https://github.com/{user}" rel="noreferrer">{name}</a>' if user else name
 
 
-def bar(label, done, total):
-    share = done / total if total else 0
-    return (f'<p><span class="label">{label}</span><br>{done:,} of {total:,} ({share:.1%})</p>\n'
-            f'<div class="bar" role="progressbar" aria-label="{label} solved" aria-valuemin="0" '
-            f'aria-valuemax="{total}" aria-valuenow="{done}"><i style="width:{share:.2%}"></i></div>\n')
+def stash(topic_data):
+    """One small bag for every game function, in address order; the solved ones are lit."""
+    items = sorted((f for v in topic_data.values() for f in v), key=lambda f: f["address"].lower())
+    if not items:
+        return ""
+    done = sum(f["solved"] for f in items)
+    cells = "".join(
+        f'<i{" class=on" if f["solved"] else ""} title="{html.escape(f["address"])} '
+        f'{html.escape(f["name"] or "No name yet")}: {"solved" if f["solved"] else "not solved yet"}"></i>'
+        for f in items)
+    return (f'<p class="legend"><span><i class="on"></i> {done:,} bagged</span>'
+            f'<span><i></i> {len(items) - done:,} still on the street</span></p>\n'
+            f'<div class="stash" role="img" aria-label="One square per function: {done:,} of {len(items):,} '
+            f'solved">{cells}</div>\n'
+            f'<p><small>One square per function, in address order. Point at a square to see which it is.'
+            f'</small></p>\n')
 
 
-def table(heads, rows, empty):
-    if not rows:
-        return f"<p>{empty}</p>\n"
-    head = "".join(f'<th scope="col"{c}>{h}</th>' for h, c in heads)
-    body = "".join("<tr>" + "".join(f"<td{c}>{v}</td>" for v, (_, c) in zip(row, heads)) + "</tr>\n"
-                   for row in rows)
-    return f'<div class="wide"><table>\n<thead><tr>{head}</tr></thead>\n<tbody>\n{body}</tbody>\n</table></div>\n'
+def topic_section(topic_data):
+    total = sum(len(v) for v in topic_data.values())
+    blocks, details = [], []
+    for i, topic in enumerate(TOPIC_ORDER):
+        items = sorted(topic_data.get(topic, []), key=lambda f: f["address"].lower())
+        if not items:
+            continue
+        done, n = sum(f["solved"] for f in items), len(items)
+        name = html.escape(topic)
+        street = html.escape(DISTRICTS[topic])
+        size = " big-block" if n * 7 >= total else ""
+        held = " held" if done == n else ""
+        blocks.append(
+            f'<li class="block{size}{held}"><a href="#list-{i}"><span class="street">{street}</span>'
+            f'<span class="topic">{name}</span><span class="share">{done / n:.1%}</span>'
+            f'<span class="count">{done:,} of {n:,}</span></a>{bar(name, done, n)}</li>\n')
+        body = "".join(
+            f'<tr{"" if f["solved"] else " class=open"}><td class="addr">{html.escape(f["address"])}</td>'
+            f"<td>{html.escape(f['name'] or 'No name yet')}</td>"
+            f"<td class=\"state\">{'Solved' if f['solved'] else 'Not solved yet'}</td></tr>\n" for f in items)
+        details.append(
+            f'<details><summary><span>{name}</span> <small>{done:,} of {n:,} solved</small></summary>'
+            f'<div class="wide" id="list-{i}"><table class="list"><thead><tr><th scope="col">Address</th>'
+            f'<th scope="col">Name</th><th scope="col">Status</th></tr></thead>'
+            f"<tbody>\n{body}</tbody></table></div></details>\n")
+    if not blocks:
+        return "<p>No functions yet.</p>\n"
+    note = (f'<p><small>Tap a district to open its list. This is an approximate grouping: each function is placed '
+            f'in one topic by its name and the classes and headers in its file. Every game function is counted '
+            f'once, so the topic totals add up to {total:,}. A name marked (guess) was chosen by a solver and is '
+            f'not from the game.</small></p>\n')
+    return (note + f'<ul class="map">\n{"".join(blocks)}</ul>\n'
+            f'<div class="files"><h3>District files</h3>\n' + "".join(details) + "</div>\n")
+
+
+def phone(functions, total, total_bytes):
+    """A burner phone that texts the current numbers."""
+    size = sum(f["size"] for f in functions)
+    left = total - len(functions)
+    texts = [("them", "where we at?"),
+             ("me", f"<b>{len(functions):,}</b> of {total:,} functions bagged. {left:,} left."),
+             ("them", "and by weight?"),
+             ("me", f"<b>{size / total_bytes if total_bytes else 0:.1%}</b> of the bytes. "
+                    f"the big ones are still out there.")]
+    if functions:
+        last = max(functions, key=lambda f: (f["order"], f["address"]))
+        texts.append(("them", f'last drop: <bdi>{html.escape(last["name"] or "0x" + last["address"])}</bdi>, '
+                              f'by <bdi>{html.escape(last["who"][1])}</bdi>'))
+    return ('<aside class="phone" aria-label="Progress in short"><div class="screen">'
+            '<p class="status"><span>NO SIM \u00b7 BURNER</span><span class="batt"></span></p>'
+            + "".join(f'<p class="sms {side}">{text}</p>' for side, text in texts)
+            + '</div><div class="keys" aria-hidden="true">' + "<i></i>" * 9 + "</div></aside>")
 
 
 PAGE = """<!doctype html>
@@ -332,103 +397,250 @@ PAGE = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#080b0d">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
-<link rel="icon" href="data:,">
+<meta name="theme-color" content="#141811">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23141811'/%3E%3Cpath d='M9 7h14l-2 5 3 4v9a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2v-9l3-4z' fill='none' stroke='%23c3141b' stroke-width='2.5'/%3E%3Cpath d='M11 19h10v5H11z' fill='%23a8cc58'/%3E%3C/svg%3E">
 <title>Drug Dealer Simulator decompilation: leaderboard</title>
 <style>
-:root { color-scheme: dark; --bg: #080b0d; --panel: #0f1519; --fg: #f1f2ee; --dim: #9babb0; --accent: #ffb23e;
-  --on-accent: #1a1102; --line: #222c31;
-  --sans: Archivo, system-ui, sans-serif; --mono: "Geist Mono", ui-monospace, monospace; }
-body { margin: 0 auto; max-width: 46rem; padding: 2rem 1rem; background: var(--bg); color: var(--fg);
-  font: 1rem/1.55 var(--sans); }
-h1 { font-size: 2rem; font-weight: 800; line-height: 1.15; margin: .3rem 0 1rem; }
-h2 { font-size: 1.25rem; font-weight: 700; margin: 0 0 .8rem; }
-a { color: var(--accent); }
-a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Colours and shapes follow the game's key art: inked outlines, olive and teal, burnt orange, a red stamp. */
+:root { color-scheme: dark; --bg: #141811; --panel: #212719; --fg: #f4eedb; --dim: #b3b598; --ink: #07090a;
+  --line: #48503a; --red: #c3141b; --orange: #d9802a; --mustard: #e8b84b; --teal: #5fb39c; --green: #a8cc58;
+  --paper: #ece2c2; --cloud: #c5d8b0;
+  --head: Impact, "Haettenschweiler", "Roboto Condensed", "Avenir Next Condensed", sans-serif-condensed, sans-serif;
+  --sans: system-ui, sans-serif; --mono: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 1rem/1.55 var(--sans); }
+a { color: var(--mustard); }
+a:focus-visible, summary:focus-visible { outline: 3px solid var(--mustard); outline-offset: 2px; }
+h1, h2, h3, .button, nav a, .street, .tag { font-family: var(--head); font-weight: 400; text-transform: uppercase;
+  letter-spacing: .04em; }
+h2 { font-size: clamp(2rem, 6vw, 2.8rem); line-height: 1.05; margin: 0 0 1rem; text-shadow: 3px 3px 0 var(--ink); }
+h3 { font-size: 1.4rem; margin: 1.8rem 0 .4rem; }
+small, footer { color: var(--dim); }
 .label, th { font: .72rem/1.4 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
-section { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 1.25rem;
-  margin-top: 1rem; }
-.help { border-radius: 10px; border: 1px solid var(--line); padding: .8rem 1rem; }
-.button { display: inline-block; background: var(--accent); color: var(--on-accent); font-weight: 700;
-  text-decoration: none; border-radius: 6px; padding: .45rem .9rem; margin-right: .8rem; }
-.button:focus-visible { outline-color: var(--fg); }
-.bar { height: .8rem; border: 1px solid #5d6e75; border-radius: 6px; overflow: hidden; }
-.bar i { display: block; height: 100%; background: var(--accent); }
-.wide { overflow-x: auto; }
+.wrap { max-width: 66rem; margin: 0 auto; padding: 0 1rem; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* The red stamp with corner brackets. */
+.stamp, .eyebrow { display: inline-block; margin: 0 0 .7rem; padding: .15rem .8rem; color: #fff;
+  background: var(--red); font-family: var(--head); text-transform: uppercase; letter-spacing: .12em;
+  border: 2px solid #fff; outline: 2px solid var(--ink); transform: rotate(-1.5deg); }
+.eyebrow { font-size: .9rem; }
+
+.banner { display: block; width: 100%; height: auto; max-height: 70vh; object-fit: cover; object-position: 50% 22%;
+  aspect-ratio: 16 / 9; background: #7a5a26; }
+header { border-bottom: 4px solid var(--ink); background: var(--bg); }
+.title { position: relative; margin-top: -2.2rem; }
+h1 { margin: 0; }
+h1 .stamp { margin: 0; font-size: clamp(1.7rem, 6vw, 3.6rem); line-height: 1.15; border-width: 3px; padding: .1rem 1.2rem;
+  box-shadow: 6px 6px 0 var(--ink); }
+.hero { display: grid; grid-template-columns: 1fr 19rem; gap: 2.5rem; align-items: start; padding-top: 1.5rem;
+  padding-bottom: 3rem; }
+.lead { font-size: 1.15rem; max-width: 34rem; }
+.button { display: inline-block; font-size: 1.15rem; text-decoration: none; color: var(--ink); background: var(--mustard);
+  border: 3px solid var(--ink); padding: .45rem 1.1rem; margin: 0 .7rem .7rem 0; box-shadow: 5px 5px 0 var(--ink); }
+.button.alt { background: var(--teal); }
+.button:hover { transform: translate(2px, 2px); box-shadow: 3px 3px 0 var(--ink); }
+
+.phone { width: 100%; max-width: 19rem; justify-self: center; background: #1b1d1f; border: 3px solid var(--ink);
+  border-radius: 30px; padding: 1.5rem .8rem .9rem; box-shadow: 10px 10px 0 var(--ink), inset 0 0 0 3px #3b403f;
+  transform: rotate(2deg); }
+.screen { background: var(--cloud); color: #16230f; border: 3px solid var(--ink); border-radius: 8px;
+  padding: .5rem .6rem .7rem; font: .8rem/1.4 var(--mono); }
+.screen p { margin: .4rem 0 0; }
+.status { display: flex; justify-content: space-between; align-items: center; font-size: .65rem;
+  border-bottom: 1px solid #16230f55; padding-bottom: .25rem; }
+.batt { width: 1.3rem; height: .55rem; border: 1px solid #16230f;
+  background: linear-gradient(90deg, #16230f 35%, transparent 35%); }
+.screen .sms { width: fit-content; max-width: 88%; border: 2px solid #16230f; border-radius: 9px;
+  padding: .2rem .5rem; overflow-wrap: anywhere; }
+.screen .me { margin-left: auto; background: #1f3b33; color: #e4f0cf; }
+.keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: .35rem .7rem; padding: .8rem 1rem 0; }
+.keys i { height: .8rem; border-radius: 8px; background: #3b403f; box-shadow: 0 2px 0 var(--ink); }
+
+nav { position: sticky; top: 0; z-index: 2; background: var(--ink); border-bottom: 3px solid var(--orange); }
+nav ul { display: flex; flex-wrap: wrap; justify-content: center; list-style: none; margin: 0 auto; padding: 0 .3rem; }
+nav a { display: block; padding: .55rem .9rem; white-space: nowrap; text-decoration: none; color: var(--fg);
+  font-size: 1.05rem; }
+nav a:hover { background: var(--red); color: #fff; }
+
+section { padding-top: 3.5rem; scroll-margin-top: 2rem; }
+.meters { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; margin-bottom: 1.5rem; }
+.meter { background: var(--panel); border: 3px solid var(--ink); box-shadow: 7px 7px 0 var(--ink);
+  padding: 1rem 1.2rem 1.2rem; }
+.meter p { margin: 0; }
+.meter small { display: block; }
+.meter .big { font: clamp(3rem, 9vw, 4.6rem)/1.1 var(--head); color: var(--mustard);
+  text-shadow: 4px 4px 0 var(--ink); margin-top: .5rem; }
+.meter .of { font-family: var(--mono); margin-bottom: .7rem; }
+.bar { height: .8rem; background: #0d100c; border: 2px solid var(--ink); overflow: hidden; }
+.bar i { display: block; height: 100%;
+  background: repeating-linear-gradient(115deg, var(--orange) 0 9px, var(--mustard) 9px 18px); }
+
+.stash { display: grid; grid-template-columns: repeat(auto-fill, minmax(11px, 1fr)); gap: 3px; padding: .8rem;
+  background: #0d100c; border: 3px solid var(--ink); box-shadow: 7px 7px 0 var(--ink); }
+.stash i, .legend i { display: block; aspect-ratio: 1; border-radius: 2px 2px 4px 4px; border: 1px solid #6d775a; }
+.stash i.on, .legend i.on { background: var(--green); border-color: var(--green); }
+.stash i:hover { transform: scale(1.8); background: var(--mustard); }
+.legend { display: flex; flex-wrap: wrap; gap: .3rem 1.4rem; font: .85rem var(--mono); }
+.legend span { display: flex; align-items: center; gap: .5rem; }
+.legend i { width: .75rem; }
+
+/* The district map stands in the alley. */
+#map { margin-top: 3.5rem; padding-bottom: 3rem; border-block: 4px solid var(--ink);
+  background: linear-gradient(#141811e0, #14181199 30%, #141811e6), url(img/alley.jpg) center / cover, var(--bg); }
+.map { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-flow: dense; gap: 14px; list-style: none;
+  margin: 0; padding: 0; }
+.block { display: flex; flex-direction: column; justify-content: space-between; gap: .7rem; min-width: 0;
+  background: #212719ee; border: 3px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); padding: .8rem; }
+.block.big-block { grid-column: span 2; }
+.block.held { border-color: var(--green); }
+.block:hover { border-color: var(--mustard); }
+.block a { display: flex; flex-direction: column; text-decoration: none; color: var(--fg); }
+.street { font-size: 1.45rem; line-height: 1.1; color: var(--cloud); }
+.topic { font-size: .8rem; color: var(--dim); min-height: 2.5em; }
+.share { font: 2.2rem var(--head); color: var(--mustard); }
+.count { font: .8rem var(--mono); color: var(--dim); }
+.files { background: #141811f2; border: 3px solid var(--ink); padding: 0 1rem .5rem; margin-top: 2rem; }
+
+details { border-bottom: 1px solid var(--line); padding: .6rem 0; }
+summary { cursor: pointer; font-weight: 700; }
+.wide { overflow-x: auto; scroll-margin-top: 7rem; }
 table { width: 100%; border-collapse: collapse; }
-th, td { padding: .5rem .3rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top;
+th, td { padding: .5rem .35rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top;
   overflow-wrap: anywhere; }
 th { font-weight: 500; vertical-align: bottom; }
 tbody tr:last-child td { border-bottom: 0; }
-small, footer { color: var(--dim); }
 .n { text-align: right; white-space: nowrap; overflow-wrap: normal; font-family: var(--mono); font-size: .9em; }
 th.n { white-space: normal; font-size: .72rem; }
 th.n:first-child, td.n:first-child { width: 1%; text-align: left; padding-right: 1rem; }
-footer { margin-top: 2rem; }
-details { border-top: 1px solid var(--line); padding: .6rem 0; }
-summary { cursor: pointer; font-weight: 700; }
-summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-details table { margin-top: .4rem; }
+.list { font-size: .85rem; margin-top: .4rem; }
+.list .addr { font-family: var(--mono); color: var(--dim); overflow-wrap: normal; }
+.list .state { color: var(--green); white-space: nowrap; }
+.list .open .state { color: #ff8a70; }
+
+.shelf td { vertical-align: middle; }
+.shelf .bar { min-width: 4rem; }
+.shelf td:nth-child(2) { width: 35%; }
+.tag { display: block; font-size: 1.15rem; color: var(--mustard); }
+.tag + small { font-family: var(--mono); white-space: nowrap; }
+.crew tbody tr:first-child { background: linear-gradient(90deg, #c3141b55, transparent); }
+.crew .tag { font-size: .85rem; letter-spacing: .14em; color: var(--teal); }
+.crew td:nth-child(2) a, .crew td:nth-child(2) bdi { font-weight: 700; font-size: 1.1rem; }
+
+.ledger { background: var(--paper); color: #24201a; border: 3px solid var(--ink); box-shadow: 8px 8px 0 var(--ink);
+  padding: .8rem 1rem 1rem 2.4rem; font-family: var(--mono);
+  background-image: linear-gradient(90deg, transparent 1.4rem, #c3141b88 1.4rem calc(1.4rem + 2px), transparent 0); }
+.ledger th, .ledger small { color: #655c45; }
+.ledger td, .ledger th { border-bottom-color: #5d7f8c66; }
+.ledger a { color: #8f1016; }
+.ledger p { margin-bottom: 0; }
+
+.job { margin-top: 3.5rem; background: var(--panel); border: 3px solid var(--ink); box-shadow: 8px 8px 0 var(--red);
+  padding: 1.2rem 1.4rem; }
+.job h2 { color: var(--mustard); }
+.job li { margin: .3rem 0; }
+footer { margin-top: 3rem; padding-bottom: 2rem; font-size: .85rem; }
+
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media (max-width: 52rem) {
+  .hero { grid-template-columns: 1fr; }
+  .phone { transform: none; }
+  .map { grid-template-columns: 1fr 1fr; gap: 10px; }
+}
 @media (max-width: 30rem) {
-  body { font-size: .9rem; }
-  h1 { font-size: 1.5rem; }
-  section { padding: 1rem .7rem; border-radius: 10px; }
+  body { font-size: .92rem; }
+  .title { margin-top: -1rem; }
+  nav a { padding: .45rem .4rem; font-size: .85rem; letter-spacing: .02em; }
+  .meters { grid-template-columns: 1fr; }
+  .block { padding: .6rem; box-shadow: 4px 4px 0 var(--ink); }
+  .street { font-size: 1.15rem; }
   th { letter-spacing: .06em; }
+  .ledger { padding-left: 1.9rem; padding-right: .6rem;
+    background-image: linear-gradient(90deg, transparent 1rem, #c3141b88 1rem calc(1rem + 2px), transparent 0); }
+  .list th { letter-spacing: 0; }
+  .list .state { white-space: normal; width: 5rem; }
 }
 </style>
 </head>
 <body>
 <header>
-<div class="label">Fan decompilation project</div>
-<h1>Drug Dealer Simulator decompilation: leaderboard</h1>
-<p>We are turning the game's own C++ code back into readable source, one function at a time. A function counts
-when our C++ compiles to exactly the same bytes as the game's.</p>
-<p><a class="button" href="@REPO@">The project on GitHub</a></p>
-<p class="help"><b>How to help:</b> follow <a href="@REPO@#start">the start guide</a>, solve a function and send a
-pull request. You need your own copy of the game.</p>
+<img class="banner" src="img/hero.jpg" srcset="img/hero-small.jpg 800w, img/hero.jpg 1600w" sizes="100vw"
+  width="1600" height="900" alt="Drug Dealer Simulator key art: a hooded dealer slipping past a line of riot police">
+<div class="wrap title">
+<h1><span class="sr">Drug Dealer Simulator </span><span class="stamp">Decompilation</span></h1>
+</div>
+<div class="wrap hero">
+<div>
+<p class="lead">We are turning the game's own C++ code back into readable source, one function at a time. A function
+counts when our C++ compiles to exactly the same bytes as the game's. Pure product, no cutting.</p>
+<p><a class="button" href="@REPO@">The project on GitHub</a><a class="button alt" href="#job">Take a job</a></p>
+</div>
+@PHONE@
+</div>
 </header>
+<nav aria-label="Sections"><ul>
+<li><a href="#stash">Stash</a></li><li><a href="#sizes">Packages</a></li><li><a href="#map">Map</a></li>
+<li><a href="#crew">Crew</a></li><li><a href="#ledger">Ledger</a></li><li><a href="#job">Jobs</a></li>
+</ul></nav>
 <main>
-<section>
+<section id="stash" class="wrap">
+<p class="eyebrow">The stash</p>
 <h2>Progress</h2>
-@PROGRESS@</section>
-<section>
+<div class="meters">
+@PROGRESS@</div>
+@STASH@</section>
+<section id="sizes" class="wrap">
+<p class="eyebrow">Package weights</p>
 <h2>By size</h2>
 <p>Small functions are usually easier to do first. This shows how many are done in each size group.</p>
 @SIZES@</section>
-<section>
+<section id="map">
+<div class="wrap">
+<p class="eyebrow">Turf taken, district by district</p>
 <h2>Progress by topic</h2>
-@TOPICS@</section>
-<section>
+@TOPICS@</div></section>
+<section id="crew" class="wrap">
+<p class="eyebrow">The crew</p>
 <h2>Ranking</h2>
 @RANKING@</section>
-<section>
+<section id="ledger" class="wrap">
+<p class="eyebrow">The ledger</p>
 <h2>Latest solved</h2>
-@LATEST@@NOTE@</section>
+<div class="ledger">
+@LATEST@@NOTE@</div></section>
+<div class="wrap"><div class="job" id="job">
+<h2>How to help</h2>
+<ol>
+<li>Get your own copy of the game. You need it, and nothing from it is shared here.</li>
+<li>Follow <a href="@REPO@#start">the start guide</a>.</li>
+<li>Solve a function and send a pull request. Your name goes in the ledger.</li>
+</ol>
+</div></div>
 </main>
-<footer><p>A fan project, not affiliated with or endorsed by the makers of the game.</p></footer>
+<footer class="wrap"><p>Drug Dealer Simulator art and screenshots belong to their owners. Unofficial fan project,
+not affiliated with or endorsed by the makers of the game.</p></footer>
 </body>
 </html>
 """
 
 
 def page(functions, total, total_bytes, all_sizes, topic_data=None):
-    number = ' class="n"'
-    progress = (bar("Functions", len(functions), total)
-                + bar("Bytes", sum(f["size"] for f in functions), total_bytes))
-    sizes = table([("Size in bytes", ""), ("Solved", number), ("%", number)],
-                  [(label, f"{done:,} of {n:,}",
-                    f'{done / n:.1%}'
-                    f'<div class="bar" role="progressbar" aria-label="{html.escape(label)} bytes: functions solved" '
-                    f'aria-valuemin="0" aria-valuemax="{n}" aria-valuenow="{done}">'
-                    f'<i style="width:{done / n:.2%}"></i></div>')
+    progress = (meter("Functions", "Packages bagged", len(functions), total)
+                + meter("Bytes", "Weight on the scale", sum(f["size"] for f in functions), total_bytes))
+    sizes = table([("Size in bytes", ""), ("Filled", ""), ("Solved", NUMBER), ("%", NUMBER)],
+                  [(f'<span class="tag">{PACKAGES[label]}</span><small>{label} B</small>',
+                    bar(label, done, n, f"{label} bytes: functions"), f"{done:,} of {n:,}", f"{done / n:.1%}")
                    for label, done, n in size_rows(functions, all_sizes)],
-                  "No functions yet.")
-    ranks = table([("Rank", number), ("Name", ""), ("Functions", number), ("Bytes", number)],
-                  [(rank, who(shown, user), f"{count:,}", f"{size:,}")
-                   for rank, shown, user, count, size in ranking(functions)], "Nothing solved yet.")
+                  "No functions yet.", ' class="shelf"')
+    ranks = table([("Rank", NUMBER), ("Name", ""), ("Functions", NUMBER), ("Bytes", NUMBER)],
+                  [(rank, f'<span class="tag">{TITLES[rank - 1] if rank <= len(TITLES) else "Runner"}</span>'
+                          f"{who(shown, user)}", f"{count:,}", f"{size:,}")
+                   for rank, shown, user, count, size in ranking(functions)],
+                  "Nothing solved yet.", ' class="crew"')
     latest = sorted(functions, key=lambda f: (-f["order"], f["address"]))[:10]
-    latest = table([("Function, who and date", ""), ("Bytes", number)],
+    latest = table([("Function, who and date", ""), ("Bytes", NUMBER)],
                    [(html.escape(f["name"] or "0x" + f["address"])
                      + (" <small>(example)</small>" if f["address"] in EXAMPLES else "")
                      + f"<br><small>{who(*f['who'][1:])} on {f['date']}</small>",
@@ -438,7 +650,8 @@ def page(functions, total, total_bytes, all_sizes, topic_data=None):
             "author like any other.</small></p>\n" if examples else "")
     out = PAGE.replace("@REPO@", REPO)
     # One pass, so that a name holding a placeholder stays as it is.
-    parts = {"@PROGRESS@": progress, "@SIZES@": sizes, "@TOPICS@": topic_section(topic_data or {}),
+    parts = {"@PHONE@": phone(functions, total, total_bytes), "@PROGRESS@": progress,
+             "@STASH@": stash(topic_data or {}), "@SIZES@": sizes, "@TOPICS@": topic_section(topic_data or {}),
              "@RANKING@": ranks, "@LATEST@": latest, "@NOTE@": note}
     return re.sub("|".join(parts), lambda m: parts[m[0]], out)
 
@@ -452,6 +665,7 @@ def build(root, folder):
     out = Path(folder) / "index.html"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(page(functions, total, total_bytes, all_sizes, topic_data), "utf-8", newline="\n")
+    shutil.copytree(PICTURES, out.parent / "img", ignore=shutil.ignore_patterns("*.md"), dirs_exist_ok=True)
     return out, len(functions), total
 
 
