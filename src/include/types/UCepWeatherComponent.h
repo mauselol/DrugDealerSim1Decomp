@@ -4,7 +4,8 @@
 
 class UCepWeatherComponent {
 public:
-    uint8 unknown_000[0xf0];
+    uint8 unknown_000[0xe8];
+    class UWorld* unknown_0e8;                                  // 0x0e8
     int32 yearDaysLen;                                          // 0x0f0
     uint8 unknown_0f4[0x4];
     class USeasonAstralComponent* baseAstralSettings;           // 0x0f8
@@ -78,6 +79,7 @@ public:
 #include "methods/UCepWeatherComponent.h"
 };
 
+static_assert(offsetof(UCepWeatherComponent, unknown_0e8) == 0xe8, "layout");
 static_assert(offsetof(UCepWeatherComponent, yearDaysLen) == 0xf0, "layout");
 static_assert(offsetof(UCepWeatherComponent, baseAstralSettings) == 0xf8, "layout");
 static_assert(offsetof(UCepWeatherComponent, moonSettings) == 0x100, "layout");
