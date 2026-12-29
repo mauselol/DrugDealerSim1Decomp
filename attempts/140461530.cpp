@@ -1,6 +1,6 @@
 // address: 0x140461530
 // name: ATS_Manager_Constructor
-// attempt: 284 of 2523 bytes right, 104 of 552 instructions match
+// attempt: 255 of 2523 bytes right, 125 of 552 instructions match
 // uses: ResizeBitArray = 0x140245dd0
 // uses: ResizeSetElements = 0x140246e60
 // uses: FreeStringIntMap = 0x14029e4d0
@@ -30,13 +30,22 @@ void* Unknown_141174200(void* self);
 extern uint64 VTable_141fa7ab0;
 void* sub_1404674b0(void* to, void* from);
 void* sub_1404671f0(void* to, void* from);
-void* sub_140467110(void* to, void* from);
+FSparseElements& sub_140467110(FSparseElements& to, FSparseElements& from);
 void FreeStringIntMap(void* map, int32 slack);
 void FreeIntStringMap(void* map, int32 slack);
 void ResizeSetElements(void* elements, int32 num);
 void ResizeBitArray(FAllocationBits* bits, int32 prevMax);
 void Unknown_14045dca0(FAllocationBits* bits, bool value, int32 numBits);
-void DestroySetElements(void* set);
+struct FSetElements
+{
+    uint8* Data;
+    int32 Num;
+    int32 Max;
+    FAllocationBits Flags;
+    int32 FirstFreeIndex;
+    int32 NumFreeIndices;
+};
+void DestroySetElements(FSetElements* elements);
 void FMemoryFree(void* ptr);
 
 static __forceinline void InitSet(FSetLayout& s)
@@ -55,10 +64,9 @@ static __forceinline void InitSet(FSetLayout& s)
 
 static __forceinline void InitEmptySetWithInline(FSetLayout& s)
 {
-    s.Flags.InlineData[0] = 0;
-    s.Flags.InlineData[1] = 0;
-    s.Flags.InlineData[2] = 0;
-    s.Flags.InlineData[3] = 0;
+    uint64* inlineWords = reinterpret_cast<uint64*>(s.Flags.InlineData);
+    inlineWords[0] = 0;
+    inlineWords[1] = 0;
     s.InlineHash = 0;
     s.HashSize = 0;
     InitSet(s);
@@ -76,9 +84,8 @@ static __forceinline void MoveHash(FSetLayout& to, FSetLayout& from)
     from.HashSize = 0;
 }
 
-static __forceinline void ResetStringIntMap(void* map)
+static __forceinline void ResetStringIntMap(FSetLayout& dst)
 {
-    FSetLayout& dst = *reinterpret_cast<FSetLayout*>(map);
     FSetLayout empty;
     InitEmptySetWithInline(empty);
     if (&dst != &empty)
@@ -93,9 +100,8 @@ static __forceinline void ResetStringIntMap(void* map)
         FMemoryFree(empty.Elements.Data);
 }
 
-static __forceinline void ResetIntStringMap(void* map)
+static __forceinline void ResetIntStringMap(FSetLayout& dst)
 {
-    FSetLayout& dst = *reinterpret_cast<FSetLayout*>(map);
     FSetLayout empty;
     InitEmptySetWithInline(empty);
     if (&dst != &empty)
@@ -126,21 +132,36 @@ static __forceinline void ResetSimpleArray(void* arr)
 
 ATS_Manager* ATS_Manager_Constructor(ATS_Manager* self)
 {
+    FSetLayout& entrances = *reinterpret_cast<FSetLayout*>(self->EntrancesIndex_raw);
+    FSetLayout& entDataIndex = *reinterpret_cast<FSetLayout*>(self->EntDataIndex_raw);
+    FSetLayout& reverseIndex = *reinterpret_cast<FSetLayout*>(self->EntrencesReverseIndex_raw);
+    FSetLayout& mapUserEntrances = *reinterpret_cast<FSetLayout*>(self->MapUserEntrences_raw);
+    FSetLayout& upgradesIndex = *reinterpret_cast<FSetLayout*>(self->UpgradesIndex_raw);
+    TArray<FTS_EntrenceData>& entrencesData = self->EntrencesData;
+    TArray<FTS_ConnectionData>& entConnections = self->EntConnections;
+    TArray<FTS_ConnectionWorkUpgrade>& availableUpgrades = self->AvailableConnectionUpgrades;
+    TArray<int32>& raidedEntrances = self->RaidedEntrances;
+
     Unknown_141174200(self);
     *reinterpret_cast<uint64**>(self) = &VTable_141fa7ab0;
 
-    InitSet(*reinterpret_cast<FSetLayout*>(self->EntrancesIndex_raw));
-    InitSet(*reinterpret_cast<FSetLayout*>(self->EntDataIndex_raw));
-    InitSet(*reinterpret_cast<FSetLayout*>(self->EntrencesReverseIndex_raw));
+    InitSet(entrances);
+    InitSet(entDataIndex);
+    InitSet(reverseIndex);
+    InitSet(mapUserEntrances);
+    InitSet(upgradesIndex);
     self->TempDebA = false;
     self->TempDebB = false;
     self->TempDebC = false;
-    self->EntrencesData.Data = nullptr;
-    self->EntrencesData.Num = 0;
-    self->EntrencesData.Max = 0;
-    self->RaidedEntrances.Data = nullptr;
-    self->RaidedEntrances.Num = 0;
-    self->RaidedEntrances.Max = 0;
+    entrencesData.Num = 0;
+    entrencesData.Data = nullptr;
+    entrencesData.Max = 0;
+    self->NextIndexGen = 0;
+    self->raidDifficultyLevel = 0;
+    raidedEntrances.Data = nullptr;
+    raidedEntrances.Num = 0;
+    raidedEntrances.Max = 0;
+    self->InstanceReady = false;
     self->SaveSpace0.Data = nullptr;
     self->SaveSpace0.Num = 0;
     self->SaveSpace0.Max = 0;
@@ -153,33 +174,28 @@ ATS_Manager* ATS_Manager_Constructor(ATS_Manager* self)
     self->SaveSpace3.Data = nullptr;
     self->SaveSpace3.Num = 0;
     self->SaveSpace3.Max = 0;
-    self->NextIndexGen = 0;
-    self->raidDifficultyLevel = 0;
-    self->InstanceReady = false;
-    InitSet(*reinterpret_cast<FSetLayout*>(self->MapUserEntrences_raw));
-    self->EntConnections.Data = nullptr;
-    self->EntConnections.Num = 0;
-    self->EntConnections.Max = 0;
-    self->AvailableConnectionUpgrades.Data = nullptr;
-    self->AvailableConnectionUpgrades.Num = 0;
-    self->AvailableConnectionUpgrades.Max = 0;
-    InitSet(*reinterpret_cast<FSetLayout*>(self->UpgradesIndex_raw));
+    entConnections.Data = nullptr;
+    entConnections.Num = 0;
+    entConnections.Max = 0;
+    availableUpgrades.Data = nullptr;
+    availableUpgrades.Num = 0;
+    availableUpgrades.Max = 0;
 
+    self->PricePerHour = 50.0f;
     self->BaseStartWorkers = 2;
     self->BaseWorkersEffieciency = 1.0f;
-    self->PricePerHour = 50.0f;
     self->MeterDigBasePrice = 0.0f;
     self->MeterDigSpeedPerWorkerPerGameHour = 0.35f;
     self->DigTimeHours = 0.1f;
     self->MinDigTimeHoursAbsClamp = 0.01f;
     self->WorkersWalkBaseSpeedMetersPerGameHour = 1600.0f;
     reinterpret_cast<uint8*>(self)[0x34] |= 2;
+    self->RespectWorkingHours = true;
     self->lastRecalcDay = -1.0;
     self->MinWorkersWalkSpeedAbsClamp = 160.0f;
     self->DugReportStepProgress = 0.1f;
     self->NewEntrencePrice = 5000.0f;
     self->EntranceRaidRecoveryPrice = 5000.0f;
-    self->RespectWorkingHours = true;
     self->StartWorkingHour = 10.0f;
     self->EndWorkingHour = 19.0f;
     self->EntranceClass.Class = nullptr;
@@ -224,15 +240,15 @@ ATS_Manager* ATS_Manager_Constructor(ATS_Manager* self)
     self->RaidReported = false;
     self->ParallelMethodExecutionTest = 0;
 
-    ResetStringIntMap(self->EntrancesIndex_raw);
-    ResetIntStringMap(self->EntrencesReverseIndex_raw);
+    ResetStringIntMap(entrances);
+    ResetIntStringMap(reverseIndex);
 
     {
         TArray<FTS_EntrenceData> empty;
-        if (&self->EntrencesData != &empty)
+        if (&entrencesData != &empty)
         {
-            int32 count = static_cast<uint32>(self->EntrencesData.Num);
-            uint8* elem = reinterpret_cast<uint8*>(self->EntrencesData.Data);
+            int32 count = static_cast<uint32>(entrencesData.Num);
+            uint8* elem = reinterpret_cast<uint8*>(entrencesData.Data);
             if (count)
             {
                 elem += 0x10;
@@ -244,16 +260,16 @@ ATS_Manager* ATS_Manager_Constructor(ATS_Manager* self)
                     --count;
                 } while (count);
             }
-            if (self->EntrencesData.Data)
-                FMemoryFree(self->EntrencesData.Data);
-            self->EntrencesData.Data = nullptr;
-            self->EntrencesData.Num = 0;
-            self->EntrencesData.Max = 0;
+            if (entrencesData.Data)
+                FMemoryFree(entrencesData.Data);
+            entrencesData.Data = nullptr;
+            entrencesData.Num = 0;
+            entrencesData.Max = 0;
         }
     }
 
     {
-        FSetLayout& dst = *reinterpret_cast<FSetLayout*>(self->MapUserEntrences_raw);
+        FSetLayout& dst = mapUserEntrances;
         FSetLayout empty;
         empty.Elements.Data = nullptr;
         empty.Elements.Num = 0;
@@ -267,7 +283,7 @@ ATS_Manager* ATS_Manager_Constructor(ATS_Manager* self)
         empty.HashSize = 0;
         if (&dst != &empty)
         {
-            sub_140467110(&dst, &empty);
+            sub_140467110(reinterpret_cast<FSparseElements&>(dst), reinterpret_cast<FSparseElements&>(empty));
             MoveHash(dst, empty);
         }
         empty.Elements.Num = 0;
@@ -289,10 +305,10 @@ ATS_Manager* ATS_Manager_Constructor(ATS_Manager* self)
 
     {
         TArray<FTS_ConnectionData> empty;
-        if (&self->EntConnections != &empty)
+        if (&entConnections != &empty)
         {
-            int32 count = static_cast<uint32>(self->EntConnections.Num);
-            uint8* elem = reinterpret_cast<uint8*>(self->EntConnections.Data);
+            int32 count = static_cast<uint32>(entConnections.Num);
+            uint8* elem = reinterpret_cast<uint8*>(entConnections.Data);
             if (count)
             {
                 elem += 0x40;
@@ -306,22 +322,22 @@ ATS_Manager* ATS_Manager_Constructor(ATS_Manager* self)
                     --count;
                 } while (count);
             }
-            if (self->EntConnections.Data)
-                FMemoryFree(self->EntConnections.Data);
-            self->EntConnections.Data = nullptr;
-            self->EntConnections.Num = 0;
-            self->EntConnections.Max = 0;
+            if (entConnections.Data)
+                FMemoryFree(entConnections.Data);
+            entConnections.Data = nullptr;
+            entConnections.Num = 0;
+            entConnections.Max = 0;
         }
     }
 
-    ResetStringIntMap(self->EntDataIndex_raw);
+    ResetStringIntMap(entDataIndex);
 
     {
         TArray<FTS_ConnectionWorkUpgrade> empty;
-        if (&self->AvailableConnectionUpgrades != &empty)
+        if (&availableUpgrades != &empty)
         {
-            uint32 count = static_cast<uint32>(self->AvailableConnectionUpgrades.Num);
-            uint8* elem = reinterpret_cast<uint8*>(self->AvailableConnectionUpgrades.Data);
+            uint32 count = static_cast<uint32>(availableUpgrades.Num);
+            uint8* elem = reinterpret_cast<uint8*>(availableUpgrades.Data);
             if (count)
             {
                 elem += 0xa0;
@@ -330,23 +346,23 @@ ATS_Manager* ATS_Manager_Constructor(ATS_Manager* self)
                     *reinterpret_cast<int32*>(elem + 8) = 0;
                     if (*reinterpret_cast<void**>(elem))
                         FMemoryFree(*reinterpret_cast<void**>(elem));
-                    DestroySetElements(elem - 0x40);
+                    DestroySetElements(reinterpret_cast<FSetElements*>(elem - 0x40));
                     if (*reinterpret_cast<void**>(elem - 0x90))
                         FMemoryFree(*reinterpret_cast<void**>(elem - 0x90));
                     --count;
                     elem += 0xb0;
                 } while (count);
             }
-            if (self->AvailableConnectionUpgrades.Data)
-                FMemoryFree(self->AvailableConnectionUpgrades.Data);
-            self->AvailableConnectionUpgrades.Data = nullptr;
-            self->AvailableConnectionUpgrades.Num = 0;
-            self->AvailableConnectionUpgrades.Max = 0;
+            if (availableUpgrades.Data)
+                FMemoryFree(availableUpgrades.Data);
+            availableUpgrades.Data = nullptr;
+            availableUpgrades.Num = 0;
+            availableUpgrades.Max = 0;
         }
     }
 
     {
-        FSetLayout& dst = *reinterpret_cast<FSetLayout*>(self->UpgradesIndex_raw);
+        FSetLayout& dst = upgradesIndex;
         FSetLayout empty;
         empty.Elements.Data = nullptr;
         empty.Flags.InlineData[0] = 0;
@@ -367,7 +383,7 @@ ATS_Manager* ATS_Manager_Constructor(ATS_Manager* self)
         empty.HashSize = 0;
         if (&dst != &empty)
         {
-            sub_140467110(&dst, &empty);
+            sub_140467110(reinterpret_cast<FSparseElements&>(dst), reinterpret_cast<FSparseElements&>(empty));
             MoveHash(dst, empty);
         }
         empty.Elements.Num = 0;
