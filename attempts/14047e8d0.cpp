@@ -1,165 +1,221 @@
 // address: 0x14047e8d0
 // name: Unknown_14047e8d0
-// attempt: 45 of 832 bytes right, 23 of 201 instructions match
+// attempt: 718 of 832 bytes right, 162 of 201 instructions match
 // uses: FNameToString = 0x1405cb260
 // uses: StrihashDeprecated = 0x14023a210
 // uses: FCString_Stricmp = 0x1402e0990
 // uses: FStringEquals = 0x1404c2a40
-// uses: MapAdd_140296b20 = 0x140296b20
+// uses: MapEmplace = 0x140296b20
 // uses: ZeroVector = 0x142ddaac0
-// uses: VectorArrayResizeGrow = 0x1402cfe40
-// uses: Unknown_14189e9c0 = 0x14189e9c0
-// uses: Unknown_1402ff420 = 0x1402ff420
+// uses: TArrayFVectorResizeGrow = 0x1402cfe40
+// uses: StaticMeshActorStaticClass = 0x14189e9c0
+// uses: TArrayPointerResizeGrow = 0x1402ff420
 // uses: FMemoryFree = 0x1404ec100
-#include "core.h"
+#include "types/FStringIntMap.h"
+#include <intrin.h>
 
+namespace {
 struct FSetElementId
 {
     int32 Index;
+    __forceinline FSetElementId() {}
+    __forceinline FSetElementId(int32 index) : Index(index) {}
+    __forceinline bool IsValidId() const { return Index != -1; }
 };
+}
 
-struct FElement
+struct FClassBaseChain
 {
-    FString Key;
-    int32 Value;
-    int32 Pad;
-    int32 HashNextId;
-    int32 HashIndex;
+    void** ClassBaseChainArray;
+    int32 NumClassBasesInChainMinusOne;
 };
 
-struct FMap
+struct UClassWithChain
 {
-    FElement* Elements;
-    int32 Num;
-    uint8 unknown_00c[0x28];
-    int32 NumFreeIndices;
-    int32 InlineHash[2];
-    int32* Hash;
-    int32 HashSize;
+    uint8 unknown_000[0x88];
+    FClassBaseChain Chain;
 };
 
-struct FVec
+struct FUObjectBase
 {
-    float X, Y, Z;
+    void* VTable;
+    int32 ObjectFlags;
+    int32 InternalIndex;
+    uint8* ClassPrivate;
+    FName NamePrivate;
 };
 
-struct FPair
+struct FTransform
+{
+    uint8 unknown_000[0x10];
+    FVector Translation;
+};
+
+struct USceneComponent
+{
+    uint8 unknown_000[0x180];
+    FTransform ComponentToWorld;
+};
+
+struct AStaticMeshActor
+{
+    uint8 unknown_000[0x158];
+    USceneComponent* RootComponent;
+};
+
+struct FStaticMeshIndex
+{
+    TArray<FString> Names;          // 0x00
+    FStringIntMap Ids;              // 0x10
+    TArray<void*> Others;           // 0x60
+    TArray<void*> Matching;         // 0x70
+    TArray<FVector> Positions;      // 0x80
+    int32 NextId;                   // 0x90
+    uint8 Split;                    // 0x94
+    double MinX, MinY, MinZ;        // 0x98
+    double MaxX, MaxY, MaxZ;        // 0xb0
+};
+
+struct FStringIntPair
 {
     const FString* Key;
     const int32* Value;
 };
 
-struct FList
-{
-    TArray<FString> names;          // 0x00
-    FMap ids;                       // 0x10
-    TArray<void*> others;           // 0x60
-    TArray<void*> matching;         // 0x70
-    TArray<FVec> positions;         // 0x80
-    int32 nextId;                   // 0x90
-    uint8 split;                    // 0x94
-    double minX, minY, minZ;        // 0x98
-    double maxX, maxY, maxZ;        // 0xb0
-};
-
-void FNameToString(const FName* name, FString* outString);
-int32 StrihashDeprecated(const wchar_t* text);
+FString* FNameToString(const FName* name, FString* outString);
+uint32 StrihashDeprecated(const wchar_t* text);
 int32 FCString_Stricmp(const wchar_t* a, const wchar_t* b);
 bool FStringEquals(const FString& a, const FString& b, int32 mode);
-void MapAdd_140296b20(FMap* map, FSetElementId* outId, const FPair& pair, bool* wasThere);
-void VectorArrayResizeGrow(TArray<FVec>* list, int32 oldNum);
-uint8* Unknown_14189e9c0();
-void Unknown_1402ff420(TArray<void*>* list, int32 oldNum);
+void MapEmplace(FStringIntMap* map, FSetElementId* outId, const FStringIntPair& pair, bool* alreadyInSet);
+extern FVector ZeroVector;
+void TArrayFVectorResizeGrow(TArray<FVector>* arr, int32 prevNum);
+uint8* StaticMeshActorStaticClass();
+void TArrayPointerResizeGrow(TArray<void*>* arr, int32 prevNum);
 void FMemoryFree(void* ptr);
-extern FVec ZeroVector;
 
 static __forceinline const wchar_t* Chars(const FString& text)
 {
     return text.Text.Num ? text.Text.Data : L"";
 }
 
-static __forceinline bool Contains(const FMap& map, const FString& key)
+static __forceinline int32* GetAllocation(const FSetHashBuckets& hash)
 {
-    if (map.Num != map.NumFreeIndices)
+    uint64 data = (uint64)hash.Secondary;
+    return (int32*)(data | (-(int64)!data & (uint64)&hash.Inline));
+}
+
+static __forceinline FSetElementId FindId(const FStringIntMap& map, const FString& key)
+{
+    int32 numElements = map.Sparse.Elements.Num;
+    if (map.Sparse.NumFreeIndices != numElements)
     {
         int32 hash = StrihashDeprecated(Chars(key));
-        const int32* buckets = map.Hash ? map.Hash : map.InlineHash;
-        for (int32 id = buckets[(size_t)hash & ((int64)map.HashSize - 1)]; id != -1; id = map.Elements[id].HashNextId)
+        for (FSetElementId id = GetAllocation(map.Hash)[hash & ((int64)map.HashSize - 1)];
+             id.IsValidId(); id = map.Sparse.Elements.Data[id.Index].HashNextId)
         {
-            if (FCString_Stricmp(Chars(map.Elements[id].Key), Chars(key)) == 0)
-                return true;
+            int32 elementIndex = id.Index;
+            const FString& other = map.Sparse.Elements.Data[elementIndex].Key;
+            if (FCString_Stricmp(Chars(other), Chars(key)) == 0)
+                return id;
         }
     }
-    return false;
+    return FSetElementId(-1);
 }
 
-static __forceinline FVec Location(uint8* actor)
+namespace {
+struct FNameString : FString
 {
-    uint8* root = *(uint8**)(actor + 0x158);
-    return root ? *(FVec*)(root + 0x190) : ZeroVector;
+    __forceinline FNameString(FName name) { FNameToString(&name, this); }
+    __forceinline ~FNameString() { if (Text.Data) FMemoryFree(Text.Data); }
+};
 }
 
-static __forceinline void Push(TArray<void*>& list, void* value)
+// As in Unreal: a plain struct of floats on the stack would get a /GS cookie.
+namespace {
+struct FVectorValue
+{
+    float X, Y, Z;
+    __forceinline FVectorValue() {}
+    __forceinline FVectorValue(const FVector& v) : X(v.X), Y(v.Y), Z(v.Z) {}
+    __forceinline operator const FVector&() const { return reinterpret_cast<const FVector&>(*this); }
+};
+}
+
+static __forceinline FVectorValue GetComponentLocation(const USceneComponent* component)
+{
+    __m128 v = _mm_loadu_ps(&component->ComponentToWorld.Translation.X);
+    FVectorValue location;
+    _mm_store_ss(&location.X, v);
+    _mm_store_ss(&location.Y, _mm_shuffle_ps(v, v, 0x55));
+    _mm_store_ss(&location.Z, _mm_shuffle_ps(v, v, 0xaa));
+    return location;
+}
+
+static __forceinline bool IsA(const uint8* objClass, const uint8* targetClass)
+{
+    const FClassBaseChain& targetChain = ((const UClassWithChain*)targetClass)->Chain;
+    const FClassBaseChain& objChain = ((const UClassWithChain*)objClass)->Chain;
+    int32 numBases = targetChain.NumClassBasesInChainMinusOne;
+    return numBases <= objChain.NumClassBasesInChainMinusOne && objChain.ClassBaseChainArray[numBases] == &targetChain;
+}
+
+static __forceinline void PushPointer(TArray<void*>& list, void* value)
 {
     int32 index = list.Num++;
     if (list.Num > list.Max)
-        Unknown_1402ff420(&list, index);
+        TArrayPointerResizeGrow(&list, index);
     list.Data[index] = value;
 }
 
-static __forceinline void AddPosition(TArray<FVec>& list, const FVec& value)
+static __forceinline void PushPosition(TArray<FVector>& list, const FVector& value)
 {
     int32 index = list.Num++;
     if (list.Num > list.Max)
-        VectorArrayResizeGrow(&list, index);
+        TArrayFVectorResizeGrow(&list, index);
     list.Data[index] = value;
 }
 
-void Unknown_14047e8d0(FList* self, uint8* actor)
+void Unknown_14047e8d0(FStaticMeshIndex* self, uint8* actor)
 {
-    FName name = *(FName*)(actor + 0x18);
-    FString text;
-    FNameToString(&name, &text);
-    if (!Contains(self->ids, text))
+    const FUObjectBase* object = (const FUObjectBase*)actor;
+    FNameString text(object->NamePrivate);
+    if (!FindId(self->Ids, text).IsValidId())
     {
         bool found = false;
-        for (int32 i = 0; i < self->names.Num; ++i)
+        for (int32 i = 0; i < self->Names.Num; ++i)
         {
-            if (FStringEquals(text, self->names.Data[i], 1) == true)
+            if (FStringEquals(text, self->Names.Data[i], 1) == true)
                 found = true;
         }
-        if (found != true)
+        if (found == true)
         {
-            int32 id = self->nextId;
-            self->nextId = id + 1;
+            int32 id = self->NextId++;
             FSetElementId added;
-            MapAdd_140296b20(&self->ids, &added, FPair{ &text, &id }, nullptr);
+            MapEmplace(&self->Ids, &added, FStringIntPair{ &text, &id }, nullptr);
 
-            const FVec& location = Location(actor);
-            FVec position = location;
-            AddPosition(self->positions, location);
+            USceneComponent* root = ((const AStaticMeshActor*)actor)->RootComponent;
+            FVectorValue location = root ? GetComponentLocation(root)
+                                         : reinterpret_cast<const FVectorValue&>(ZeroVector);
+            FVectorValue position = location;
+            PushPosition(self->Positions, position);
 
-            if (self->split == 1)
+            if (self->Split == 1)
             {
-                uint8* type = Unknown_14189e9c0();
-                int32 depth = *(int32*)(type + 0x88 + 8);
-                uint8* cls = *(uint8**)(actor + 0x10);
-                bool isType = depth <= *(int32*)(cls + 0x90) && (*(uint8***)(cls + 0x88))[depth] == type + 0x88;
-                Push(self->matching, isType ? actor : nullptr);
+                if (!IsA(object->ClassPrivate, StaticMeshActorStaticClass()))
+                    actor = nullptr;
+                PushPointer(self->Matching, actor);
             }
             else
             {
-                Push(self->others, actor);
+                PushPointer(self->Others, actor);
             }
 
-            if (position.X < self->minX) self->minX = position.X;
-            if (position.Y < self->minY) self->minY = position.Y;
-            if (position.Z < self->minZ) self->minZ = position.Z;
-            if (position.X > self->maxX) self->maxX = position.X;
-            if (position.Y > self->maxY) self->maxY = position.Y;
-            if (position.Z > self->maxZ) self->maxZ = position.Z;
+            if ((double)position.X < self->MinX) self->MinX = (double)position.X;
+            if ((double)position.Y < self->MinY) self->MinY = (double)position.Y;
+            if ((double)position.Z < self->MinZ) self->MinZ = (double)position.Z;
+            if ((double)position.X > self->MaxX) self->MaxX = (double)position.X;
+            if ((double)position.Y > self->MaxY) self->MaxY = (double)position.Y;
+            if ((double)position.Z > self->MaxZ) self->MaxZ = (double)position.Z;
         }
     }
-    if (text.Text.Data)
-        FMemoryFree(text.Text.Data);
 }
