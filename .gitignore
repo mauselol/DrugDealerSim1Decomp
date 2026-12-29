@@ -13,3 +13,4 @@ __pycache__/
 
 # The built leaderboard page (tools/make_leaderboard.py public)
 /public/
+build/
