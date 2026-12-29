@@ -1,5 +1,6 @@
 // address: 0x14046d510
 // name: AWorldTimeAndConditions::CalcSunPhysics
+// attempt: 494 of 912 bytes right, 149 of 192 instructions match
 // uses: AWorldTimeAndConditions::GetCurrentFloatHour = 0x1404771c0
 // uses: AWorldTimeAndConditions::GetCurrentCloudsLevel = 0x140476d00
 // uses: AWorldTimeAndConditions::GetSunLigthPower = 0x140479b30
