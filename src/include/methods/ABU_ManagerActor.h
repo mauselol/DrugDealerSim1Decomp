@@ -6,3 +6,4 @@
     void BeginPlay();
     void PrepareDataForUse();
     void UserSawUpgrades();
+    bool GetUnseenData(TArray<struct Unknown_1404635b0_Type>* outData);
