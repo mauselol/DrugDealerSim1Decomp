@@ -1,6 +1,6 @@
 // address: 0x14048c6a0
 // name: UAbsorbedSubstanceComp::RestoreFromData
-// attempt: 351 of 1923 bytes right, 140 of 456 instructions match
+// attempt: 400 of 1923 bytes right, 175 of 456 instructions match
 // uses: TArrayFloatResizeTo = 0x140328650
 // uses: FMemoryFree = 0x1404ec100
 // uses: FMemoryMove = 0x141e3e34a
@@ -23,16 +23,18 @@ struct FFloatArrayCopy
     int32 Max;
 };
 
-static __forceinline void CopyFloatArray(FFloatArrayCopy& dst, TArray<float>* src)
+static __forceinline void CopyFloatArray(FFloatArrayCopy& dst, float*& copyData, TArray<float>* src)
 {
     int32 num = src->Num;
     float* srcData = src->Data;
     dst.Data = nullptr;
     dst.Num = num;
+    copyData = nullptr;
     if (num != 0)
     {
         TArrayFloatResizeTo(&dst, num, 0);
         FMemoryMove(dst.Data, srcData, (int64)num * 4);
+        copyData = dst.Data;
     }
 }
 
@@ -60,11 +62,11 @@ void UAbsorbedSubstanceComp::RestoreFromData(TArray<float>* data, int32 start)
 
         {
             FFloatArrayCopy copy;
-            CopyFloatArray(copy, data);
-            float* copyData = copy.Data;
+            float* copyData;
+            CopyFloatArray(copy, copyData, data);
             UEB_BaseFactors* base = takenBase;
             int32 baseOff = start + 0x1e;
-            if (copy.Num >= base->saveInnerPropertiesCount + baseOff)
+            if (copy.Num >= start + 0x1e + base->saveInnerPropertiesCount)
             {
                 base->Strength = copyData[baseOff];
                 base->purity = copyData[baseOff + 1];
@@ -83,8 +85,8 @@ void UAbsorbedSubstanceComp::RestoreFromData(TArray<float>* data, int32 start)
 
         {
             FFloatArrayCopy copy;
-            CopyFloatArray(copy, data);
-            float* copyData = copy.Data;
+            float* copyData;
+            CopyFloatArray(copy, copyData, data);
             UEB_BodyHealth* health = takenHealth;
             int32 healthOff = start + 0x32;
             if (copy.Num >= health->saveInnerPropertiesCount + healthOff)
@@ -104,8 +106,8 @@ void UAbsorbedSubstanceComp::RestoreFromData(TArray<float>* data, int32 start)
 
         {
             FFloatArrayCopy copy;
-            CopyFloatArray(copy, data);
-            float* copyData = copy.Data;
+            float* copyData;
+            CopyFloatArray(copy, copyData, data);
             UEB_Spirit* spirit = takenSpirit;
             int32 spiritOff = start + 0x46;
             if (copy.Num >= spirit->saveInnerPropertiesCount + spiritOff)
@@ -123,11 +125,11 @@ void UAbsorbedSubstanceComp::RestoreFromData(TArray<float>* data, int32 start)
 
         {
             FFloatArrayCopy copy;
-            CopyFloatArray(copy, data);
-            float* copyData = copy.Data;
+            float* copyData;
+            CopyFloatArray(copy, copyData, data);
             UEB_Perception* perception = takenPerception;
             int32 percOff = start + 0x50;
-            if (copy.Num >= perception->saveInnerPropertiesCount + percOff)
+            if (copy.Num >= percOff + perception->saveInnerPropertiesCount)
             {
                 perception->soundHal = copyData[percOff];
                 perception->VoiceHal = copyData[percOff + 1];
@@ -157,8 +159,8 @@ void UAbsorbedSubstanceComp::RestoreFromData(TArray<float>* data, int32 start)
 
         {
             FFloatArrayCopy copy;
-            CopyFloatArray(copy, data);
-            float* copyData = copy.Data;
+            float* copyData;
+            CopyFloatArray(copy, copyData, data);
             UEB_BrainFunctions* brain = takenBrainFuncs;
             int32 brainOff = start + 0x69;
             if (copy.Num >= brain->saveInnerPropertiesCount + brainOff)
@@ -174,8 +176,8 @@ void UAbsorbedSubstanceComp::RestoreFromData(TArray<float>* data, int32 start)
 
         {
             FFloatArrayCopy copy;
-            CopyFloatArray(copy, data);
-            float* copyData = copy.Data;
+            float* copyData;
+            CopyFloatArray(copy, copyData, data);
             UEB_Physical* physical = takenPhysical;
             int32 physOff = start + 0x7d;
             if (copy.Num >= physical->saveInnerPropertiesCount + physOff)
