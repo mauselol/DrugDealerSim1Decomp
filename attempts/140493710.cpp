@@ -1,6 +1,6 @@
 // address: 0x140493710
 // name: ABU_ManagerActor::UserSawUpgrades
-// attempt: 118 of 1725 bytes right, 180 of 430 instructions match
+// attempt: 322 of 1725 bytes right, 235 of 430 instructions match
 // uses: StrihashDeprecated = 0x14023a210
 // uses: FindFirstSetBit = 0x14023f060
 // uses: FCString_Stricmp = 0x1402e0990
@@ -17,6 +17,7 @@
 #include <intrin.h>
 
 struct FSet;
+class AStaticMeshActor;
 struct FElem160
 {
     uint8 Data[0xa0];
@@ -29,7 +30,7 @@ void DestroyEffectSetElements(void* elements);
 FSet* sub_140466cc0(FSet* to, const FSet* from);
 void TArray160ResizeForCopy(TArray<FElem160>* arr, int32 newMax, int32 prevMax);
 void FMemoryFree(void* ptr);
-void FNameToString(const FName* name, FString* out);
+FString* FNameToString(const FName* name, FString* out);
 
 struct UObjectName
 {
@@ -66,29 +67,32 @@ struct FStringIndexMap
         int32 HashIndex;
     };
     TArray<FElement> Elements;
-    uint8 AllocationFlags[0x20];
+    FAllocationBits AllocationFlags;
     int32 FirstFreeIndex, NumFreeIndices;
     struct
     {
-        FSetElementId Inline[2];
+        FSetElementId Inline;
         FSetElementId* Secondary;
-        __forceinline FSetElementId* GetAllocation()
+        __forceinline FSetElementId* GetAllocation() const
         {
             uint64 a = (uint64)Secondary;
-            return (FSetElementId*)(a | (-(int64)!a & (uint64)Inline));
+            return (FSetElementId*)(a | (-(int64)!a & (uint64)&Inline));
         }
     } Hash;
     int32 HashSize;
 
-    __forceinline FSetElementId FindId(const FString& key)
+    __forceinline FSetElementId FindId(const FString& key) const
     {
         if (Elements.Num - NumFreeIndices)
         {
             int32 h = StrihashDeprecated(Text(key));
-            for (FSetElementId id = Hash.GetAllocation()[h & ((int64)HashSize - 1)]; id.IsValidId();
+            for (FSetElementId id = Hash.GetAllocation()[h & (HashSize - 1)]; id.IsValidId();
                  id = Elements.Data[id.Index].HashNextId)
-                if (FCString_Stricmp(Text(Elements.Data[id.Index].Pair.Key), Text(key)) == 0)
+            {
+                const FString& other = Elements.Data[id.Index].Pair.Key;
+                if (FCString_Stricmp(Text(other), Text(key)) == 0)
                     return id;
+            }
         }
         return FSetElementId(-1);
     }
@@ -114,11 +118,12 @@ struct FActorName : FString
     __forceinline ~FActorName() { if (Text.Data) FMemoryFree(Text.Data); }
 };
 
-struct FDetailsSet
+template<class Actor>
+struct TActorSet
 {
     struct FElement
     {
-        ABU_UpgradeDetails* Value;
+        Actor* Value;
         int32 HashNextId;
         int32 HashIndex;
     };
@@ -126,53 +131,57 @@ struct FDetailsSet
     FAllocationBits AllocationFlags;
     int32 FirstFreeIndex;
     int32 NumFreeIndices;
-    int32 InlineHash;
-    int32* SecondaryHash;
+    FSetHashBuckets Hash;
     int32 HashSize;
 
-    __forceinline FDetailsSet(const FDetailsSet& other) { Copy(other); }
-
-    __forceinline void Copy(const FDetailsSet& other)
+    __forceinline void CopyFrom(const TActorSet& other)
     {
-        Elements.Data = nullptr;
-        Elements.Num = 0;
-        Elements.Max = 0;
+        Elements = {};
         AllocationFlags.SecondaryData = nullptr;
-        AllocationFlags.NumBits = 0;
-        AllocationFlags.MaxBits = 0;
+        AllocationFlags.NumBits = AllocationFlags.MaxBits = 0;
         FirstFreeIndex = -1;
         NumFreeIndices = 0;
-        SecondaryHash = nullptr;
+        Hash.Secondary = nullptr;
         HashSize = 0;
         sub_140466cc0((FSet*)this, (const FSet*)&other);
     }
 
-    __forceinline ~FDetailsSet()
+    __forceinline void Destroy()
     {
         HashSize = 0;
-        if (SecondaryHash)
-            FMemoryFree(SecondaryHash);
+        if (Hash.Secondary)
+            FMemoryFree(Hash.Secondary);
         DestroyEffectSetElements(this);
     }
 };
 
+using FDetailsSet = TActorSet<ABU_UpgradeDetails>;
+
 struct FBridge
 {
-    FDetailsSet TargetStaticMeshes;
+    TActorSet<AStaticMeshActor> TargetStaticMeshes;
     FDetailsSet UpgradeDetails;
+
+    __forceinline void CopyFrom(const FBridge& other)
+    {
+        TargetStaticMeshes.CopyFrom(other.TargetStaticMeshes);
+        UpgradeDetails.CopyFrom(other.UpgradeDetails);
+    }
+
+    __forceinline void Destroy()
+    {
+        UpgradeDetails.Destroy();
+        TargetStaticMeshes.Destroy();
+    }
 };
 
-struct FBridgeArray
+struct FBridgeArray : TArray<FBridge>
 {
-    FBridge* Data;
-    int32 Num;
-    int32 Max;
-
     __forceinline FBridgeArray(const TArray<FBU_ObjectsToDetailsBridge>& other)
     {
+        Data = nullptr;
         const FBridge* source = (const FBridge*)other.Data;
         int32 count = other.Num;
-        Data = nullptr;
         Num = count;
         if (!count)
             Max = 0;
@@ -181,10 +190,7 @@ struct FBridgeArray
             TArray160ResizeForCopy((TArray<FElem160>*)this, count, 0);
             FBridge* dest = Data;
             for (; count; --count, ++dest, ++source)
-            {
-                dest->TargetStaticMeshes.Copy(source->TargetStaticMeshes);
-                dest->UpgradeDetails.Copy(source->UpgradeDetails);
-            }
+                dest->CopyFrom(*source);
         }
     }
 
@@ -192,7 +198,7 @@ struct FBridgeArray
     {
         FBridge* item = Data;
         for (int32 count = Num; count; --count, ++item)
-            item->~FBridge();
+            item->Destroy();
         if (Data)
             FMemoryFree(Data);
     }
@@ -259,13 +265,15 @@ struct FDetailsIterator
 
 __forceinline FDetailsIterator begin(const FDetailsSet& set)
 {
-    FDetailsIterator it = { &set, MakeBitIterator(set.AllocationFlags, 0) };
+    FSetBitIterator bits = MakeBitIterator(set.AllocationFlags, 0);
+    FDetailsIterator it = { &set, bits };
     return it;
 }
 
 __forceinline FDetailsIterator end(const FDetailsSet& set)
 {
-    FDetailsIterator it = { &set, MakeBitIterator(set.AllocationFlags, set.AllocationFlags.NumBits) };
+    FSetBitIterator bits = MakeBitIterator(set.AllocationFlags, set.AllocationFlags.NumBits);
+    FDetailsIterator it = { &set, bits };
     return it;
 }
 
@@ -284,20 +292,21 @@ void ABU_ManagerActor::UserSawUpgrades()
 {
     if (UpgradeLines.Num < 1)
         return;
-    for (ABU_UpgradeLineActor* line : UpgradeLines)
+    for (ABU_UpgradeLineActor* const& line : UpgradeLines)
     {
         FBridgeArray settings(line->UpgradesSettings);
         if (settings.Num >= 1)
         {
-            const FBridge* last = settings.Data + settings.Num;
-            for (const FBridge* bridge = settings.Data; bridge != last; ++bridge)
+            for (const FBridge& bridge : settings)
             {
-                FDetailsSet details(bridge->UpgradeDetails);
+                FDetailsSet details;
+                details.CopyFrom(bridge.UpgradeDetails);
                 if (details.Elements.Num - details.NumFreeIndices >= 1)
                 {
                     for (ABU_UpgradeDetails* const& detail : details)
                     {
-                        FActorName name(((UObjectName*)detail)->Name);
+                        FName actorName = ((const UObjectName*)detail)->Name;
+                        FActorName name(actorName);
                         int32 level = MaxUpgradeLevel(detail);
                         FStringIndexMap& seen = *(FStringIndexMap*)SeenUpgrades_raw;
                         if (!seen.FindId(name).IsValidId())
@@ -306,6 +315,7 @@ void ABU_ManagerActor::UserSawUpgrades()
                             seen[name] = level;
                     }
                 }
+                details.Destroy();
             }
         }
     }
