@@ -1,9 +1,10 @@
 // address: 0x140467770
 // name: Unknown_140467770_Type::Unknown_140467770
-// attempt: 203 of 211 bytes right, 59 of 60 instructions match
+// attempt: 209 of 211 bytes right, 59 of 60 instructions match
 // uses: TArray2CResizeForCopy = 0x14048b6a0
 #include "core.h"
 
+// The three 12-byte fields are copied like vectors. Their meanings are unknown.
 struct FElem2C
 {
     int32 Id;
@@ -15,15 +16,13 @@ struct FElem2C
 
 void TArray2CResizeForCopy(TArray<FElem2C>* arr, int32 newMax, int32 prevMax);
 
-static inline void CopyElements(FElem2C* dest, const FElem2C* source, int32 count)
+static inline void CopyElements(FElem2C* dest, const FElem2C* source, uint32 count)
 {
     while (count != 0)
     {
         dest->Id = source->Id;
         dest->A = source->A;
-        auto bValue = source->B;
-        dest->B = bValue;
-
+        dest->B = source->B;
         dest->C = source->C;
         dest->Flag = source->Flag;
         ++dest;
