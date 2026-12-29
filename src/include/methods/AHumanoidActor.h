@@ -13,3 +13,4 @@
     float GetAddictionDataFactor(int32 index, float time);
     bool IsSubstanceEffective(int32 index);
     bool IsSubstanceBeingAbsorbed(int32 index, float time);
+    void CalcSubstanceFactors(float deltaTime);
