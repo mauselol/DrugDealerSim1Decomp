@@ -24,11 +24,9 @@ void AWorldTimeAndConditions::Tick(float deltaTime)
     }
     else
     {
-        // The shared layout types these two as uint32; here they are the time and frames since the last calculation.
-        float& timeSinceCalc = reinterpret_cast<float&>(unknown_474);
-        timeSinceCalc += deltaTime;
-        int32 framesSinceCalc = ++reinterpret_cast<int32&>(unknown_478);
-        if (timeSinceCalc >= calculationInterval && framesSinceCalc > minNonCalcFrames)
+        unknown_474 += deltaTime;
+        int32 framesSinceCalc = ++unknown_478;
+        if (unknown_474 >= calculationInterval && framesSinceCalc > minNonCalcFrames)
         {
             calcRunning = true;
             skippedCalcFrames = 0;

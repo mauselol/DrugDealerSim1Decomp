@@ -1,6 +1,7 @@
 #pragma once
 // Known fields of ATDE_Psylocybina (Unreal parent: ATriggeredDrugEffect). To name more, split an unknown_ block.
 #include "core.h"
+#include "types/FTriggeredEffectSet.h"
 
 class ATDE_Psylocybina {
 public:
@@ -25,7 +26,7 @@ public:
     uint8 unknown_34d[0x3];
     int32 bp_InnerIndex;                                        // 0x350
     uint8 unknown_354[0x4];
-    uint8 StartBlockList_raw[0x50];  // TSet<ATriggeredDrugEffect*>, 0x358
+    FTriggeredEffectSet StartBlockList;                         // 0x358
     int32 StartCount;                                           // 0x3a8
     float LastTriggeredTime;                                    // 0x3ac
     float LastTriggeredEndTime;                                 // 0x3b0
@@ -148,7 +149,7 @@ static_assert(offsetof(ATDE_Psylocybina, continousEffect) == 0x344, "layout");
 static_assert(offsetof(ATDE_Psylocybina, cooldownTime) == 0x348, "layout");
 static_assert(offsetof(ATDE_Psylocybina, isNPCEffect) == 0x34c, "layout");
 static_assert(offsetof(ATDE_Psylocybina, bp_InnerIndex) == 0x350, "layout");
-static_assert(offsetof(ATDE_Psylocybina, StartBlockList_raw) == 0x358, "layout");
+static_assert(offsetof(ATDE_Psylocybina, StartBlockList) == 0x358, "layout");
 static_assert(offsetof(ATDE_Psylocybina, StartCount) == 0x3a8, "layout");
 static_assert(offsetof(ATDE_Psylocybina, LastTriggeredTime) == 0x3ac, "layout");
 static_assert(offsetof(ATDE_Psylocybina, LastTriggeredEndTime) == 0x3b0, "layout");
