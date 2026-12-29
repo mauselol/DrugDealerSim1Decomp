@@ -1,9 +1,9 @@
 // address: 0x1404828f0
 // name: AHumanoidActor::NoticeDrugTook
-// attempt: 1193 of 2075 bytes right, 366 of 425 instructions match
+// attempt: 2021 of 2075 bytes right, 420 of 425 instructions match
 // uses: ResizeBitArray = 0x140245dd0
 // uses: ResizeSetElements = 0x140246e60
-// uses: AddInBodySubstance = 0x14045abd0
+// uses: Unknown_14045abd0 = 0x14045abd0
 // uses: UAbsorbedSubstanceComp::CalcInjection = 0x14046cd50
 // uses: CopyPerceptionFields = 0x140473e40
 // uses: ASubstancesAndEffects::GetSubstanceByIndex = 0x140479610
@@ -18,8 +18,8 @@
 // uses: EB_Physical_StaticClass = 0x1404a1d80
 // uses: EB_Spirit_StaticClass = 0x1404a23e0
 // uses: FMemoryFree = 0x1404ec100
-// uses: NewGuid = 0x1405989c0
-// uses: FGuid::ToString = 0x1405a4ae0
+// uses: FGuid_NewGuid = 0x1405989c0
+// uses: FGuid_ToString = 0x1405a4ae0
 // uses: FNameConstruct = 0x1405b4190
 // uses: NewObjectEmptyNameError = 0x140731190
 // uses: StaticConstructObject_Internal = 0x1407462c0
@@ -51,18 +51,17 @@ void CopyPerceptionFields(UEB_Perception** dest, UEB_Perception* source);
 void FMemoryFree(void* ptr);
 class FGuid {
     uint32 A, B, C, D;
-public:
-    FString ToString(int32 format) const;
 };
-FGuid NewGuid();
+FGuid* FGuid_NewGuid(FGuid* outGuid);
+FString* FGuid_ToString(const FGuid* guid, FString* outStr, int32 format);
 FName* FNameConstruct(FName* outName, const wchar_t* name, int32 findType);
 void NewObjectEmptyNameError(void* outer, const wchar_t* message);
 void* StaticConstructObject_Internal(void* cls, void* outer, FName name, uint32 flags,
                                       uint32 internalFlags, void* templateObj, bool copyTransients,
                                       void* instanceGraph, bool assumeTemplateIsArchetype);
 
-struct FSetElementId { int32 Index; };
-FSetElementId* AddInBodySubstance(void* set, FSetElementId* id, UAbsorbedSubstanceComp* const* item, bool* alreadyPresent);
+struct FSet;
+void Unknown_14045abd0(FSet* set, int32* outId, const void* element, bool* alreadyInSet);
 void ResizeSetElements(void* elements, int32 size);
 void ResizeBitArray(FAllocationBits* flags, int32 size);
 
@@ -88,23 +87,18 @@ static inline void ReleaseEffects(FTriggeredEffectSet& effects)
         FMemoryFree(effects.Sparse.Elements.Data);
 }
 
-static inline FName NameFromString(const FString& text)
+static inline void MakeUniqueName(FName& name)
 {
-    FName name;
+    FGuid guid;
+    FGuid* generated = FGuid_NewGuid(&guid);
+    FString text;
+    FGuid_ToString(generated, &text, 0);
     FNameConstruct(&name, text.Text.Num ? text.Text.Data : L"", 1);
-    return name;
-}
-
-static inline FName UniqueName()
-{
-    FString text = NewGuid().ToString(0);
-    FName name = NameFromString(text);
     if (text.Text.Data)
         FMemoryFree(text.Text.Data);
-    return name;
 }
 
-static inline void* NewObject(void* outer, FName name, void* (*staticClass)())
+static __forceinline void* NewObject(void* outer, FName name, void* (*staticClass)())
 {
     // The game tests both halves of FName in one 64-bit comparison.
     if (*(uint64*)&name == 0)
@@ -117,12 +111,12 @@ static inline void* NewObject(void* outer, FName name, void* (*staticClass)())
 }
 
 template<class T>
-static inline void EnsureFactors(T*& dest, UAbsorbedSubstanceComp* taken, const wchar_t* label, void* (*staticClass)())
+static __forceinline void EnsureFactors(T*& dest, UAbsorbedSubstanceComp* taken, const wchar_t* label, void* (*staticClass)())
 {
-    if (!(!dest)) return;
+    if (dest) return;
     void* outer = taken->outerPrivate;
-        FName name;
-        dest = static_cast<T*>(NewObject(outer, *FNameConstruct(&name, label, 1), staticClass));
+    FName name;
+    dest = static_cast<T*>(NewObject(outer, *FNameConstruct(&name, label, 1), staticClass));
 }
 
 static inline float CurrentDayTime()
@@ -132,7 +126,7 @@ static inline float CurrentDayTime()
     return 0.0f;
 }
 
-static inline void DeepCopyBaseF(UAbsorbedSubstanceComp* taken, UEB_BaseFactors* base)
+static __forceinline void DeepCopyBaseF(UAbsorbedSubstanceComp* taken, UEB_BaseFactors* base)
 {
     EnsureFactors(taken->takenBase, taken, L"TempBaseFactors", EB_BaseFactors_StaticClass);
     taken->takenBase->Strength = base->Strength;
@@ -147,13 +141,12 @@ static inline void DeepCopyBaseF(UAbsorbedSubstanceComp* taken, UEB_BaseFactors*
     taken->takenBase->junkieHunger = base->junkieHunger;
 }
 
-static inline void DeepCopyHealth(UAbsorbedSubstanceComp* taken, UEB_BodyHealth* health)
+static __forceinline void DeepCopyHealth(UAbsorbedSubstanceComp* taken, UEB_BodyHealth* health)
 {
     EnsureFactors(taken->takenHealth, taken, L"TempHealthFactors", EB_BodyHealth_StaticClass);
     taken->takenHealth->innerType = health->innerType;
-    auto digestiveSystemValue = health->digestiveSystem;
     taken->takenHealth->nervousSystem = health->nervousSystem;
-    taken->takenHealth->digestiveSystem = digestiveSystemValue;
+    taken->takenHealth->digestiveSystem = health->digestiveSystem;
     taken->takenHealth->urinaryTract = health->urinaryTract;
     taken->takenHealth->liver = health->liver;
     taken->takenHealth->kidneys = health->kidneys;
@@ -162,7 +155,7 @@ static inline void DeepCopyHealth(UAbsorbedSubstanceComp* taken, UEB_BodyHealth*
     taken->takenHealth->heart = health->heart;
 }
 
-static inline void DeepCopySpirit(UAbsorbedSubstanceComp* taken, UEB_Spirit* spirit)
+static __forceinline void DeepCopySpirit(UAbsorbedSubstanceComp* taken, UEB_Spirit* spirit)
 {
     EnsureFactors(taken->takenSpirit, taken, L"TempSpiritFactors", EB_Spirit_StaticClass);
     taken->takenSpirit->innerType = spirit->innerType;
@@ -174,13 +167,13 @@ static inline void DeepCopySpirit(UAbsorbedSubstanceComp* taken, UEB_Spirit* spi
     taken->takenSpirit->Enraged = spirit->Enraged;
 }
 
-static inline void DeepCopyPerception(UAbsorbedSubstanceComp* taken, UEB_Perception* perception)
+static __forceinline void DeepCopyPerception(UAbsorbedSubstanceComp* taken, UEB_Perception* perception)
 {
     EnsureFactors(taken->takenPerception, taken, L"TempPerceptionFactors", EB_Perception_StaticClass);
     CopyPerceptionFields(&taken->takenPerception, perception);
 }
 
-static inline void DeepCopyBrainFuncs(UAbsorbedSubstanceComp* taken, UEB_BrainFunctions* brain)
+static __forceinline void DeepCopyBrainFuncs(UAbsorbedSubstanceComp* taken, UEB_BrainFunctions* brain)
 {
     EnsureFactors(taken->takenBrainFuncs, taken, L"TempBrainFuncsFactors", EB_BrainFuncs_StaticClass);
     taken->takenBrainFuncs->innerType = brain->innerType;
@@ -190,7 +183,7 @@ static inline void DeepCopyBrainFuncs(UAbsorbedSubstanceComp* taken, UEB_BrainFu
     taken->takenBrainFuncs->Communication = brain->Communication;
 }
 
-static inline void DeepCopyPhysical(UAbsorbedSubstanceComp* taken, UEB_Physical* physical)
+static __forceinline void DeepCopyPhysical(UAbsorbedSubstanceComp* taken, UEB_Physical* physical)
 {
     EnsureFactors(taken->takenPhysical, taken, L"TempPhysicalFactors", EB_Physical_StaticClass);
     taken->takenPhysical->innerType = physical->innerType;
@@ -201,10 +194,10 @@ static inline void DeepCopyPhysical(UAbsorbedSubstanceComp* taken, UEB_Physical*
     taken->takenPhysical->Seizures = physical->Seizures;
 }
 
-static inline void AddDose(void* set, UAbsorbedSubstanceComp* item)
+static inline void AddDose(void* set, UAbsorbedSubstanceComp* const& item)
 {
-    FSetElementId id;
-    AddInBodySubstance(set, &id, &item, nullptr);
+    int32 id;
+    Unknown_14045abd0(static_cast<FSet*>(set), &id, &item, nullptr);
 }
 
 static inline void CheckTriggers(AHumanoidActor* actor, ATriggeredDrugEffect* effect)
@@ -223,13 +216,12 @@ static inline void CheckTriggers(AHumanoidActor* actor, ATriggeredDrugEffect* ef
     ReleaseEffects(effects);
 }
 
-void AHumanoidActor::NoticeDrugTook(ATriggeredDrugEffect* effect, AActiveSubstance* substance, float mass)
+static __forceinline void InitializeDose(AHumanoidActor* actor, UAbsorbedSubstanceComp* taken,
+                                          ATriggeredDrugEffect* effect, AActiveSubstance* substance, float mass)
 {
-    checkValue = 3;
-    auto taken = static_cast<UAbsorbedSubstanceComp*>(NewObject(this, UniqueName(), AbsorbedSubstanceComp_StaticClass));
     taken->takenTime = CurrentDayTime();
     taken->takenMass = mass;
-    taken->drugPointer = SAEptr->GetSubstanceByIndex(effect->substanceIndexTriggering);
+    taken->drugPointer = actor->SAEptr->GetSubstanceByIndex(effect->substanceIndexTriggering);
     taken->substanceIndex = effect->substanceIndexTriggering;
     taken->stillEffective = true;
     DeepCopyBaseF(taken, substance->BaseFactors);
@@ -238,9 +230,24 @@ void AHumanoidActor::NoticeDrugTook(ATriggeredDrugEffect* effect, AActiveSubstan
     DeepCopyPerception(taken, substance->PerceptionFastImpact);
     DeepCopyBrainFuncs(taken, substance->BrainFuncsFastImpact);
     DeepCopyPhysical(taken, substance->PhysicalFastImpact);
-    taken->SAEMajorVersion = SAEptr->MajorVersion;
-    taken->SAESubVersion = SAEptr->SubVersion;
-    taken->CalcInjection(this, taken->takenTime);
-    AddDose(inBodySubstances_raw, taken);
+    taken->SAEMajorVersion = actor->SAEptr->MajorVersion;
+    taken->SAESubVersion = actor->SAEptr->SubVersion;
+    taken->CalcInjection(actor, taken->takenTime);
+}
+
+static __forceinline void RecordSubstance(AHumanoidActor* actor, UAbsorbedSubstanceComp* element,
+                                          ATriggeredDrugEffect* effect, AActiveSubstance* substance, float mass)
+{
+    InitializeDose(actor, element, effect, substance, mass);
+    AddDose(actor->inBodySubstances_raw, element);
+}
+
+void AHumanoidActor::NoticeDrugTook(ATriggeredDrugEffect* effect, AActiveSubstance* substance, float mass)
+{
+    checkValue = 3;
+    FName name;
+    MakeUniqueName(name);
+    auto taken = static_cast<UAbsorbedSubstanceComp*>(NewObject(this, name, AbsorbedSubstanceComp_StaticClass));
+    RecordSubstance(this, taken, effect, substance, mass);
     CheckTriggers(this, effect);
 }
