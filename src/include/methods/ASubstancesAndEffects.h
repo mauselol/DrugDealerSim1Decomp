@@ -10,3 +10,4 @@
     void GetSubstanceEffects(class AActiveSubstance* substance, struct FTriggeredEffectSet& effects);
     void ManageLaunchList(struct FTriggeredEffectSet& launchList, float launchTime);
     void MergeWithWorld(class UWorld*& world);
+    void Tick(float DeltaTime);
