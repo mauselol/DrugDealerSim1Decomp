@@ -1,6 +1,6 @@
 // address: 0x140491930
 // name: ASubstancesAndEffects::Tick
-// attempt: 3843 of 3912 bytes right, 991 of 1006 instructions match
+// attempt: 3862 of 3912 bytes right, 995 of 1006 instructions match
 // uses: FindFirstSetBit = 0x14023f060
 // uses: Unknown_14045a650 = 0x14045a650
 // uses: Unknown_14045dca0 = 0x14045dca0
@@ -156,19 +156,26 @@ struct ConcentrationMap
 
 }
 
+static inline void Mix(uint32& value, uint32 x, uint32 y, uint32 shifted)
+{
+    value -= x;
+    value -= y;
+    value ^= shifted;
+}
+
 static __forceinline uint32 HashCombine(uint32 a, uint32 c)
 {
     uint32 b = 0x9e3779b9u;
     a += 0x9e3779b9;
-    a -= b; a -= c; a ^= (c >> 13);
-    b -= c; b -= a; b ^= (a << 8);
-    c -= a; c -= b; c ^= (b >> 13);
-    a -= b; a -= c; a ^= (c >> 12);
-    b -= c; b -= a; b ^= (a << 16);
-    c -= a; c -= b; c ^= (b >> 5);
-    a -= b; a -= c; a ^= (c >> 3);
-    b -= c; b -= a; b ^= (a << 10);
-    c -= a; c -= b; c ^= (b >> 15);
+    Mix(a, b, c, c >> 13);
+    Mix(b, c, a, a << 8);
+    Mix(c, a, b, b >> 13);
+    Mix(a, b, c, c >> 12);
+    Mix(b, c, a, a << 16);
+    Mix(c, a, b, b >> 5);
+    Mix(a, b, c, c >> 3);
+    Mix(b, c, a, a << 10);
+    Mix(c, a, b, b >> 15);
     return c;
 }
 
@@ -385,6 +392,18 @@ static __forceinline FTriggeredEffectElement* ConstructElement(const FAllocation
     return nullptr;
 }
 
+static __forceinline bool ConditionalRehash(FTriggeredEffectSet& set, int32 count)
+{
+    int32 desired = (uint32)count >= 4 ? RoundUpToPowerOfTwo((uint32)count / 2 + 8) : 1;
+    if (count > 0 && (!set.HashSize || set.HashSize < desired))
+    {
+        set.HashSize = desired;
+        Rehash(set);
+        return true;
+    }
+    return false;
+}
+
 static __forceinline FSetElementId EmplaceEffect(FTriggeredEffectSet& set, ATriggeredDrugEffect* const& eff)
 {
     FAllocationInfo allocation;
@@ -407,14 +426,7 @@ static __forceinline FSetElementId EmplaceEffect(FTriggeredEffectSet& set, ATrig
     }
     if (!alreadyInSet)
     {
-        int32 count = Count(set);
-        int32 desired = (uint32)count >= 4 ? RoundUpToPowerOfTwo((uint32)count / 2 + 8) : 1;
-        if (count > 0 && (!set.HashSize || set.HashSize < desired))
-        {
-            set.HashSize = desired;
-            Rehash(set);
-        }
-        else
+        if (!ConditionalRehash(set, Count(set)))
             HashElement(set, id.Index, *element);
     }
     return id;
