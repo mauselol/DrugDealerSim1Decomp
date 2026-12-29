@@ -1,6 +1,6 @@
 // address: 0x14045f160
 // name: Unknown_14045f160
-// attempt: 1898 of 1927 bytes right, 415 of 418 instructions match
+// attempt: 1902 of 1927 bytes right, 416 of 418 instructions match
 // uses: ResizeBitArray = 0x140245dd0
 // uses: ResizeSetElements = 0x140246e60
 // uses: sub_140467110 = 0x140467110
@@ -198,6 +198,7 @@ void* Unknown_14045f160(void* self)
     auto* actor = static_cast<AHumanoidActor*>(self);
     uint8* p = (uint8*)self;
     Unknown_141174200(self);
+    // The vtable and tick flags belong to the inherited portion of the actor.
     *(void**)p = (void*)&VTable_141fa2348;
 
     actor->testInt = 1;
@@ -207,7 +208,8 @@ void* Unknown_14045f160(void* self)
     actor->Perception = nullptr;
     actor->brainFuncs = nullptr;
     actor->physcials = nullptr;
-    InitSet(*(FSetLayout*)actor->inBodySubstances_raw);
+    FSetLayout& substances = *reinterpret_cast<FSetLayout*>(actor->inBodySubstances_raw);
+    InitSet(substances);
     actor->AddictionData = nullptr;
     actor->ToleranceData = nullptr;
     InitEmptyArray(actor->SaveSpace0);
@@ -215,12 +217,15 @@ void* Unknown_14045f160(void* self)
     InitEmptyArray(actor->SaveSpace2);
     InitEmptyArray(actor->SaveSpace3);
     InitEmptyArray(actor->SaveSpace4);
-    InitSet(*(FSetLayout*)actor->curConcetrations_raw);
-    At<uint64>(self, 0x410) = 0;
+    actor->InBodySubsCount = 0;
+    actor->checkValue = 0;
+    FSetLayout& concentrations = *reinterpret_cast<FSetLayout*>(actor->curConcetrations_raw);
+    InitSet(concentrations);
 
     p[0x34] |= 2;
     actor->tempCalcFactors = nullptr;
     actor->SAEptr = nullptr;
+    // The types of the private fields after SAEptr are still unknown.
     *(uint64*)(p + 0x478) = 0;
     *(uint64*)(p + 0x480) = 0;
     At<uint8>(self, 0x498) = 0;
@@ -231,10 +236,14 @@ void* Unknown_14045f160(void* self)
 
     auto* recovery = CreateSubobject<UEB_BodyHealth>(self, L"BodyHealthRecoveryFactors", EB_BodyHealth_StaticClass);
     actor->bodyHealthRecovery = recovery;
-    *(uint64*)((uint8*)recovery + 0x100) = 0;
-    *(uint64*)((uint8*)recovery + 0x108) = 0;
-    *(uint64*)((uint8*)recovery + 0x110) = 0;
-    *(uint64*)((uint8*)recovery + 0x118) = 0;
+    recovery->nervousSystem = 0.0f;
+    recovery->digestiveSystem = 0.0f;
+    recovery->urinaryTract = 0.0f;
+    recovery->liver = 0.0f;
+    recovery->kidneys = 0.0f;
+    recovery->circulatory = 0.0f;
+    recovery->respiratory = 0.0f;
+    recovery->heart = 0.0f;
 
     auto* health = CreateSubobject<UEB_BodyHealth>(self, L"BodyHealthValues", EB_BodyHealth_StaticClass);
     actor->bodyHealth = health;
@@ -258,18 +267,27 @@ void* Unknown_14045f160(void* self)
 
     auto* perception = CreateSubobject<UEB_Perception>(self, L"PerceptionValues", EB_Perception_StaticClass);
     actor->Perception = perception;
-    *(uint64*)((uint8*)perception + 0x100) = 0;
-    *(uint64*)((uint8*)perception + 0x108) = 0;
-    *(uint64*)((uint8*)perception + 0x110) = 0;
-    *(uint64*)((uint8*)perception + 0x118) = 0;
-    *(float*)((uint8*)perception + 0x120) = 1.0f;
-    *(float*)((uint8*)perception + 0x124) = 1.0f;
-    *(float*)((uint8*)perception + 0x128) = 0.0f;
-    *(uint64*)((uint8*)perception + 0x12c) = 0;
-    *(uint64*)((uint8*)perception + 0x134) = 0;
-    *(uint64*)((uint8*)perception + 0x13c) = 0;
-    *(uint64*)((uint8*)perception + 0x144) = 0;
-    *(uint64*)((uint8*)perception + 0x14c) = 0;
+    perception->soundHal = 0.0f;
+    perception->VoiceHal = 0.0f;
+    perception->Scotomas = 0.0f;
+    perception->ColorTrans = 0.0f;
+    perception->SizeTrans = 0.0f;
+    perception->Contours = 0.0f;
+    perception->ImgCreation = 0.0f;
+    perception->SelfHearthHear = 0.0f;
+    perception->TimeMultiplier = 1.0f;
+    perception->FOVMultiplier = 1.0f;
+    perception->THC = 0.0f;
+    perception->THCSativa = 0.0f;
+    perception->Amfetamina = 0.0f;
+    perception->Metaamfetamina = 0.0f;
+    perception->MDMA = 0.0f;
+    perception->Ergolina = 0.0f;
+    perception->Tryptamina = 0.0f;
+    perception->Psylocybina = 0.0f;
+    perception->Alkaloid = 0.0f;
+    perception->Diamorfina = 0.0f;
+    perception->Piperydyna = 0.0f;
 
     auto* brain = CreateSubobject<UEB_BrainFunctions>(self, L"BrainFunctionsValues", EB_BrainFuncs_StaticClass);
     actor->brainFuncs = brain;
@@ -286,7 +304,7 @@ void* Unknown_14045f160(void* self)
     physical->IrisDisfunction = 0.0f;
     physical->Seizures = 0.0f;
 
-    ResetSet16(*(FSetLayout*)actor->inBodySubstances_raw);
+    ResetSet16(substances);
 
     actor->AddictionData = (UAddictionComp*)CreateSubobject<void>(self, L"AddictionDataProvider", Unknown_14049b490);
     actor->ToleranceData = (UAddictionComp*)CreateSubobject<void>(self, L"ToleranceDataProvider", Unknown_14049b490);
@@ -294,7 +312,7 @@ void* Unknown_14045f160(void* self)
     actor->tempCalcFactors = tempCalc;
     tempCalc->InitFactorHandler();
 
-    ResetSet24(*(FSetLayout*)actor->curConcetrations_raw);
+    ResetSet24(concentrations);
 
     ResetFloatArray(actor->SaveSpace0);
     ResetFloatArray(actor->SaveSpace1);
