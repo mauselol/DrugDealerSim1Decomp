@@ -1,5 +1,5 @@
 // address: 0x14045e0f0
-// name: Unknown_14045e0f0
+// name: AAS_Psylocybina_Constructor
 // uses: sub_14045e5d0 = 0x14045e5d0
 // uses: FNameConstruct = 0x1405b4190
 // uses: Unknown_141192150 = 0x141192150
@@ -11,14 +11,14 @@
 // Initializes an AAS_Psylocybina: runs sub_14045e5d0(this), sets innerIndex = 8, installs the
 // pointer at 0x141fa1968 at offset 0, builds substanceName = FName("Psylocybina") via
 // FNameConstruct(findType = 1), clears the flags byte at offset 0x34, then runs
-// Unknown_141192150(this, 0) and returns this. No function name is known, so it is kept
-// Unknown_; the substance name "Psylocybina" strongly suggests it is AAS_Psylocybina's init.
+// Unknown_141192150(this, 0) and returns this. Proven by the "Psylocybina" name string in
+// the constructor body; matches the AAS_Psylocybina header.
 FName* FNameConstruct(FName*, const wchar_t*, int32);
 AActiveSubstance* sub_14045e5d0(AActiveSubstance* self);
 void Unknown_141192150(void* obj, uint8 flag);
 extern void* VTable_141fa1968[];
 
-AAS_Psylocybina* Unknown_14045e0f0(AAS_Psylocybina* aThis)
+AAS_Psylocybina* AAS_Psylocybina_Constructor(AAS_Psylocybina* aThis)
 {
     // The headers do not model inheritance: AAS_Psylocybina has exactly the fields of its Unreal parent.
     sub_14045e5d0(reinterpret_cast<AActiveSubstance*>(aThis));

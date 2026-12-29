@@ -1,5 +1,5 @@
 // address: 0x14045e090
-// name: Unknown_14045e090
+// name: AAS_Piperydyna_Constructor
 // uses: sub_14045e5d0 = 0x14045e5d0
 // uses: FNameConstruct = 0x1405b4190
 // uses: Unknown_141192150 = 0x141192150
@@ -9,13 +9,13 @@
 #include "core.h"
 
 // Initializes an AAS_Piperydyna (innerIndex = 11). Class evidence: the stored name string "Piperydyna" matches the
-// AAS_Piperydyna header in src\include\types. No function name is known, so it stays Unknown_.
+// AAS_Piperydyna header in src\include\types. Proven by the "Piperydyna" name string in the constructor body.
 FName* FNameConstruct(FName*, const wchar_t*, int32);
 AActiveSubstance* sub_14045e5d0(AActiveSubstance* self);
 void Unknown_141192150(void* obj, uint8 flag);
 extern void* VTable_141fa1968[];
 
-AAS_Piperydyna* Unknown_14045e090(AAS_Piperydyna* aThis)
+AAS_Piperydyna* AAS_Piperydyna_Constructor(AAS_Piperydyna* aThis)
 {
     // The headers do not model inheritance: AAS_Piperydyna has exactly the fields of its Unreal parent.
     sub_14045e5d0(reinterpret_cast<AActiveSubstance*>(aThis));

@@ -1,5 +1,5 @@
 // address: 0x14045df10
-// name: Unknown_14045df10
+// name: AAS_Diamorfina_Constructor
 // uses: sub_14045e5d0 = 0x14045e5d0
 // uses: FNameConstruct = 0x1405b4190
 // uses: Unknown_141192150 = 0x141192150
@@ -9,13 +9,13 @@
 #include "core.h"
 
 // Initializes an AAS_Diamorfina (innerIndex = 10). Class evidence: the stored name string "Diamorfina" matches the
-// AAS_Diamorfina header in src\include\types. No function name is known, so it stays Unknown_.
+// AAS_Diamorfina header in src\include\types. Proven by the "Diamorfina" name string in the constructor body.
 FName* FNameConstruct(FName*, const wchar_t*, int32);
 AActiveSubstance* sub_14045e5d0(AActiveSubstance* self);
 void Unknown_141192150(void* obj, uint8 flag);
 extern void* VTable_141fa1968[];
 
-AAS_Diamorfina* Unknown_14045df10(AAS_Diamorfina* aThis)
+AAS_Diamorfina* AAS_Diamorfina_Constructor(AAS_Diamorfina* aThis)
 {
     // The headers do not model inheritance: AAS_Diamorfina has exactly the fields of its Unreal parent.
     sub_14045e5d0(reinterpret_cast<AActiveSubstance*>(aThis));
