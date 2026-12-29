@@ -1,6 +1,6 @@
 // address: 0x140465d60
 // name: AHumanoidActor_Destructor
-// attempt: 340 of 398 bytes right, 79 of 95 instructions match
+// attempt: 391 of 398 bytes right, 94 of 95 instructions match
 // uses: ResizeSetElements = 0x140246e60
 // uses: ResizeBitArray = 0x140245dd0
 // uses: DestroyEffectSetElements = 0x140465c80
@@ -75,9 +75,10 @@ static inline void EmptyBits(FAllocationBits* bits)
 
 static inline void ClearHash(FEffectSet* set)
 {
+    FHashAllocation* hash = &set->Hash;
     for (int32 i = 0, size = set->HashSize; i < size; ++i)
     {
-        int32* buckets = GetAllocation(&set->Hash);
+        int32* buckets = GetAllocation(hash);
         buckets[i & (set->HashSize - 1)] = -1;
     }
 }
@@ -95,10 +96,10 @@ static inline void ResetEffectSet(FEffectSet* set)
 
 static inline void ClearEffectSet(FEffectSet* set)
 {
+    FHashAllocation& hash = set->Hash;
     set->HashSize = 0;
-    int32* hash = set->Hash.Secondary;
-    if (hash)
-        FMemoryFree(hash);
+    if (hash.Secondary)
+        FMemoryFree(hash.Secondary);
     DestroyEffectSetElements(set);
 }
 
