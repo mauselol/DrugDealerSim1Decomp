@@ -69,8 +69,8 @@ public:
     float debTimeSpeed;                                         // 0x458
     FVector actorLocation;                                      // 0x45c
     FRotator actorRotation;                                     // 0x468
-    uint32 unknown_474;                                         // 0x474 (cleared when a calc phase ends; no reader in the listed functions)
-    uint32 unknown_478;                                         // 0x478
+    float unknown_474;                                          // 0x474
+    int32 unknown_478;                                          // 0x478
     int32 skippedCalcFrames;                                    // 0x47c
     uint8 calcPhase;                                            // 0x480
     uint8 unknown_481[0x7];

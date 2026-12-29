@@ -53,7 +53,7 @@ public:
     float shakeTimer;                                           // 0x448
     float shakeDuration;                                        // 0x44c
     float shakeAmplitude;                                       // 0x450
-    int32 unknown_454;                                          // 0x454
+    float unknown_454;                                          // 0x454
     uint8 unknown_458[0x4];                                     // 0x458
     int32 unknown_45c;                                          // 0x45c
     float shakeDurationBase;                                    // 0x460
@@ -111,6 +111,7 @@ static_assert(offsetof(ALockpickPuzzle, flag440) == 0x440, "layout");
 static_assert(offsetof(ALockpickPuzzle, shakeTimer) == 0x448, "layout");
 static_assert(offsetof(ALockpickPuzzle, shakeDuration) == 0x44c, "layout");
 static_assert(offsetof(ALockpickPuzzle, shakeAmplitude) == 0x450, "layout");
+static_assert(offsetof(ALockpickPuzzle, unknown_454) == 0x454, "layout");
 static_assert(offsetof(ALockpickPuzzle, shakeDurationBase) == 0x460, "layout");
 static_assert(offsetof(ALockpickPuzzle, shakeAmplitudeBase) == 0x464, "layout");
 static_assert(sizeof(ALockpickPuzzle) == 0x498, "layout");
