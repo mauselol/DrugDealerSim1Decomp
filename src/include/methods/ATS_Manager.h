@@ -50,3 +50,8 @@
     int32 AddNewEntrence(class ATS_TunnelEntrence* const& entranceActor);
     void PrepareDataForSave();
     void BeginPlay();
+    void Unknown_14046df80(double elapsedDays, double startDay);
+    void sub_1404ac2e0(int32 connIndex);
+    void sub_1404ac360(int32 connIndex);
+    void sub_1404acdc0(int32 connIndex, float progress);
+    void sub_1404acd70(int32 connIndex);
