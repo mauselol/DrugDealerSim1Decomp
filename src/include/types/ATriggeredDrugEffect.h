@@ -1,6 +1,7 @@
 #pragma once
 // Known fields of ATriggeredDrugEffect (Unreal parent: AActor). To name more, split an unknown_ block.
 #include "core.h"
+#include "types/FTriggeredEffectSet.h"
 
 class ATriggeredDrugEffect {
 public:
@@ -25,7 +26,7 @@ public:
     uint8 unknown_34d[0x3];
     int32 bp_InnerIndex;                                        // 0x350
     uint8 unknown_354[0x4];
-    uint8 StartBlockList_raw[0x50];  // TSet<ATriggeredDrugEffect*>, 0x358
+    FTriggeredEffectSet StartBlockList;                         // 0x358
     int32 StartCount;                                           // 0x3a8
     float LastTriggeredTime;                                    // 0x3ac
     float LastTriggeredEndTime;                                 // 0x3b0
@@ -148,7 +149,7 @@ static_assert(offsetof(ATriggeredDrugEffect, continousEffect) == 0x344, "layout"
 static_assert(offsetof(ATriggeredDrugEffect, cooldownTime) == 0x348, "layout");
 static_assert(offsetof(ATriggeredDrugEffect, isNPCEffect) == 0x34c, "layout");
 static_assert(offsetof(ATriggeredDrugEffect, bp_InnerIndex) == 0x350, "layout");
-static_assert(offsetof(ATriggeredDrugEffect, StartBlockList_raw) == 0x358, "layout");
+static_assert(offsetof(ATriggeredDrugEffect, StartBlockList) == 0x358, "layout");
 static_assert(offsetof(ATriggeredDrugEffect, StartCount) == 0x3a8, "layout");
 static_assert(offsetof(ATriggeredDrugEffect, LastTriggeredTime) == 0x3ac, "layout");
 static_assert(offsetof(ATriggeredDrugEffect, LastTriggeredEndTime) == 0x3b0, "layout");

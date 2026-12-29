@@ -1,6 +1,6 @@
 // address: 0x140491480
 // name: ALockpickPuzzle::Tick
-// attempt: 1133 of 1195 bytes right, 228 of 242 instructions match
+// attempt: 1146 of 1195 bytes right, 230 of 242 instructions match
 // uses: ALockpickPuzzle::GetCurrentResistance = 0x140477630
 // uses: ALockpickPuzzle::IsBobbyPinInUnlockZone = 0x14047d590
 // uses: ALockpickPuzzle::Unknown_140482830 = 0x140482830
@@ -36,8 +36,6 @@ void ALockpickPuzzle::Tick(float deltaTime)
     tempTimer += deltaTime;
     if (flag440 == true)
     {
-        // The shared layout still declares this floating-point timer as int32.
-        float& delay = reinterpret_cast<float&>(unknown_454);
         if (flag441 == true)
         {
             shakeTimer += deltaTime * 1000.f;
@@ -46,8 +44,11 @@ void ALockpickPuzzle::Tick(float deltaTime)
             {
                 screwDriverAngle = ShakeAngle(progress, shakeAmplitude);
                 if (flag36a == true)
+                {
+                    float drop = difficultyHealthDrops.Data[difficultyLevel];
                     Unknown_140482830(deltaTime / difficultyTimeMargins.Data[difficultyLevel] *
-                                      difficultyHealthDrops.Data[difficultyLevel] * baseShakeDamageFactor, false);
+                                      drop * baseShakeDamageFactor, false);
+                }
             }
             else
             {
@@ -59,10 +60,9 @@ void ALockpickPuzzle::Tick(float deltaTime)
                 else
                 {
                     screwDriverAngle = 0.f;
-                    delay += deltaTime;
-                    if (delay >= releaseDelay)
+                    if ((unknown_454 += deltaTime) >= releaseDelay)
                     {
-                        delay = 0.f;
+                        unknown_454 = 0.f;
                         flag440 = flag441 = false;
                     }
                 }
@@ -83,10 +83,9 @@ void ALockpickPuzzle::Tick(float deltaTime)
             }
             else
             {
-                delay += deltaTime;
-                if (delay >= releaseDelay)
+                if ((unknown_454 += deltaTime) >= releaseDelay)
                 {
-                    delay = 0.f;
+                    unknown_454 = 0.f;
                     unknown_458[0] = 0;
                     flag440 = false;
                 }
@@ -115,8 +114,8 @@ void ALockpickPuzzle::Tick(float deltaTime)
                     if (progress < 1.f) screwDriverAngle = limit + ShakeAngle(progress, shakeAmplitude);
                     else RandomizeShake();
                 }
-                Unknown_140482830(deltaTime / difficultyTimeMargins.Data[difficultyLevel] *
-                                  difficultyHealthDrops.Data[difficultyLevel], true);
+                float drop = difficultyHealthDrops.Data[difficultyLevel];
+                Unknown_140482830(deltaTime / difficultyTimeMargins.Data[difficultyLevel] * drop, true);
             }
             else if (!(screwDriverAngle < 89.5f))
             {

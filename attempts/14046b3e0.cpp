@@ -1,6 +1,6 @@
 // address: 0x14046b3e0
 // name: AHumanoidActor::CalcSubstanceFactors
-// attempt: 252 of 4043 bytes right, 166 of 783 instructions match
+// attempt: 245 of 4043 bytes right, 174 of 783 instructions match
 // uses: FindFirstSetBit = 0x14023f060
 // uses: ResizeBitArray = 0x140245dd0
 // uses: ResizeSetElements = 0x140246e60
@@ -67,14 +67,13 @@ struct FIntFloatMap
     FAllocationBits AllocationFlags;
     int32 FirstFreeIndex;
     int32 NumFreeIndices;
-    int32 InlineHash;
-    int32* SecondaryHash;
+    FSetHashBuckets Hash;
     int32 HashSize;
 
     __forceinline int32* GetHash()
     {
-        uint64 a = (uint64)SecondaryHash;
-        return (int32*)(a | (-(int64)!a & (uint64)&InlineHash));
+        uint64 a = (uint64)Hash.Secondary;
+        return (int32*)(a | (-(int64)!a & (uint64)&Hash.Inline));
     }
 
     __forceinline float* Find(int32 key)
@@ -104,7 +103,7 @@ struct FIntFloatMap
             AllocationFlags.MaxBits = 0;
             ResizeBitArray(&AllocationFlags, 0);
         }
-        for (int32 i = 0; i < HashSize; ++i)
+        for (int32 i = 0, count = HashSize; i < count; ++i)
             GetHash()[i & (HashSize - 1)] = -1;
     }
 };
@@ -387,5 +386,5 @@ void AHumanoidActor::CalcSubstanceFactors(float deltaTime)
     physcials->IrisDisfunction = srcPh->IrisDisfunction;
     physcials->Seizures = srcPh->Seizures;
 
-    ++*reinterpret_cast<int32*>(unknown_478 + 0xc);
+    ++unknown_484;
 }

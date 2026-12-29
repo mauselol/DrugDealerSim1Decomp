@@ -129,9 +129,9 @@ void ASubstancesAndEffects::ManageLaunchList(FOwnedEffectSet launchList, float l
         for (ATriggeredDrugEffect* const& effect : launchList)
         {
             bool canLaunch = true;
-            if (Count(*reinterpret_cast<const FTriggeredEffectSet*>(effect->StartBlockList_raw)) > 0)
+            if (Count(effect->StartBlockList) > 0)
             {
-                const FTriggeredEffectSet& blockList = *reinterpret_cast<const FTriggeredEffectSet*>(effect->StartBlockList_raw);
+                const FTriggeredEffectSet& blockList = effect->StartBlockList;
                 for (ATriggeredDrugEffect* const& blocker : blockList)
                     if (blocker->isWorking == true)
                         canLaunch = false;

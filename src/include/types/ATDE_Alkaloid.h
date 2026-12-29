@@ -1,6 +1,7 @@
 #pragma once
 // Known fields of ATDE_Alkaloid (Unreal parent: ATriggeredDrugEffect). To name more, split an unknown_ block.
 #include "core.h"
+#include "types/FTriggeredEffectSet.h"
 
 class ATDE_Alkaloid {
 public:
@@ -25,7 +26,7 @@ public:
     uint8 unknown_34d[0x3];
     int32 bp_InnerIndex;                                        // 0x350
     uint8 unknown_354[0x4];
-    uint8 StartBlockList_raw[0x50];  // TSet<ATriggeredDrugEffect*>, 0x358
+    FTriggeredEffectSet StartBlockList;                         // 0x358
     int32 StartCount;                                           // 0x3a8
     float LastTriggeredTime;                                    // 0x3ac
     float LastTriggeredEndTime;                                 // 0x3b0
@@ -148,7 +149,7 @@ static_assert(offsetof(ATDE_Alkaloid, continousEffect) == 0x344, "layout");
 static_assert(offsetof(ATDE_Alkaloid, cooldownTime) == 0x348, "layout");
 static_assert(offsetof(ATDE_Alkaloid, isNPCEffect) == 0x34c, "layout");
 static_assert(offsetof(ATDE_Alkaloid, bp_InnerIndex) == 0x350, "layout");
-static_assert(offsetof(ATDE_Alkaloid, StartBlockList_raw) == 0x358, "layout");
+static_assert(offsetof(ATDE_Alkaloid, StartBlockList) == 0x358, "layout");
 static_assert(offsetof(ATDE_Alkaloid, StartCount) == 0x3a8, "layout");
 static_assert(offsetof(ATDE_Alkaloid, LastTriggeredTime) == 0x3ac, "layout");
 static_assert(offsetof(ATDE_Alkaloid, LastTriggeredEndTime) == 0x3b0, "layout");

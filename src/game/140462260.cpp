@@ -31,32 +31,19 @@ void* EB_Physical_StaticClass();
 void* ConstructSubobject(void* outer, uint64 name, void* clsA, void* clsB, bool a, bool b, bool c);
 void FMemoryFree(void* ptr);
 
-struct Unknown_140466f20_Allocator
-{
-    int32 inlineValue;
-    void* heapData;
-};
-
-struct Unknown_140466f20_Struct
-{
-    FSparseElements Sparse;
-    Unknown_140466f20_Allocator allocator;
-    int32 HashSize;
-};
-
 FSparseElements& sub_140467110(FSparseElements& to, FSparseElements& from);
 void ResizeSetElements(void* elements, int32 prevNum);
 void ResizeBitArray(FAllocationBits* bits, int32 prevMax);
 
-static inline void MoveAllocator(Unknown_140466f20_Allocator& to, Unknown_140466f20_Allocator& from)
+static inline void MoveAllocator(FSetHashBuckets& to, FSetHashBuckets& from)
 {
-    void* data = from.heapData;
+    int32* data = from.Secondary;
     if (!data)
-        to.inlineValue = from.inlineValue;
-    if (to.heapData)
-        FMemoryFree(to.heapData);
-    to.heapData = data;
-    from.heapData = nullptr;
+        to.Inline = from.Inline;
+    if (to.Secondary)
+        FMemoryFree(to.Secondary);
+    to.Secondary = data;
+    from.Secondary = nullptr;
 }
 
 static inline void InitStorageFirst(FSparseElements& set)
@@ -78,21 +65,21 @@ static inline void InitStorage(FSparseElements& set)
     set.NumFreeIndices = 0;
 }
 
-static inline void InitSet(Unknown_140466f20_Struct& set)
+static inline void InitSet(FTriggeredEffectSet& set)
 {
     InitStorage(set.Sparse);
-    set.allocator.heapData = nullptr;
+    set.Hash.Secondary = nullptr;
     set.HashSize = 0;
 }
 
-static inline void ResetSet(Unknown_140466f20_Struct& set)
+static inline void ResetSet(FTriggeredEffectSet& set)
 {
-    Unknown_140466f20_Struct empty;
+    FTriggeredEffectSet empty;
     InitSet(empty);
     if (&set != &empty)
     {
         sub_140467110(set.Sparse, empty.Sparse);
-        MoveAllocator(set.allocator, empty.allocator);
+        MoveAllocator(set.Hash, empty.Hash);
         set.HashSize = empty.HashSize;
     }
     empty.HashSize = 0;
@@ -154,11 +141,11 @@ void* ATriggeredDrugEffect_Constructor(void* obj)
     effect->cooldownTime = 0.1f;
     effect->isNPCEffect = false;
     effect->bp_InnerIndex = 0;
-    auto& blockList = *(Unknown_140466f20_Struct*)effect->StartBlockList_raw;
+    auto& blockList = effect->StartBlockList;
     InitStorageFirst(blockList.Sparse);
     At<int32>(&blockList.Sparse.FirstFreeIndex, 0) = -1;
     At<int32>(&blockList.Sparse.NumFreeIndices, 0) = 0;
-    At<void*>(&blockList.allocator.heapData, 0) = nullptr;
+    At<int32*>(&blockList.Hash.Secondary, 0) = nullptr;
     At<int32>(&blockList.HashSize, 0) = 0;
     // StartCount and LastTriggeredTime are both zero: one qword store in the game.
     At<uint64>(&effect->StartCount, 0) = 0;
