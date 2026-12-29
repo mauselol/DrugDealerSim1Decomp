@@ -180,11 +180,18 @@ static inline bool HasFlag(EActorSearchFlags flags, EActorSearchFlags wanted)
     return (flags & wanted) != 0;
 }
 
+static inline bool HasBase(const FClassBaseChain& own, const FClassBaseChain& wanted)
+{
+    return wanted.Depth <= own.Depth && own.Bases[wanted.Depth] == &wanted;
+}
+
 static inline bool IsA(const UObject* object, const UClass* type)
 {
-    const FClassBaseChain& own = *object->Class;
-    const FClassBaseChain& wanted = *type;
-    return wanted.Depth <= own.Depth && own.Bases[wanted.Depth] == &wanted;
+    const UClass* ownClass = object->Class;
+    // Unreal's own IsA states here that both classes exist, so that no null checks are made for the base part.
+    __assume(type);
+    __assume(ownClass);
+    return HasBase(*ownClass, *type);
 }
 
 static inline FObjectEntry* FindObjectEntry(int32 index)
@@ -195,8 +202,6 @@ static inline FObjectEntry* FindObjectEntry(int32 index)
         int32 chunk = index / entriesPerChunk;
         int32 position = index % entriesPerChunk;
         FObjectEntry* entries = ObjectChunks[chunk];
-        // The game's code only comes out with the block known to exist, probably from a check in the original.
-        __assume(entries != nullptr);
         return entries + position;
     }
     return nullptr;
