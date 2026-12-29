@@ -1,6 +1,5 @@
 // address: 0x140479d40
 // name: AHumanoidActor::GetToleranceDataFactor
-// attempt: 239 of 245 bytes right, 53 of 59 instructions match
 // uses: UAddictionComp::GetDataLevel = 0x140477b60
 // uses: ASubstancesAndEffects::GetSubstanceByIndex = 0x140479610
 // uses: Lerp = 0x140495e80
@@ -36,11 +35,16 @@ static inline float MaxToleranceFactor(ASubstancesAndEffects* effects, int32 ind
     return !substance ? 0.7f : substance->maxToleranceFactor;
 }
 
+// The game keeps the effects pointer in rbx and the plain index in edi.
+// A one-member wrapper around the pointer produces that saved-register choice.
+struct EffectsWrap { ASubstancesAndEffects* ptr; };
+
 float AHumanoidActor::GetToleranceDataFactor(int32 index, float time)
 {
-    ASubstancesAndEffects* effects = SAEptr;
+    EffectsWrap effects;
+    effects.ptr = SAEptr;
     float level = ToleranceData->GetDataLevel(index, time);
-    float fullTolerance = FullTolerance(effects, index);
-    float maxFactor = MaxToleranceFactor(effects, index);
+    float fullTolerance = FullTolerance(effects.ptr, index);
+    float maxFactor = MaxToleranceFactor(effects.ptr, index);
     return Lerp(0.0f, maxFactor, InverseLerpClamped(0.0f, fullTolerance, level));
 }
