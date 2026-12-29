@@ -1,6 +1,5 @@
 // address: 0x140478060
 // name: ATS_Manager::GetEntranceName
-// attempt: 153 of 313 bytes right, 64 of 85 instructions match
 // uses: TArrayWCharResizeGrow = 0x1402380b0
 // uses: FMemoryCopy = 0x1404d4ff0
 // uses: FStringCopyConstruct = 0x14024f5d0
@@ -66,25 +65,20 @@ struct IntStringMap
 }
 
 void TArrayWCharResizeGrow(TArray<wchar_t>* arr, int32 prevNum);
-void FMemoryCopy(void* dest, const void* source, uint64 size);
+void* FMemoryCopy(void* dest, const void* source, uint64 size);
 void FStringCopyConstruct(FString* dest, const FString& source);
-
-static __forceinline void AddUninitialized(TArray<wchar_t>& arr, int32 count)
-{
-    int32 oldNum = arr.Num;
-    arr.Num = oldNum + count;
-    if (arr.Num > arr.Max)
-        TArrayWCharResizeGrow(&arr, oldNum);
-}
 
 FString ATS_Manager::GetEntranceName(int32 entranceIndex)
 {
     FString result;
     if (!reinterpret_cast<const IntStringMap*>(EntrencesReverseIndex_raw)->Contains(entranceIndex))
     {
-        result.Text.Data = 0;
-        result.Text.Num = 0;
-        AddUninitialized(result.Text, 27);
+        result.Text = { nullptr, 0, 0 };
+        int32 oldNum = result.Text.Num;
+        result.Text.Num = oldNum + 27;
+        // The new text starts empty, so its previous count is zero.
+        if (result.Text.Num > result.Text.Max)
+            TArrayWCharResizeGrow(&result.Text, 0);
         FMemoryCopy(result.Text.Data, L"NOT FOUND IN REVERSE INDEX", 54);
     }
     else
