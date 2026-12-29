@@ -1,6 +1,5 @@
 // address: 0x140490670
 // name: UAbsorbedSubstanceComp::StoreSaveData
-// attempt: 1772 of 1850 bytes right, 457 of 482 instructions match
 // uses: TArrayFloatResizeGrow = 0x1402468e0
 #include "types/UAbsorbedSubstanceComp.h"
 #include "types/UEB_BaseFactors.h"
@@ -12,24 +11,28 @@
 
 void TArrayFloatResizeGrow(void* arr, int32 prevNum);
 
-static __forceinline void EnsureSize(TArray<float>* saveData, int32 needed)
+static inline void AddFloat(TArray<float>& list, float value)
+{
+    const int32 index = list.Num++;
+    if (list.Num > list.Max)
+        TArrayFloatResizeGrow(&list, index);
+    list.Data[index] = value;
+}
+
+static __forceinline void EnsureSize(TArray<float>* saveData, int32 offset, int32 count)
 {
     int32 num = saveData->Num;
+    int32 needed = count + offset;
     if (num < needed)
     {
         for (int32 i = num; i < needed; ++i)
-        {
-            int32 index = saveData->Num++;
-            if (saveData->Num > saveData->Max)
-                TArrayFloatResizeGrow(saveData, index);
-            saveData->Data[index] = 0.0f;
-        }
+            AddFloat(*saveData, 0.0f);
     }
 }
 
 void UAbsorbedSubstanceComp::StoreSaveData(TArray<float>* saveData, int32 start)
 {
-    EnsureSize(saveData, start + 0x87);
+    EnsureSize(saveData, start, 135);
 
     saveData->Data[start] = takenTime;
     saveData->Data[start + 1] = tempCheckTime;
@@ -56,8 +59,8 @@ void UAbsorbedSubstanceComp::StoreSaveData(TArray<float>* saveData, int32 start)
     saveData->Data[start + 16] = (float)substanceIndex;
 
     UEB_BaseFactors* base = takenBase;
-    int32 baseOff = start + 0x1e;
-    EnsureSize(saveData, base->saveInnerPropertiesCount + baseOff);
+    int32 baseOff = start + 30;
+    EnsureSize(saveData, baseOff, base->saveInnerPropertiesCount);
     saveData->Data[baseOff] = base->Strength;
     saveData->Data[baseOff + 1] = base->purity;
     saveData->Data[baseOff + 2] = base->Quality;
@@ -70,8 +73,8 @@ void UAbsorbedSubstanceComp::StoreSaveData(TArray<float>* saveData, int32 start)
     saveData->Data[baseOff + 9] = base->junkieHunger;
 
     UEB_BodyHealth* health = takenHealth;
-    int32 healthOff = start + 0x32;
-    EnsureSize(saveData, health->saveInnerPropertiesCount + healthOff);
+    int32 healthOff = start + 50;
+    EnsureSize(saveData, healthOff, health->saveInnerPropertiesCount);
     saveData->Data[healthOff] = health->nervousSystem;
     saveData->Data[healthOff + 1] = health->digestiveSystem;
     saveData->Data[healthOff + 2] = health->urinaryTract;
@@ -82,8 +85,8 @@ void UAbsorbedSubstanceComp::StoreSaveData(TArray<float>* saveData, int32 start)
     saveData->Data[healthOff + 7] = health->heart;
 
     UEB_Spirit* spirit = takenSpirit;
-    int32 spiritOff = start + 0x46;
-    EnsureSize(saveData, spirit->saveInnerPropertiesCount + spiritOff);
+    int32 spiritOff = start + 70;
+    EnsureSize(saveData, spiritOff, spirit->saveInnerPropertiesCount);
     saveData->Data[spiritOff] = spirit->Afraid;
     saveData->Data[spiritOff + 1] = spirit->Agrresive;
     saveData->Data[spiritOff + 2] = spirit->Sad;
@@ -92,8 +95,8 @@ void UAbsorbedSubstanceComp::StoreSaveData(TArray<float>* saveData, int32 start)
     saveData->Data[spiritOff + 5] = spirit->Enraged;
 
     UEB_Perception* perception = takenPerception;
-    int32 percOff = start + 0x50;
-    EnsureSize(saveData, perception->saveInnerPropertiesCount + percOff);
+    int32 percOff = start + 80;
+    EnsureSize(saveData, percOff, perception->saveInnerPropertiesCount);
     saveData->Data[percOff] = perception->soundHal;
     saveData->Data[percOff + 1] = perception->VoiceHal;
     saveData->Data[percOff + 2] = perception->Scotomas;
@@ -117,16 +120,17 @@ void UAbsorbedSubstanceComp::StoreSaveData(TArray<float>* saveData, int32 start)
     saveData->Data[percOff + 20] = perception->Piperydyna;
 
     UEB_BrainFunctions* brain = takenBrainFuncs;
-    int32 brainOff = start + 0x69;
-    EnsureSize(saveData, brain->saveInnerPropertiesCount + brainOff);
+    int32 brainOff = start + 105;
+    EnsureSize(saveData, brainOff, brain->saveInnerPropertiesCount);
     saveData->Data[brainOff] = brain->Mathematics;
     saveData->Data[brainOff + 1] = brain->Navigation;
     saveData->Data[brainOff + 2] = brain->Observation;
     saveData->Data[brainOff + 3] = brain->Communication;
 
-    int64 physOff = start + 0x7d;
     UEB_Physical* physical = takenPhysical;
-    EnsureSize(saveData, physical->saveInnerPropertiesCount + (int32)physOff);
+    // Perception and brain functions reserve 25 and 20 floats, including unused slots.
+    int32 physOff = percOff + 25 + 20;
+    EnsureSize(saveData, physOff, physical->saveInnerPropertiesCount);
     saveData->Data[physOff] = physical->MovementSpeed;
     saveData->Data[physOff + 1] = physical->staminaMultiplier;
     saveData->Data[physOff + 2] = physical->MovementCoordination;
