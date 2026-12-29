@@ -9,7 +9,7 @@
   python dds.py save ADDR        keep an unfinished file in attempts/ for the next solver
   python dds.py class NAME       list the functions of a class
   python dds.py field OFFSET     which classes have a known field there
-  python dds.py quality [ADDR]   list names and casts that still need work (advice only)
+  python dds.py quality [ADDR]   list names, casts and likely tricks (advice only)
   python dds.py verify           re-check every solved function, and that they fit together
   python dds.py verify --ci      the same without the game (checks code bytes only)
 """
@@ -1219,6 +1219,17 @@ QUALITY = [
         r"|\(\s*(?:const\s+)?\w+\s*\*+\s*\)\s*\(\s*(?:\(\s*\w+\s*\)\s*)?[\w.>-]+\s*[+-]\s*0x[0-9a-fA-F]+\s*\)")),
     ("type pun", re.compile(r"\*\s*\(\s*(?:const\s+)?\w+\s*\*+\s*\)\s*&\s*[\w.>-]+")),
 ]
+# Code that is usually only there for the compiler ('What counts as a trick' in AGENTS.md). Matched over the whole file.
+TRICKS = [
+    ("volatile", re.compile(r"\bvolatile\b")),
+    ("alias hint", re.compile(r"\b__restrict\b|\b__declspec\s*\(\s*(?:noalias|restrict)\s*\)")),
+    ("struct around one pointer", re.compile(r"\bstruct\s+\w+\s*\{\s*(?:const\s+)?[\w:<>]+\s*\*+\s*\w+\s*;\s*\}")),
+    ("wrapped to stop reordering", re.compile(r"\[[&=]?\]\s*(?:\(\s*\)\s*)?\{[^{}]*\}\s*\(\s*\)")),
+    ("does nothing", re.compile(
+        r"\(\s*void\s*\)\s*[A-Za-z_]\w*\s*;"
+        r"|(?<![\w.>\]):*-])\b([A-Za-z_]\w*(?:(?:\.|->)\w+)*)\s*=\s*\1\s*;"
+        r"|\bdo\s*\{\s*\}\s*while\s*\(\s*(?:0|false)\s*\)")),
+]
 PROTOTYPE = re.compile(r'^(?:extern\s+""\s+)?(?:__declspec\(\w+\)\s+)?(?!return\b)[A-Za-z_][\w:<>]*[\w:<>\s*&]*?'
                        r"\b(\w+)\(([^;{}()]*)\);", re.M)
 
@@ -1230,18 +1241,23 @@ def signature(params):
 
 
 def quality_findings(src):
-    """[(path, line, kind, text)] for the solved files and class headers under src."""
+    """[(path, line, kind, text)] for the solved files and class headers under src, and tricks in saved attempts."""
     code = {}
-    for f in sorted(src.glob("game/*.cpp")) + sorted(src.glob("include/types/*.h")):
+    for f in (sorted(src.glob("game/*.cpp")) + sorted(src.glob("include/types/*.h"))
+              + sorted(src.parent.glob("attempts/*.cpp"))):
         text = f.read_text("utf-8-sig", errors="replace")
         # Comments and strings are blanked, but their line breaks stay so that line numbers hold.
-        code["src/" + f.relative_to(src).as_posix()] = TOKEN.sub(
+        code[f.relative_to(src.parent).as_posix()] = TOKEN.sub(
             lambda m: " " + "\n" * m[0].count("\n") if m["comment"] else '""' if m["text"] else m[0], text)
     # A 'some...' field in a class header is the game's own name, not a placeholder of ours.
     real = {n for path, text in code.items() if path.endswith(".h")
             for n in re.findall(r"\b(some[A-Z]\w*)\s*[;\[]", text)}
     out, declared = [], {}
     for path, text in code.items():
+        out += [(path, text.count("\n", 0, m.start()) + 1, kind, " ".join(m[0].split()))
+                for kind, pattern in TRICKS for m in pattern.finditer(text)]
+        if path.startswith("attempts/"):
+            continue  # unfinished names and casts are expected there
         seen = set()
         for number, line in enumerate(text.split("\n"), 1):
             if line.lstrip().startswith("static_assert"):
@@ -1269,7 +1285,9 @@ def cmd_quality(a):
     if a.addr is not None:
         path = f"src/game/{a.addr:x}.cpp"
         if not (SRC.parent / path).is_file():
-            die(f"no {path}")
+            path = f"attempts/{a.addr:x}.cpp"
+        if not (SRC.parent / path).is_file():
+            die(f"no src/game or attempts file for 0x{a.addr:x}")
         found = [f for f in found if f[0] == path]
     totals = {}
     for path, number, kind, text in found:
