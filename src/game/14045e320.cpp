@@ -1,5 +1,5 @@
 // address: 0x14045e320
-// name: Unknown_14045e320
+// name: AAS_THCSativa_Constructor
 // uses: sub_14045e5d0 = 0x14045e5d0
 // uses: FNameConstruct = 0x1405b4190
 // uses: Unknown_141192150 = 0x141192150
@@ -19,7 +19,7 @@ AActiveSubstance* sub_14045e5d0(AActiveSubstance* self);
 void Unknown_141192150(void* obj, uint8 flag);
 extern void* VTable_141fa1968[];
 
-AAS_THCSativa* Unknown_14045e320(AAS_THCSativa* aThis)
+AAS_THCSativa* AAS_THCSativa_Constructor(AAS_THCSativa* aThis)
 {
     // The headers do not model inheritance: AAS_THCSativa has exactly the fields of its Unreal parent.
     sub_14045e5d0(reinterpret_cast<AActiveSubstance*>(aThis));

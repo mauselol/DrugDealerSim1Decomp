@@ -1,5 +1,5 @@
 // address: 0x14045ddf0
-// name: Unknown_14045ddf0
+// name: AAS_Alkaloid_Constructor
 // uses: sub_14045e5d0 = 0x14045e5d0
 // uses: FNameConstruct = 0x1405b4190
 // uses: Unknown_141192150 = 0x141192150
@@ -9,13 +9,13 @@
 #include "core.h"
 
 // Initializes an AAS_Alkaloid (innerIndex = 9). Class evidence: the stored name string "Alkaloid" matches the
-// AAS_Alkaloid header in src\include\types. No function name is known, so it stays Unknown_.
+// AAS_Alkaloid header in src\include\types. Proven by the "Alkaloid" name string in the constructor body.
 FName* FNameConstruct(FName*, const wchar_t*, int32);
 AActiveSubstance* sub_14045e5d0(AActiveSubstance* self);
 void Unknown_141192150(void* obj, uint8 flag);
 extern void* VTable_141fa1968[];
 
-AAS_Alkaloid* Unknown_14045ddf0(AAS_Alkaloid* aThis)
+AAS_Alkaloid* AAS_Alkaloid_Constructor(AAS_Alkaloid* aThis)
 {
     // The headers do not model inheritance: AAS_Alkaloid has exactly the fields of its Unreal parent.
     sub_14045e5d0(reinterpret_cast<AActiveSubstance*>(aThis));

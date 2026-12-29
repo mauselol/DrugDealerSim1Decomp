@@ -1,5 +1,5 @@
 // address: 0x14045e540
-// name: Unknown_14045e540
+// name: AAS_Tryptamina_Constructor
 // uses: sub_14045e5d0 = 0x14045e5d0
 // uses: FNameConstruct = 0x1405b4190
 // uses: Unknown_141192150 = 0x141192150
@@ -15,7 +15,7 @@ AActiveSubstance* sub_14045e5d0(AActiveSubstance* self);
 void Unknown_141192150(void* obj, uint8 flag);
 extern void* VTable_141fa1968[];
 
-AAS_Tryptamina* Unknown_14045e540(AAS_Tryptamina* aThis)
+AAS_Tryptamina* AAS_Tryptamina_Constructor(AAS_Tryptamina* aThis)
 {
     // The headers do not model inheritance: AAS_Tryptamina has exactly the fields of its Unreal parent.
     sub_14045e5d0(reinterpret_cast<AActiveSubstance*>(aThis));

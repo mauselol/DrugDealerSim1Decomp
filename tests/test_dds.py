@@ -1198,7 +1198,7 @@ class Symbols(unittest.TestCase):
     def test_what_is_recorded(self):
         funcs = dds.functions()
         r = dds.check_file(self.put(self.SUBSTANCE), funcs)
-        self.assertEqual(r.symbol, ("?Unknown_14045ddf0@@YAPEAVAAS_Alkaloid@@PEAV1@@Z", 2))
+        self.assertEqual(r.symbol, ("?AAS_Alkaloid_Constructor@@YAPEAVAAS_Alkaloid@@PEAV1@@Z", 2))
         self.assertIn((0xa, "?sub_14045e5d0@@YAPEAVAActiveSubstance@@PEAV1@@Z", 0x14045e5d0), r.refs)
         # A jump table and the /GS cookie are the compiler's own business; a text or constant is not external.
         r = dds.check_file(self.put(self.EFFECTS), funcs)

@@ -1,5 +1,5 @@
 // address: 0x14045dfd0
-// name: Unknown_14045dfd0
+// name: AAS_MDMA_Constructor
 // uses: sub_14045e5d0 = 0x14045e5d0
 // uses: FNameConstruct = 0x1405b4190
 // uses: Unknown_141192150 = 0x141192150
@@ -12,14 +12,14 @@
 // pointer at 0x141fa1968 at offset 0, builds substanceName = FName("MDMA") via
 // FNameConstruct(findType = 1), clears the flags byte at offset 0x34, then runs
 // Unknown_141192150(this, 0) and returns this. Evidence for the class: the stored name
-// string "MDMA" matches the AAS_MDMA header in src\include\types. No function name is
-// known, so it is kept Unknown_.
+// string "MDMA" matches the AAS_MDMA header in src\include\types. Proven by the "MDMA" name string in the
+// constructor body.
 FName* FNameConstruct(FName*, const wchar_t*, int32);
 AActiveSubstance* sub_14045e5d0(AActiveSubstance* self);
 void Unknown_141192150(void* obj, uint8 flag);
 extern void* VTable_141fa1968[];
 
-AAS_MDMA* Unknown_14045dfd0(AAS_MDMA* aThis)
+AAS_MDMA* AAS_MDMA_Constructor(AAS_MDMA* aThis)
 {
     // The headers do not model inheritance: AAS_MDMA has exactly the fields of its Unreal parent.
     sub_14045e5d0(reinterpret_cast<AActiveSubstance*>(aThis));
