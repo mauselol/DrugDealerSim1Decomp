@@ -100,8 +100,9 @@ static inline void ResetEffectSet(FEffectSet* set)
 static inline void ClearEffectSet(FEffectSet& set)
 {
     set.HashSize = 0;
-    if (set.Hash.Secondary)
-        FMemoryFree(set.Hash.Secondary);
+    FHashAllocation* hash = &set.Hash;
+    if (hash->Secondary)
+        FMemoryFree(hash->Secondary);
     DestroyEffectSetElements(&set);
 }
 
@@ -117,8 +118,9 @@ static inline void FreeList(TArray<uint8>& list)
         FMemoryFree(list.Data);
 }
 
-void AHumanoidActor_Destructor(Unknown_140465d60_Object* self)
+void AHumanoidActor_Destructor(void* ptr)
 {
+    Unknown_140465d60_Object* self = (Unknown_140465d60_Object*)ptr;
     self->vtable = &VTable_141fa2348;
     ResetEffectSet(&self->set_360);
     ClearName(self->names_330[0]);
