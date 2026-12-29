@@ -1,6 +1,5 @@
 // address: 0x140471650
 // name: ATS_Manager::CreateNewConnection
-// attempt: 610 of 646 bytes right, 156 of 164 instructions match
 // Returns the connection between two entrances, adding one if there is none yet.
 // uses: ATS_Manager::ValidateActorIndex = 0x140493dd0
 // uses: ATS_Manager::TranslateActorToDataIndex = 0x140493300
@@ -15,11 +14,13 @@
 extern "C" float sqrtf(float x);
 
 void FStringCopyConstruct(FString* dest, const FString& source);
-void TArray168ResizeGrow(void* arr, int32 prevNum);
+struct FElem168;
+void TArray168ResizeGrow(TArray<FElem168>* arr, int32 prevNum);
 FTS_ConnectionData* CopyConnectionData(FTS_ConnectionData* dst, const FTS_ConnectionData* src);
 void FMemoryFree(void* ptr);
 
 namespace {
+// The part of FTS_EntrenceData that is used here. The location is held as bits, because the game copies it in two parts.
 struct FEntranceCopy
 {
     double xy;
@@ -33,8 +34,8 @@ static inline void CopyEntrance(FEntranceCopy& to, const FTS_EntrenceData& from)
 {
     double xy = *(const double*)&from.EntrenaceLoc;
     int32 z = *(const int32*)&from.EntrenaceLoc.Z;
-    to.xy = xy;
     to.z = z;
+    to.xy = xy;
     FStringCopyConstruct(&to.name, from.EntrenceName);
 }
 
@@ -85,14 +86,14 @@ static inline int32 AddConnection(TArray<FTS_ConnectionData>& list, const FTS_Co
 {
     int32 i = list.Num++;
     if (list.Num > list.Max)
-        TArray168ResizeGrow(&list, i);
+        TArray168ResizeGrow((TArray<FElem168>*)&list, i);
     CopyConnectionData(&list.Data[i], &conn);
     return i;
 }
 
 int32 ATS_Manager::CreateNewConnection(int32 indexA, int32 indexB)
 {
-    int32 index = -1;
+    int32 foundIndex = -1;
     if (EntConnections.Num >= 1)
     {
         for (const FTS_ConnectionData& found : EntConnections)
@@ -100,19 +101,20 @@ int32 ATS_Manager::CreateNewConnection(int32 indexA, int32 indexB)
             if ((found.EntIndexA == indexA && found.EntIndexB == indexB) ||
                 (found.EntIndexB == indexA && found.EntIndexA == indexB))
             {
-                index = found.ConnectionIndex;
+                foundIndex = found.ConnectionIndex;
                 break;
             }
         }
     }
-    if (index < 0)
+    int32 result = foundIndex;
+    if (foundIndex < 0)
     {
         bool validA = ValidateActorIndex(indexA);
         bool validB = ValidateActorIndex(indexB);
         if (validA == true && validB == true)
         {
             int32 dataA = TranslateActorToDataIndex(indexA);
-            int64 dataB = TranslateActorToDataIndex(indexB);
+            int32 dataB = TranslateActorToDataIndex(indexB);
             FEntranceCopy entranceA;
             CopyEntrance(entranceA, EntrencesData.Data[dataA]);
             FEntranceCopy entranceB;
@@ -124,10 +126,9 @@ int32 ATS_Manager::CreateNewConnection(int32 indexA, int32 indexB)
             conn.EntIndexA = indexA;
             conn.EntIndexB = indexB;
             conn.TotalDistance = Distance(*(const FVector*)&entranceA, *(const FVector*)&entranceB);
-
             conn.Done = false;
-            index = AddConnection(EntConnections, conn);
-            EntConnections.Data[index].ConnectionIndex = index;
+            result = AddConnection(EntConnections, conn);
+            EntConnections.Data[result].ConnectionIndex = result;
             RecalcTunnelsRates();
 
             if (conn.UpgradesLog.Data)
@@ -140,5 +141,5 @@ int32 ATS_Manager::CreateNewConnection(int32 indexA, int32 indexB)
                 FMemoryFree(entranceA.name.Text.Data);
         }
     }
-    return index;
+    return result;
 }
