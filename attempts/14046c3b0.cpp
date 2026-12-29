@@ -1,6 +1,6 @@
 // address: 0x14046c3b0
 // name: sub_14046c3b0
-// attempt: 735 of 1893 bytes right, 336 of 506 instructions match
+// attempt: 735 of 1893 bytes right, 337 of 506 instructions match
 // uses: FindFirstSetBit = 0x14023f060
 // uses: ResizeBitArray = 0x140245dd0
 // uses: ResizeSetElements = 0x140246e60
@@ -191,7 +191,7 @@ static __forceinline uint32 HashCombine(uint32 a, uint32 c)
 
 static __forceinline void RemoveByKey(FTriggeredEffectSet& set, UAbsorbedSubstance* key)
 {
-    if (set.Sparse.Elements.Num == set.Sparse.NumFreeIndices)
+    if (set.Sparse.NumFreeIndices == set.Sparse.Elements.Num)
         return;
 
     int32* secondary = set.Hash.Secondary;
