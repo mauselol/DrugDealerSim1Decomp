@@ -3,6 +3,7 @@
 Uses small repositories of its own, so it does not depend on what is solved here.
 """
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -220,6 +221,11 @@ class Leaderboard(unittest.TestCase):
         out = board.build(self.repo.path, self.tmp / "out")[0].read_text("utf-8")
         self.assertIn("0 of 4", out)
         self.assertIn("Nothing solved yet.", out)
+        # every picture the page points at is written next to it
+        pictures = set(re.findall(r"img/[\w-]+\.jpg", out))
+        self.assertTrue(pictures)
+        for name in pictures:
+            self.assertTrue((self.tmp / "out" / name).is_file(), name)
 
 
 if __name__ == "__main__":
