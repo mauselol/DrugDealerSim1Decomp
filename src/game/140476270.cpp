@@ -1,9 +1,10 @@
 // address: 0x140476270
-// name: Unknown_140476270
+// name: ATS_Manager::Unknown_140476270
 // uses: GEngine = 0x142fdd7b0
 // uses: UNextSingletonStaticClass = 0x1404a27b0
 // uses: IsValidLowLevelFast = 0x14073e880
 // uses: ATimeProfile::NormalizeTime = 0x1404999d0
+#include "types/ATS_Manager.h"
 #include "types/UNextSingleton.h"
 #include "types/AWorldTimeAndConditions.h"
 #include "types/ATimeProfile.h"
@@ -61,7 +62,7 @@ static inline double DayResult(UNextSingleton* singleton)
     }
     return 0.0;
 }
-double Unknown_140476270()
+double ATS_Manager::Unknown_140476270()
 {
     FUObjectBase* obj = GEngine->GameSingleton;
     if (obj && IsChildOf(obj, UNextSingletonStaticClass()) && IsValidLowLevelFast(obj))
