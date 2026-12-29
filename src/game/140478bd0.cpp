@@ -1,11 +1,11 @@
 // address: 0x140478bd0
 // name: ABU_UpgradeLineActor::GetMaxUpgradeLevel
-// attempt: 114 of 725 bytes right, 103 of 205 instructions match
 // uses: FindFirstSetBit = 0x14023f060
-#include "types/FSetBitIterator.h"
 #include "types/ABU_UpgradeLineActor.h"
+#include "types/FSetBitIterator.h"
 #include "types/ABU_UpgradeDetails.h"
 #include <intrin.h>
+
 void FindFirstSetBit(FSetBitIterator* it);
 
 static inline const uint32* BitWords(const FAllocationBits& flags)
@@ -36,8 +36,7 @@ static inline void SeekSetBit(FSetBitIterator& it)
     it.Mask = remaining & (0u - remaining);
     unsigned long bit;
     int32 leading = _BitScanReverse(&bit, it.Mask) ? 31 - bit : 32;
-    int32 baseBitIndex = it.BaseBitIndex;
-    it.CurrentBitIndex = baseBitIndex + 31 - leading;
+    it.CurrentBitIndex = it.BaseBitIndex + 31 - leading;
     if (it.CurrentBitIndex > num)
         it.CurrentBitIndex = num;
 }
@@ -46,8 +45,8 @@ static __forceinline FSetBitIterator MakeBitIterator(const FAllocationBits& flag
 {
     FSetBitIterator it;
     it.WordIndex = start >> 5;
-    it.Array = &flags;
     it.Mask = 1u << (start & 31);
+    it.Array = &flags;
     it.UnvisitedBitMask = ~0u << (start & 31);
     it.CurrentBitIndex = start;
     it.BaseBitIndex = start & ~31;
@@ -85,44 +84,37 @@ static __forceinline TSetIterator<T> MakeSetIterator(const TSetView<T>& set, int
 {
     TSetIterator<T> it;
     FSetBitIterator bits = MakeBitIterator(set.AllocationFlags, start);
-    it.Bits = bits;
     it.Set = &set;
+    it.Bits = bits;
     return it;
 }
 
 template <typename T>
 static inline bool NotEqual(const TSetIterator<T>& a, const TSetIterator<T>& b)
 {
-    int32 endBit = b.Bits.CurrentBitIndex;
-    return !(a.Bits.CurrentBitIndex == endBit && a.Bits.Array == b.Bits.Array && a.Set == b.Set);
-}
-static inline int32 HighestLevel(const ABU_UpgradeDetails* detail)
-{
-    int32 highest = 0;
-    if (detail->ChangesSet.Num >= 1)
-        for (const auto& entry : detail->ChangesSet)
-            highest = entry.UpgradeLevel > highest ? entry.UpgradeLevel : highest;
-    return highest;
+    return !(a.Bits.CurrentBitIndex == b.Bits.CurrentBitIndex && a.Bits.Array == b.Bits.Array && a.Set == b.Set);
 }
 
 int32 ABU_UpgradeLineActor::GetMaxUpgradeLevel()
 {
-    int32 best = 0;
+    int32 maxLevel = 0;
     if (UpgradesSettings.Num >= 1)
     for (const FBU_ObjectsToDetailsBridge& setting : UpgradesSettings)
     {
         const TSetView<ABU_UpgradeDetails*>& details = *(const TSetView<ABU_UpgradeDetails*>*)setting.UpgradeDetails_raw;
-        const TSetView<void*>& meshes = *(const TSetView<void*>*)setting.TargetStaticMeshes_raw;
-        if (meshes.Elements.Num - meshes.NumFreeIndices < 1 || details.Elements.Num - details.NumFreeIndices < 1)
+        if (details.Elements.Num - details.NumFreeIndices < 1)
             continue;
         TSetIterator<ABU_UpgradeDetails*> it = MakeSetIterator(details, 0);
         TSetIterator<ABU_UpgradeDetails*> end = MakeSetIterator(details, details.AllocationFlags.NumBits);
         for (; NotEqual(it, end); it.Bits.UnvisitedBitMask &= ~it.Bits.Mask, FindFirstSetBit(&it.Bits))
         {
             ABU_UpgradeDetails* detail = it.Set->Elements.Data[it.Bits.CurrentBitIndex].Value;
-            int32 highest = HighestLevel(detail);
-            best = highest > best ? highest : best;
+            int32 highest = 0;
+            if (detail->ChangesSet.Num >= 1)
+                for (const auto& entry : detail->ChangesSet)
+                    highest = entry.UpgradeLevel > highest ? entry.UpgradeLevel : highest;
+            maxLevel = highest > maxLevel ? highest : maxLevel;
         }
     }
-    return best;
+    return maxLevel;
 }
