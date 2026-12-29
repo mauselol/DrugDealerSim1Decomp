@@ -1,6 +1,6 @@
 // address: 0x140469550
 // name: ABU_ManagerActor::BeginPlay
-// attempt: 178 of 250 bytes right, 33 of 61 instructions match
+// attempt: 211 of 250 bytes right, 50 of 61 instructions match
 // Name is a guess: Super-style call first, ends by calling PrepareDataForUse.
 // uses: Unknown_141178e40 = 0x141178e40
 // uses: sub_1404748d0 = 0x1404748d0
@@ -42,8 +42,9 @@ void TArrayIntResizeTo(void* list, int32 newMax);
 static inline void ClearHash(void* map)
 {
     FSetHash* set = (FSetHash*)map;
+    FHashAllocator* hash = &set->Hash;
     for (int32 i = 0, size = set->HashSize; i < size; ++i)
-        GetAllocation(&set->Hash)[i & (set->HashSize - 1)].Index = -1;
+        GetAllocation(hash)[i & (set->HashSize - 1)].Index = -1;
 }
 
 static inline void EmptyList(TArray<float>* list)
@@ -69,7 +70,13 @@ void ABU_ManagerActor::BeginPlay()
 {
     Unknown_141178e40(this);
     EmptyNameIndex(LineNameIndex_raw);
-    EmptySeen(SeenUpgrades_raw);
+    FreeStringIntMap(SeenUpgrades_raw, 0);
+    {
+        FSetHash* set = (FSetHash*)SeenUpgrades_raw;
+        FHashAllocator* hash = &set->Hash;
+        for (int32 i = 0, size = set->HashSize; i < size; ++i)
+            GetAllocation(hash)[i & (set->HashSize - 1)].Index = -1;
+    }
     EmptyList(&SaveSpace);
     PrepareDataForUse();
 }

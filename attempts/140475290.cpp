@@ -1,6 +1,6 @@
 // address: 0x140475290
 // name: TMapFindId
-// attempt: 179 of 224 bytes right, 42 of 62 instructions match
+// attempt: 223 of 224 bytes right, 61 of 62 instructions match
 // uses: FCrcStrihash = 0x14023a210
 // uses: FCString_Stricmp = 0x1402e0990
 #include "core.h"
@@ -16,29 +16,43 @@ struct FStringMapElement {
     int32 HashIndex;
 };
 
+struct FHashAllocator {
+    int32 InlineData[2];
+    int32* SecondaryData;
+};
+
 struct FStringMap {
     FStringMapElement* Data;
     int32 Num;
     uint8 unknown_00c[0x28];
     int32 NumFreeIndices;           // 0x34
-    int32 InlineHash;               // 0x38
-    uint8 unknown_03c[0x4];
-    int32* Hash;                    // 0x40
+    FHashAllocator Hash;            // 0x38
     int32 HashSize;                 // 0x48
 };
+
+struct FSetElementId {
+    int32 Index;
+    __forceinline FSetElementId() {}
+    __forceinline FSetElementId(int32 i) : Index(i) {}
+};
+
+static __forceinline int32* GetAllocation(FHashAllocator* hash)
+{
+    const uint64 a = reinterpret_cast<uint64>(hash->SecondaryData);
+    return reinterpret_cast<int32*>(a | (-static_cast<int64>(!a) & reinterpret_cast<uint64>(&hash->InlineData)));
+}
 
 int32* TMapFindId(FStringMap* map, int32* outId, FString* key)
 {
     if (map->NumFreeIndices != map->Num)
     {
         uint32 hash = FCrcStrihash(key->Text.Num ? key->Text.Data : L"");
-        int32* buckets = map->Hash ? map->Hash : &map->InlineHash;
-        for (int32 id = buckets[((int64)map->HashSize - 1) & (int32)hash]; id != -1; id = map->Data[id].HashNextId)
+        for (FSetElementId id = GetAllocation(&map->Hash)[((int64)map->HashSize - 1) & (int32)hash]; id.Index != -1; id = map->Data[id.Index].HashNextId)
         {
-            const FString& other = map->Data[id].Key;
+            const FString& other = map->Data[id.Index].Key;
             if (FCString_Stricmp(other.Text.Num ? other.Text.Data : L"", key->Text.Num ? key->Text.Data : L"") == 0)
             {
-                *outId = id;
+                *outId = id.Index;
                 return outId;
             }
         }
