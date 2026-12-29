@@ -1,6 +1,6 @@
 // address: 0x140474730
 // name: FreeIntStringMap
-// attempt: 197 of 405 bytes right, 89 of 122 instructions match
+// attempt: 258 of 405 bytes right, 98 of 122 instructions match
 // uses: FindFirstSetBit = 0x14023f060
 // uses: ResizeSetElements = 0x140246d00
 // uses: ResizeBitArray = 0x140245dd0
@@ -86,8 +86,7 @@ void FMemoryFree(void* ptr);
 
 void FreeIntStringMap(FSparseSet* set, int32 slack)
 {
-    FAllocationBits& flags = set->AllocationFlags;
-    FSetBitIterator bits = MakeBitIterator(flags, 0);
+    FSetBitIterator bits = MakeBitIterator(set->AllocationFlags, 0);
     FElementIterator it;
     it.Bits = bits;
     it.Set = set;
@@ -105,10 +104,10 @@ void FreeIntStringMap(FSparseSet* set, int32 slack)
     set->FirstFreeIndex = -1;
     set->NumFreeIndices = 0;
     int32 newMaxBits = (slack + 31) / 32 * 32;
-    flags.NumBits = 0;
-    if (flags.MaxBits != newMaxBits)
+    set->AllocationFlags.NumBits = 0;
+    if (set->AllocationFlags.MaxBits != newMaxBits)
     {
-        flags.MaxBits = newMaxBits;
-        ResizeBitArray(&flags, 0);
+        set->AllocationFlags.MaxBits = newMaxBits;
+        ResizeBitArray(&set->AllocationFlags, 0);
     }
 }
