@@ -1,6 +1,5 @@
 // address: 0x140487d50
 // name: ATS_Manager::RecalcTunnelsRates
-// attempt: 527 of 727 bytes right, 142 of 155 instructions match
 // uses: ATS_Manager::RecalcProgressReports = 0x140487a60
 #include "types/ATS_Manager.h"
 
@@ -56,18 +55,8 @@ namespace
             }
             return FSetElementId(-1);
         }
-        __forceinline bool Contains(int32 Key) const { return FindId(Key).IsValidId(); }
     };
 
-}
-
-static inline bool IsWorkingOn(const FTS_ConnectionWorkUpgrade& upgrade, int32 connectionIndex)
-{
-    if (!upgrade.Enabled)
-        return false;
-    if (upgrade.CanUpgradeBeUsedParallel == true)
-        return reinterpret_cast<const IntSet*>(upgrade.WorkingInConnections_raw)->Contains(connectionIndex);
-    return upgrade.UsingConnectionIndex == connectionIndex;
 }
 
 void ATS_Manager::RecalcTunnelsRates()
@@ -90,8 +79,16 @@ void ATS_Manager::RecalcTunnelsRates()
             {
                 if (bought.UpgradeIndex < upgradeCount)
                 {
+                    int32 connectionIndex = conn.ConnectionIndex;
                     const FTS_ConnectionWorkUpgrade& upgrade = AvailableConnectionUpgrades.Data[bought.UpgradeIndex];
-                    if (!IsWorkingOn(upgrade, conn.ConnectionIndex))
+                    if (!upgrade.Enabled)
+                        continue;
+                    int32 workingId = -1;
+                    if (upgrade.CanUpgradeBeUsedParallel == true)
+                        workingId = reinterpret_cast<const IntSet*>(upgrade.WorkingInConnections_raw)->FindId(connectionIndex).Index;
+                    else if (upgrade.UsingConnectionIndex == connectionIndex)
+                        workingId = 0;
+                    if (workingId == -1)
                         continue;
 
                     float addedCost = 0.0f;
@@ -108,6 +105,7 @@ void ATS_Manager::RecalcTunnelsRates()
                 }
             }
 
+            conn.CurrentDigSpeedPerHour = digSpeed;
             conn.CurrentHourCost = hourCost;
             conn.CurrentMeterCost = meterCost;
             conn.CurrentWorkersWalkSpeed = (walkFactor + 1.0f) * walkSpeed;
@@ -119,7 +117,6 @@ void ATS_Manager::RecalcTunnelsRates()
             conn.CurrentDEASeekSpeedFactor = seekFactor;
             if (!(conn.CurrentDEASeekSpeedFactor > MinDEASeekSpeedAbsClamp))
                 conn.CurrentDEASeekSpeedFactor = MinDEASeekSpeedAbsClamp;
-            conn.CurrentDigSpeedPerHour = digSpeed;
         }
     }
     RecalcProgressReports();
