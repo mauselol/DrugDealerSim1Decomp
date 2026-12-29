@@ -1,6 +1,6 @@
 // address: 0x140465d60
 // name: AHumanoidActor_Destructor
-// attempt: 340 of 398 bytes right, 79 of 95 instructions match
+// attempt: 382 of 398 bytes right, 93 of 95 instructions match
 // uses: ResizeSetElements = 0x140246e60
 // uses: ResizeBitArray = 0x140245dd0
 // uses: DestroyEffectSetElements = 0x140465c80
@@ -35,10 +35,14 @@ struct FEffectSet
     int32 HashSize;
 };
 
-static inline int32* GetAllocation(FHashAllocation* hash)
+template <class T> static __forceinline T* IfAThenAElseB(T* A, T* B)
 {
-    uint64 inlineMask = 0ull - (hash->Secondary == nullptr);
-    return (int32*)((uint64)hash->Secondary | (inlineMask & (uint64)&hash->Inline));
+    return reinterpret_cast<T*>(reinterpret_cast<int64>(A) | (-(int64)!A & reinterpret_cast<int64>(B)));
+}
+
+static __forceinline int32* GetAllocation(FHashAllocation* hash)
+{
+    return IfAThenAElseB<int32>(hash->Secondary, &hash->Inline);
 }
 
 static inline int32& Bucket(FEffectSet* set, int32 i)
@@ -93,13 +97,12 @@ static inline void ResetEffectSet(FEffectSet* set)
     ClearHash(set);
 }
 
-static inline void ClearEffectSet(FEffectSet* set)
+static inline void ClearEffectSet(FEffectSet& set)
 {
-    set->HashSize = 0;
-    int32* hash = set->Hash.Secondary;
-    if (hash)
-        FMemoryFree(hash);
-    DestroyEffectSetElements(set);
+    set.HashSize = 0;
+    if (set.Hash.Secondary)
+        FMemoryFree(set.Hash.Secondary);
+    DestroyEffectSetElements(&set);
 }
 
 static inline void ClearName(FName& name)
@@ -128,12 +131,12 @@ void AHumanoidActor_Destructor(Unknown_140465d60_Object* self)
     ClearName(self->names_3b0[1]);
     ClearName(self->names_468[0]);
     ClearName(self->names_468[1]);
-    ClearEffectSet(&self->set_418);
+    ClearEffectSet(self->set_418);
     FreeList(self->list_400);
     FreeList(self->list_3f0);
     FreeList(self->list_3e0);
     FreeList(self->list_3d0);
     FreeList(self->list_3c0);
-    ClearEffectSet(&self->set_360);
+    ClearEffectSet(self->set_360);
     Unknown_1402b1ce0(self);
 }
