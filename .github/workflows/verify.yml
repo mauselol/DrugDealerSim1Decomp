@@ -22,3 +22,10 @@ jobs:
       - run: python tools/get_compiler.py
       - run: python dds.py verify --ci
       - run: python -m unittest discover -s tests
+      - if: github.event_name == 'push'
+        run: python tools/report.py
+      - if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: win64_report
+          path: build/report.json

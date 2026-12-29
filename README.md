@@ -1,5 +1,7 @@
 # Drug Dealer Simulator decompilation
 
+[![Progress](https://bytematch.dev/mauselol/DrugDealerSim1Decomp.svg)](https://bytematch.dev/mauselol/DrugDealerSim1Decomp)
+
 We are turning the game's own C++ code back into readable source, one function at a time.
 A function counts as solved only when our C++ compiles to **exactly** the same bytes as the game's.
 
