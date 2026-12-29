@@ -1,6 +1,6 @@
 // address: 0x14046b3e0
 // name: AHumanoidActor::CalcSubstanceFactors
-// attempt: 245 of 4043 bytes right, 174 of 783 instructions match
+// attempt: 329 of 4043 bytes right, 553 of 783 instructions match
 // uses: FindFirstSetBit = 0x14023f060
 // uses: ResizeBitArray = 0x140245dd0
 // uses: ResizeSetElements = 0x140246e60
@@ -54,40 +54,82 @@ void CopyPerceptionFields(UEB_Perception** dest, UEB_Perception* source);
 
 namespace
 {
-struct FIntFloatMap
+static __forceinline void EmptyBits(FAllocationBits& bits)
 {
-    struct FElement
+    bits.NumBits = 0;
+    if (bits.MaxBits != 0)
+    {
+        bits.MaxBits = 0;
+        ResizeBitArray(&bits, 0);
+    }
+}
+
+struct FSetElementId
+{
+    int32 Index;
+    __forceinline FSetElementId() {}
+    __forceinline FSetElementId(int32 i) : Index(i) {}
+    __forceinline bool IsValidId() const { return Index != -1; }
+};
+
+struct ConcentrationElement
+{
+    struct
     {
         int32 Key;
         float Value;
-        int32 HashNextId;
-        int32 HashIndex;
-    };
-    TArray<FElement> Elements;
+    } Pair;
+    FSetElementId HashNextId;
+    int32 HashIndex;
+};
+
+struct FHash
+{
+    FSetElementId Inline[2];
+    FSetElementId* Secondary;
+    // Unreal's inline allocator: the heap pointer if there is one, else the inline buckets.
+    __forceinline FSetElementId* GetAllocation() const
+    {
+        const uint64 a = reinterpret_cast<uint64>(Secondary);
+        return reinterpret_cast<FSetElementId*>(a | (-static_cast<int64>(!a) & reinterpret_cast<uint64>(Inline)));
+    }
+};
+
+struct ConcentrationMap
+{
+    TArray<ConcentrationElement> Elements;
     FAllocationBits AllocationFlags;
-    int32 FirstFreeIndex;
-    int32 NumFreeIndices;
-    FSetHashBuckets Hash;
+    int32 FirstFreeIndex, NumFreeIndices;
+    FHash Hash;
     int32 HashSize;
 
-    __forceinline int32* GetHash()
+    __forceinline FSetElementId& GetTypedHash(int32 key) const
     {
-        uint64 a = (uint64)Hash.Secondary;
-        return (int32*)(a | (-(int64)!a & (uint64)&Hash.Inline));
+        return Hash.GetAllocation()[key & (HashSize - 1)];
     }
 
-    __forceinline float* Find(int32 key)
+    __forceinline FSetElementId FindId(int32 key) const
     {
         if (Elements.Num - NumFreeIndices)
-        {
-            for (int32 id = GetHash()[key & ((int64)HashSize - 1)]; id != -1;
-                 id = Elements.Data[id].HashNextId)
-            {
-                if (Elements.Data[id].Key == key)
-                    return &Elements.Data[id].Value;
-            }
-        }
-        return nullptr;
+            for (FSetElementId id = GetTypedHash(key); id.IsValidId();
+                 id = Elements.Data[id.Index].HashNextId)
+                if (Elements.Data[id.Index].Pair.Key == key) return id;
+        return FSetElementId(-1);
+    }
+    __forceinline ConcentrationElement* Find(int32 key)
+    {
+        FSetElementId id = FindId(key);
+        if (id.IsValidId()) return &Elements.Data[id.Index];
+        return 0;
+    }
+    __forceinline bool Contains(int32 key) const { return FindId(key).IsValidId(); }
+    __forceinline float& operator[](int32 key) { return Find(key)->Pair.Value; }
+
+    __forceinline void Add(const int32& key, const float& value)
+    {
+        struct { const int32* Key; const float* Value; } pair = { &key, &value };
+        int32 id;
+        Unknown_14045b930(this, &id, &pair, nullptr);
     }
 
     __forceinline void Empty()
@@ -97,38 +139,22 @@ struct FIntFloatMap
             ResizeSetElements(this, 0);
         FirstFreeIndex = -1;
         NumFreeIndices = 0;
-        AllocationFlags.NumBits = 0;
-        if (AllocationFlags.MaxBits != 0)
-        {
-            AllocationFlags.MaxBits = 0;
-            ResizeBitArray(&AllocationFlags, 0);
-        }
+        EmptyBits(AllocationFlags);
         for (int32 i = 0, count = HashSize; i < count; ++i)
-            GetHash()[i & (HashSize - 1)] = -1;
+            GetTypedHash(i) = FSetElementId(-1);
     }
 };
 
-struct FCompSet
+static inline const uint32* BitWords(const FAllocationBits& flags)
 {
-    struct FElement
-    {
-        UAbsorbedSubstanceComp* Comp;
-        int32 HashNextId;
-        int32 HashIndex;
-    };
-    TArray<FElement> Elements;
-    FAllocationBits AllocationFlags;
-    int32 FirstFreeIndex;
-    int32 NumFreeIndices;
-    int32 InlineHash;
-    int32* SecondaryHash;
-    int32 HashSize;
-};
+    uint64 inlineMask = 0ull - (flags.SecondaryData == nullptr);
+    return (const uint32*)((uint64)flags.SecondaryData | (inlineMask & (uint64)flags.InlineData));
+}
 
-static __forceinline void SeekSetBit(FSetBitIterator& it)
+static inline void SeekSetBit(FSetBitIterator& it)
 {
     const FAllocationBits& flags = *it.Array;
-    const uint32* words = (const uint32*)((uint64)flags.SecondaryData | (-(int64)!flags.SecondaryData & (uint64)flags.InlineData));
+    const uint32* words = BitWords(flags);
     int32 num = flags.NumBits;
     int32 lastWord = (num - 1) / 32;
     uint32 remaining = words[it.WordIndex] & it.UnvisitedBitMask;
@@ -166,121 +192,226 @@ static __forceinline FSetBitIterator MakeBitIterator(const FAllocationBits& flag
     return it;
 }
 
-static __forceinline void ClampFloatMin(float& val, float minVal)
+template <typename T>
+struct TSetView
 {
-    if (minVal > val)
-        val = minVal;
+    struct FElement
+    {
+        T Value;
+        int32 HashNextId;
+        int32 HashIndex;
+    };
+
+    TArray<FElement> Elements;
+    FAllocationBits AllocationFlags;
+    int32 FirstFreeIndex;
+    int32 NumFreeIndices;
+    uint8 Hash[0x18];
+
+    __forceinline int32 Num() const { return Elements.Num - NumFreeIndices; }
+};
+
+template <typename T>
+struct TSparseIterator
+{
+    const TSetView<T>* Set;
+    FSetBitIterator Bits;
+
+    __forceinline TSparseIterator(const TSetView<T>& set, const FSetBitIterator& bits)
+        : Set(&set), Bits(bits) {}
+};
+
+template <typename T>
+struct TSetIterator
+{
+    TSparseIterator<T> ElementIt;
+
+    __forceinline TSetIterator(const TSparseIterator<T>& it) : ElementIt(it) {}
+    __forceinline const T& operator*() const
+    {
+        return ElementIt.Set->Elements.Data[ElementIt.Bits.CurrentBitIndex].Value;
+    }
+    __forceinline TSetIterator& operator++()
+    {
+        ElementIt.Bits.UnvisitedBitMask &= ~ElementIt.Bits.Mask;
+        FindFirstSetBit(&ElementIt.Bits);
+        return *this;
+    }
+    __forceinline bool operator!=(const TSetIterator& other) const
+    {
+        return ElementIt.Bits.CurrentBitIndex != other.ElementIt.Bits.CurrentBitIndex ||
+               ElementIt.Bits.Array != other.ElementIt.Bits.Array || ElementIt.Set != other.ElementIt.Set;
+    }
+};
+
+template <typename T>
+static __forceinline TSetIterator<T> begin(const TSetView<T>& set)
+{
+    return TSparseIterator<T>(set, MakeBitIterator(set.AllocationFlags, 0));
 }
 
-static __forceinline void ClampFloatMax(float& val, float maxVal)
+template <typename T>
+static __forceinline TSetIterator<T> end(const TSetView<T>& set)
 {
-    if (maxVal < val)
-        val = maxVal;
+    return TSparseIterator<T>(set, MakeBitIterator(set.AllocationFlags, set.AllocationFlags.NumBits));
 }
+
+static __forceinline float ExcretedAmount(UAbsorbedSubstanceComp* substance, float start, float end, float time)
+{
+    float progress = 0.0f;
+    if (time < start) return 0.0f;
+    float mass = substance->takenMass;
+    if (time >= end) return mass;
+    float fraction = substance->GetDecompositedAmount(time) / mass;
+    if (start > end)
+        progress = 1.0f - InverseLerp(end, start, time, false);
+    else if (time <= start)
+        progress = 0.0f;
+    else
+        progress = (time - start) / (end - start);
+    return mass * progress * fraction;
+}
+
+static __forceinline float CurrentConcentration(UAbsorbedSubstanceComp* comp, float time)
+{
+    comp->tempCheckTime = (comp->calcRateAbsorption + comp->calcRateDecomposition + comp->calcRateExcretion) / 24.0f;
+    float start = comp->takenTime;
+    float end = start + comp->tempCheckTime;
+    if (end < time)
+    {
+        comp->stillEffective = false;
+        return 0.0f;
+    }
+    float decomposed = comp->GetDecompositedAmount(time);
+    return (decomposed - ExcretedAmount(comp, start, end, time)) * comp->MassToPowerFactor;
+}
+
+static __forceinline void AddSubstanceFactors(UAbsorbedSubstanceComp* target, UAbsorbedSubstanceComp* comp,
+                                             ASubstancesAndEffects* sae, float power)
+{
+    float effFactor = (1.0f - comp->takeToleranceFactor) * power;
+    if (effFactor > 0.0f)
+    {
+        Unknown_14047eec0(&target->takenHealth, comp->takenHealth, sae, effFactor, false);
+        Unknown_140480330(&target->takenSpirit, comp->takenSpirit, sae, effFactor, false);
+        Unknown_14047f3a0(&target->takenPerception, comp->takenPerception, sae, effFactor, false);
+        Unknown_14047ec30(&target->takenBrainFuncs, comp->takenBrainFuncs, sae, effFactor, false);
+        Unknown_14047fff0(&target->takenPhysical, comp->takenPhysical, sae, effFactor, false);
+    }
+}
+
+static __forceinline void ClampBrainFunctionsValues(UEB_BrainFunctions** target, ASubstancesAndEffects* sae)
+{
+    if (sae->MinValues->brainFuncs->Mathematics > (*target)->Mathematics)
+        (*target)->Mathematics = sae->MinValues->brainFuncs->Mathematics;
+    if (sae->MaxValues->brainFuncs->Mathematics < (*target)->Mathematics)
+        (*target)->Mathematics = sae->MaxValues->brainFuncs->Mathematics;
+    if (sae->MinValues->brainFuncs->Navigation > (*target)->Navigation)
+        (*target)->Navigation = sae->MinValues->brainFuncs->Navigation;
+    if (sae->MaxValues->brainFuncs->Navigation < (*target)->Navigation)
+        (*target)->Navigation = sae->MaxValues->brainFuncs->Navigation;
+    if (sae->MinValues->brainFuncs->Observation > (*target)->Observation)
+        (*target)->Observation = sae->MinValues->brainFuncs->Observation;
+    if (sae->MaxValues->brainFuncs->Observation < (*target)->Observation)
+        (*target)->Observation = sae->MaxValues->brainFuncs->Observation;
+    if (sae->MinValues->brainFuncs->Communication > (*target)->Communication)
+        (*target)->Communication = sae->MinValues->brainFuncs->Communication;
+    if (sae->MaxValues->brainFuncs->Communication < (*target)->Communication)
+        (*target)->Communication = sae->MaxValues->brainFuncs->Communication;
+}
+
+static __forceinline void ClampPhysicalValues(UEB_Physical** target, ASubstancesAndEffects* sae)
+{
+    if (sae->MinValues->Physical->MovementSpeed > (*target)->MovementSpeed)
+        (*target)->MovementSpeed = sae->MinValues->Physical->MovementSpeed;
+    if (sae->MaxValues->Physical->MovementSpeed < (*target)->MovementSpeed)
+        (*target)->MovementSpeed = sae->MaxValues->Physical->MovementSpeed;
+    if (sae->MinValues->Physical->staminaMultiplier > (*target)->staminaMultiplier)
+        (*target)->staminaMultiplier = sae->MinValues->Physical->staminaMultiplier;
+    if (sae->MaxValues->Physical->staminaMultiplier < (*target)->staminaMultiplier)
+        (*target)->staminaMultiplier = sae->MaxValues->Physical->staminaMultiplier;
+    if (sae->MinValues->Physical->MovementCoordination > (*target)->MovementCoordination)
+        (*target)->MovementCoordination = sae->MinValues->Physical->MovementCoordination;
+    if (sae->MaxValues->Physical->MovementCoordination < (*target)->MovementCoordination)
+        (*target)->MovementCoordination = sae->MaxValues->Physical->MovementCoordination;
+    if (sae->MinValues->Physical->IrisDisfunction > (*target)->IrisDisfunction)
+        (*target)->IrisDisfunction = sae->MinValues->Physical->IrisDisfunction;
+    if (sae->MaxValues->Physical->IrisDisfunction < (*target)->IrisDisfunction)
+        (*target)->IrisDisfunction = sae->MaxValues->Physical->IrisDisfunction;
+    if (sae->MinValues->Physical->Seizures > (*target)->Seizures)
+        (*target)->Seizures = sae->MinValues->Physical->Seizures;
+    if (sae->MaxValues->Physical->Seizures < (*target)->Seizures)
+        (*target)->Seizures = sae->MaxValues->Physical->Seizures;
+}
+}
+
+static __forceinline void AccumulateSubstances(AHumanoidActor* actor, const TSetView<UAbsorbedSubstanceComp*>& substances,
+                                                ConcentrationMap& concMap, float currentDay)
+{
+    for (UAbsorbedSubstanceComp* const& comp : substances)
+    {
+        if (comp && comp->stillEffective == true)
+        {
+            float power = CurrentConcentration(comp, currentDay);
+            if (power > 0.0f)
+            {
+                AddSubstanceFactors(actor->tempCalcFactors, comp, actor->SAEptr, power);
+                if (concMap.Contains(comp->substanceIndex))
+                    concMap[comp->substanceIndex] += power;
+                else
+                    concMap.Add(comp->substanceIndex, power);
+            }
+            else
+            {
+                float duration = (comp->calcRateAbsorption + comp->calcRateDecomposition + comp->calcRateExcretion) / 24.0f;
+                if (comp->takenTime + duration < currentDay)
+                    comp->stillEffective = false;
+            }
+        }
+    }
+}
+
+static __forceinline float CurrentDay()
+{
+    if (gNextSingleton->worldAssigned == true && gNextSingleton->WTAC)
+    {
+        ATimeProfile* profile = gNextSingleton->WTAC->timeProfileInstance;
+        return profile ? profile->dayFloatResult() : 0.0f;
+    }
+    return 0.0f;
 }
 
 void AHumanoidActor::CalcSubstanceFactors(float deltaTime)
 {
-    FIntFloatMap& concMap = *reinterpret_cast<FIntFloatMap*>(curConcetrations_raw);
+    ConcentrationMap& concMap = *reinterpret_cast<ConcentrationMap*>(curConcetrations_raw);
     concMap.Empty();
 
     tempCalcFactors->InitFactorHandler();
 
-    float currentDay = 0.0f;
-    if (gNextSingleton->worldAssigned == true && gNextSingleton->WTAC && gNextSingleton->WTAC->timeProfileInstance)
-        currentDay = gNextSingleton->WTAC->timeProfileInstance->dayFloatResult();
+    float currentDay = CurrentDay();
 
-    float deltaHours = deltaTime * 0.000277777785f;
-    FCompSet& comps = *reinterpret_cast<FCompSet*>(inBodySubstances_raw);
-    InBodySubsCount = comps.Elements.Num - comps.NumFreeIndices;
+    float deltaHours = deltaTime * (1.0f / 3600.0f);
+    typedef TSetView<UAbsorbedSubstanceComp*> FSubstanceSet;
+    InBodySubsCount = reinterpret_cast<const FSubstanceSet*>(inBodySubstances_raw)->Num();
     if (InBodySubsCount >= 1)
     {
-        FSetBitIterator it = MakeBitIterator(comps.AllocationFlags, 0);
-        FSetBitIterator endIt = MakeBitIterator(comps.AllocationFlags, comps.AllocationFlags.NumBits);
-        while (it.CurrentBitIndex != endIt.CurrentBitIndex || it.Array != endIt.Array)
-        {
-            UAbsorbedSubstanceComp* comp = comps.Elements.Data[it.CurrentBitIndex].Comp;
-            if (comp && comp->stillEffective == true)
-            {
-                float dur = (comp->calcRateDecomposition + comp->calcRateAbsorption + comp->calcRateExcretion) * 0.0416666679f;
-                comp->tempCheckTime = dur;
-                float endTime = dur + comp->takenTime;
-                if (endTime < currentDay)
-                {
-                    comp->stillEffective = false;
-                }
-                else
-                {
-                    float decomp = comp->GetDecompositedAmount(currentDay);
-                    float excreted = 0.0f;
-                    if (currentDay >= comp->takenTime)
-                    {
-                        if (currentDay >= endTime)
-                        {
-                            excreted = comp->takenMass;
-                        }
-                        else
-                        {
-                            float r = comp->GetDecompositedAmount(currentDay) / comp->takenMass;
-                            float t;
-                            if (comp->takenTime > endTime)
-                                t = 1.0f - InverseLerp(endTime, comp->takenTime, currentDay, false);
-                            else if (currentDay > comp->takenTime)
-                                t = (currentDay - comp->takenTime) / dur;
-                            else
-                                t = 0.0f;
-                            excreted = comp->takenMass * t * r;
-                        }
-                    }
-
-                    float power = (decomp - excreted) * comp->MassToPowerFactor;
-                    if (power <= 0.0f)
-                    {
-                        float checkEnd = (comp->calcRateDecomposition + comp->calcRateAbsorption + comp->calcRateExcretion) * 0.0416666679f + comp->takenTime;
-                        if (checkEnd < currentDay)
-                            comp->stillEffective = false;
-                    }
-                    else
-                    {
-                        float effFactor = (1.0f - comp->takeToleranceFactor) * power;
-                        if (effFactor > 0.0f)
-                        {
-                            Unknown_14047eec0(&tempCalcFactors->takenHealth, comp->takenHealth, SAEptr, effFactor, false);
-                            Unknown_140480330(&tempCalcFactors->takenSpirit, comp->takenSpirit, SAEptr, effFactor, false);
-                            Unknown_14047f3a0(&tempCalcFactors->takenPerception, comp->takenPerception, SAEptr, effFactor, false);
-                            Unknown_14047ec30(&tempCalcFactors->takenBrainFuncs, comp->takenBrainFuncs, SAEptr, effFactor, false);
-                            Unknown_14047fff0(&tempCalcFactors->takenPhysical, comp->takenPhysical, SAEptr, effFactor, false);
-                        }
-
-                        float* found = concMap.Find(comp->substanceIndex);
-                        if (found)
-                        {
-                            *found += power;
-                        }
-                        else
-                        {
-                            struct { const int32* Key; const float* Value; } pair = { &comp->substanceIndex, &power };
-                            int32 id;
-                            Unknown_14045b930(&concMap, &id, &pair, nullptr);
-                        }
-                    }
-                }
-            }
-            it.UnvisitedBitMask &= ~it.Mask;
-            FindFirstSetBit(&it);
-        }
+        const FSubstanceSet& substances = *reinterpret_cast<const FSubstanceSet*>(inBodySubstances_raw);
+        AccumulateSubstances(this, substances, concMap, currentDay);
     }
 
-    for (int32 i = 1; i <= SAEptr->MaxSubstances; ++i)
+    int32 maxSubstances = SAEptr->MaxSubstances;
+    for (int32 i = 1; i <= maxSubstances; ++i)
     {
-        float* found = concMap.Find(i);
-        float curConc = found ? *found : 0.0f;
+        float curConc = 0.0f;
+        if (concMap.Contains(i))
+            curConc = concMap[i];
         float diff = GetAddictionDataFactor(i, currentDay) - curConc;
         float addFactor = diff > 0.0f ? diff : 0.0f;
         if (addFactor > 0.0f)
         {
-            AActiveSubstance* sub = SAEptr->GetSubstanceByIndex(i);
-            Unknown_14047eec0(&tempCalcFactors->takenHealth, sub->BodyAddictionImpact, SAEptr, addFactor, false);
+            ASubstancesAndEffects* sae = SAEptr;
+            AActiveSubstance* sub = sae->GetSubstanceByIndex(i);
+            Unknown_14047eec0(&tempCalcFactors->takenHealth, sub->BodyAddictionImpact, sae, addFactor, false);
             Unknown_140480330(&tempCalcFactors->takenSpirit, sub->SpiritAddictionImpact, SAEptr, addFactor, false);
             Unknown_14047f3a0(&tempCalcFactors->takenPerception, sub->PerceptionAddictionImpact, SAEptr, addFactor, false);
             Unknown_14047ec30(&tempCalcFactors->takenBrainFuncs, sub->BrainFuncsAddictionImpact, SAEptr, addFactor, false);
@@ -288,77 +419,59 @@ void AHumanoidActor::CalcSubstanceFactors(float deltaTime)
         }
     }
 
-    Unknown_14047eec0(&tempCalcFactors->takenHealth, bodyHealthRecovery, SAEptr, 0.0416666679f, false);
+    Unknown_14047eec0(&tempCalcFactors->takenHealth, bodyHealthRecovery, SAEptr, 1.0f / 24.0f, false);
     Unknown_14046fa60(&tempCalcFactors->takenHealth, SAEptr);
     Unknown_140470470(&tempCalcFactors->takenSpirit, SAEptr);
     ClampPerceptionValues(&tempCalcFactors->takenPerception, SAEptr);
 
-    UEB_BrainFunctions* bf = tempCalcFactors->takenBrainFuncs;
-    UEB_BrainFunctions* bfMin = SAEptr->MinValues->brainFuncs;
-    UEB_BrainFunctions* bfMax = SAEptr->MaxValues->brainFuncs;
-    ClampFloatMin(bf->Mathematics, bfMin->Mathematics);
-    ClampFloatMax(bf->Mathematics, bfMax->Mathematics);
-    ClampFloatMin(bf->Navigation, bfMin->Navigation);
-    ClampFloatMax(bf->Navigation, bfMax->Navigation);
-    ClampFloatMin(bf->Observation, bfMin->Observation);
-    ClampFloatMax(bf->Observation, bfMax->Observation);
-    ClampFloatMin(bf->Communication, bfMin->Communication);
-    ClampFloatMax(bf->Communication, bfMax->Communication);
-
-    UEB_Physical* ph = tempCalcFactors->takenPhysical;
-    UEB_Physical* phMin = SAEptr->MinValues->Physical;
-    UEB_Physical* phMax = SAEptr->MaxValues->Physical;
-    ClampFloatMin(ph->MovementSpeed, phMin->MovementSpeed);
-    ClampFloatMax(ph->MovementSpeed, phMax->MovementSpeed);
-    ClampFloatMin(ph->staminaMultiplier, phMin->staminaMultiplier);
-    ClampFloatMax(ph->staminaMultiplier, phMax->staminaMultiplier);
-    ClampFloatMin(ph->MovementCoordination, phMin->MovementCoordination);
-    ClampFloatMax(ph->MovementCoordination, phMax->MovementCoordination);
-    ClampFloatMin(ph->IrisDisfunction, phMin->IrisDisfunction);
-    ClampFloatMax(ph->IrisDisfunction, phMax->IrisDisfunction);
-    ClampFloatMin(ph->Seizures, phMin->Seizures);
-    ClampFloatMax(ph->Seizures, phMax->Seizures);
+    ClampBrainFunctionsValues(&tempCalcFactors->takenBrainFuncs, SAEptr);
+    ClampPhysicalValues(&tempCalcFactors->takenPhysical, SAEptr);
 
     Unknown_14047eec0(&bodyHealth, tempCalcFactors->takenHealth, SAEptr, deltaHours, true);
 
-    spiritAttitude->Afraid = 0.0f;
-    spiritAttitude->Agrresive = 0.0f;
-    spiritAttitude->Sad = 0.0f;
-    spiritAttitude->Happy = 0.1f;
-    spiritAttitude->Calm = 0.1f;
-    spiritAttitude->Enraged = 0.0f;
+    UEB_Spirit* spirit = spiritAttitude;
+    spirit->Afraid = 0.0f;
+    spirit->Agrresive = 0.0f;
+    spirit->Sad = 0.0f;
+    spirit->Happy = 0.1f;
+    spirit->Calm = 0.1f;
+    spirit->Enraged = 0.0f;
 
-    Perception->soundHal = 0.0f;
-    Perception->VoiceHal = 0.0f;
-    Perception->Scotomas = 0.0f;
-    Perception->ColorTrans = 0.0f;
-    Perception->SizeTrans = 0.0f;
-    Perception->Contours = 0.0f;
-    Perception->ImgCreation = 0.0f;
-    Perception->SelfHearthHear = 0.0f;
-    Perception->TimeMultiplier = 1.0f;
-    Perception->FOVMultiplier = 1.0f;
-    Perception->THC = 0.0f;
-    Perception->THCSativa = 0.0f;
-    Perception->Amfetamina = 0.0f;
-    Perception->Metaamfetamina = 0.0f;
-    Perception->MDMA = 0.0f;
-    Perception->Ergolina = 0.0f;
-    Perception->Tryptamina = 0.0f;
-    Perception->Psylocybina = 0.0f;
-    Perception->Alkaloid = 0.0f;
-    Perception->Diamorfina = 0.0f;
-    Perception->Piperydyna = 0.0f;
+    UEB_Perception* perception = Perception;
+    perception->soundHal = 0.0f;
+    perception->VoiceHal = 0.0f;
+    perception->Scotomas = 0.0f;
+    perception->ColorTrans = 0.0f;
+    perception->SizeTrans = 0.0f;
+    perception->Contours = 0.0f;
+    perception->ImgCreation = 0.0f;
+    perception->SelfHearthHear = 0.0f;
+    perception->TimeMultiplier = 1.0f;
+    perception->FOVMultiplier = 1.0f;
+    perception->THC = 0.0f;
+    perception->THCSativa = 0.0f;
+    perception->Amfetamina = 0.0f;
+    perception->Metaamfetamina = 0.0f;
+    perception->MDMA = 0.0f;
+    perception->Ergolina = 0.0f;
+    perception->Tryptamina = 0.0f;
+    perception->Psylocybina = 0.0f;
+    perception->Alkaloid = 0.0f;
+    perception->Diamorfina = 0.0f;
+    perception->Piperydyna = 0.0f;
 
-    brainFuncs->Mathematics = 1.0f;
-    brainFuncs->Navigation = 1.0f;
-    brainFuncs->Observation = 1.0f;
-    physcials->MovementSpeed = 1.0f;
-    brainFuncs->Communication = 1.0f;
-    physcials->staminaMultiplier = 1.0f;
-    physcials->MovementCoordination = 1.0f;
-    physcials->IrisDisfunction = 0.0f;
-    physcials->Seizures = 0.0f;
+    UEB_BrainFunctions* brain = brainFuncs;
+    brain->Mathematics = 1.0f;
+    brain->Navigation = 1.0f;
+    brain->Observation = 1.0f;
+    brain->Communication = 1.0f;
+
+    UEB_Physical* physical = physcials;
+    physical->MovementSpeed = 1.0f;
+    physical->staminaMultiplier = 1.0f;
+    physical->MovementCoordination = 0.0f;
+    physical->IrisDisfunction = 0.0f;
+    physical->Seizures = 0.0f;
 
     UEB_Spirit* srcSp = tempCalcFactors->takenSpirit;
     spiritAttitude->innerType = srcSp->innerType;
