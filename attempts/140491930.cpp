@@ -1,6 +1,6 @@
 // address: 0x140491930
 // name: ASubstancesAndEffects::Tick
-// attempt: 402 of 3912 bytes right, 277 of 1006 instructions match
+// attempt: 3843 of 3912 bytes right, 991 of 1006 instructions match
 // uses: FindFirstSetBit = 0x14023f060
 // uses: Unknown_14045a650 = 0x14045a650
 // uses: Unknown_14045dca0 = 0x14045dca0
@@ -32,34 +32,56 @@
 #include <intrin.h>
 
 extern UNextSingleton* gNextSingleton;
-void Unknown_1411954d0(void* self);
+void Unknown_1411954d0(void* self, float deltaTime);
 void FindFirstSetBit(FSetBitIterator* it);
 void Unknown_14045dca0(FAllocationBits* bits, bool value, int32 numBits);
 void DestroyEffectSetElements(void* set);
-void sub_140466a60(FTriggeredEffectSet* to, const void* from);
-void Unknown_14045a650(FTriggeredEffectSet* set, int32* outId, ATriggeredDrugEffect** value, bool* alreadyInSet);
-void Unknown_140469300(FTriggeredEffectSet* set, void* outAlloc);
-void Unknown_14048a0a0(FTriggeredEffectSet* set, int32 index, int32 count);
+FTriggeredEffectSet* sub_140466a60(FTriggeredEffectSet* to, const FTriggeredEffectSet* from);
+void Unknown_14045a650(FTriggeredEffectSet* set, int32* outId, ATriggeredDrugEffect* const* value, bool* alreadyInSet);
+struct FFreeSlot16
+{
+    int32 PrevFreeIndex;
+    int32 NextFreeIndex;
+    uint8 unknown_8[0x8];
+};
+
+static_assert(sizeof(FFreeSlot16) == 16);
+
+using FFreeListStorage = TSparseStorage<FFreeSlot16>;
+
+struct FAllocationInfo
+{
+    int32 Index;
+    FFreeSlot16* Pointer;
+};
+struct FSparseArray16;
+FAllocationInfo* Unknown_140469300(FFreeListStorage* self, FAllocationInfo* result);
+void Unknown_14048a0a0(FSparseArray16* array, int32 index, int32 count);
 void FMemoryFree(void* ptr);
 void* FMemory_Realloc(void* ptr, uint64 size, uint32 alignment);
 
 struct FOwnedEffectSet : FTriggeredEffectSet
 {
-    __forceinline FOwnedEffectSet()
+    __forceinline FOwnedEffectSet(bool initFlags = true)
     {
-        Sparse.FirstFreeIndex = -1;
         Sparse.Elements.Data = nullptr;
         Sparse.Elements.Num = 0;
         Sparse.Elements.Max = 0;
-        Sparse.Flags.SecondaryData = nullptr;
-        Sparse.Flags.NumBits = 0;
-        Sparse.Flags.MaxBits = 0;
+        if (initFlags)
+            Unknown_14045dca0(&Sparse.Flags, false, 0);
+        else
+        {
+            Sparse.Flags.SecondaryData = nullptr;
+            Sparse.Flags.MaxBits = 0;
+            Sparse.Flags.NumBits = 0;
+        }
+        Sparse.FirstFreeIndex = -1;
         Sparse.NumFreeIndices = 0;
         Hash.Secondary = nullptr;
         HashSize = 0;
     }
 
-    __forceinline FOwnedEffectSet(const FOwnedEffectSet& value) : FOwnedEffectSet()
+    __forceinline FOwnedEffectSet(const FOwnedEffectSet& value) : FOwnedEffectSet(false)
     {
         sub_140466a60(this, &value);
     }
@@ -75,60 +97,122 @@ struct FOwnedEffectSet : FTriggeredEffectSet
 
 namespace
 {
-struct FIntFloatMap
+struct FSetElementId
 {
-    struct FElement
+    int32 Index;
+    __forceinline FSetElementId() : Index(-1) {}
+    __forceinline FSetElementId(int32 i) : Index(i) {}
+    __forceinline bool IsValidId() const { return Index != -1; }
+};
+
+struct ConcentrationElement
+{
+    struct
     {
         int32 Key;
         float Value;
-        int32 HashNextId;
-        int32 HashIndex;
-    };
-    TArray<FElement> Elements;
-    FAllocationBits AllocationFlags;
-    int32 FirstFreeIndex;
-    int32 NumFreeIndices;
-    int32 InlineHash;
-    int32* SecondaryHash;
-    int32 HashSize;
+    } Pair;
+    FSetElementId HashNextId;
+    int32 HashIndex;
+};
 
-    __forceinline float* Find(int32 key)
+struct FHash
+{
+    FSetElementId Inline[2];
+    FSetElementId* Secondary;
+    // Unreal's inline allocator: the heap pointer if there is one, else the inline buckets.
+    __forceinline FSetElementId* GetAllocation() const
     {
-        if (Elements.Num - NumFreeIndices)
-        {
-            int32* buckets = SecondaryHash ? SecondaryHash : &InlineHash;
-            for (int32 id = buckets[key & ((int64)HashSize - 1)]; id != -1;
-                 id = Elements.Data[id].HashNextId)
-            {
-                if (Elements.Data[id].Key == key)
-                    return &Elements.Data[id].Value;
-            }
-        }
-        return nullptr;
+        const uint64 a = reinterpret_cast<uint64>(Secondary);
+        return reinterpret_cast<FSetElementId*>(a | (-static_cast<int64>(!a) & reinterpret_cast<uint64>(Inline)));
     }
 };
 
-static __forceinline uint32 HashPointer(const void* ptr)
+struct ConcentrationMap
 {
-    uint32 h = 0x9e3779b9u;
-    uint32 x = (uint32)((uint64)ptr >> 4);
-    uint32 y = x;
-    h -= x; h ^= (x << 8);
-    y = -(int32)(h + x); y ^= (h >> 13);
-    x -= h; x -= y; x ^= (y >> 12);
-    h -= x; h -= y; h ^= (x << 16);
-    y -= h; y -= x; y ^= (h >> 5);
-    x -= h; x -= y; x ^= (y >> 3);
-    h -= x; h -= y; h ^= (x << 10);
-    y -= h; y -= x; y ^= (h >> 15);
-    return y;
+    TArray<ConcentrationElement> Elements;
+    FAllocationBits AllocationFlags;
+    int32 FirstFreeIndex, NumFreeIndices;
+    FHash Hash;
+    int32 HashSize;
+
+    __forceinline FSetElementId FindId(int32 key) const
+    {
+        if (Elements.Num - NumFreeIndices)
+            for (FSetElementId id = Hash.GetAllocation()[key & (HashSize - 1)]; id.IsValidId();
+                 id = Elements.Data[id.Index].HashNextId)
+                if (Elements.Data[id.Index].Pair.Key == key) return id;
+        return FSetElementId(-1);
+    }
+    __forceinline const ConcentrationElement* Find(int32 key) const
+    {
+        FSetElementId id = FindId(key);
+        if (id.IsValidId()) return &Elements.Data[id.Index];
+        return 0;
+    }
+    __forceinline bool Contains(int32 key) const { return FindId(key).IsValidId(); }
+    __forceinline float operator[](int32 key) const { return Find(key)->Pair.Value; }
+};
+
+}
+
+static __forceinline uint32 HashCombine(uint32 a, uint32 c)
+{
+    uint32 b = 0x9e3779b9u;
+    a += 0x9e3779b9;
+    a -= b; a -= c; a ^= (c >> 13);
+    b -= c; b -= a; b ^= (a << 8);
+    c -= a; c -= b; c ^= (b >> 13);
+    a -= b; a -= c; a ^= (c >> 12);
+    b -= c; b -= a; b ^= (a << 16);
+    c -= a; c -= b; c ^= (b >> 5);
+    a -= b; a -= c; a ^= (c >> 3);
+    b -= c; b -= a; b ^= (a << 10);
+    c -= a; c -= b; c ^= (b >> 15);
+    return c;
+}
+
+static inline uint32 GetTypeHash(const void* key)
+{
+    return HashCombine((uint32)((uint64)key >> 4), 0);
+}
+
+static inline uint32 CountLeadingZeros(uint32 value)
+{
+    unsigned long index;
+    if (!_BitScanReverse(&index, value))
+        return 32;
+    return 31 - index;
+}
+
+static inline uint32 CeilLogTwo(uint32 value)
+{
+    int32 bitmask = (int32)(CountLeadingZeros(value) << 26) >> 31;
+    return (32 - CountLeadingZeros(value - 1)) & ~bitmask;
+}
+
+static inline uint32 RoundUpToPowerOfTwo(uint32 value)
+{
+    return 1 << CeilLogTwo(value);
+}
+
+struct FEffectSetIterator
+{
+    FTriggeredEffectSet* Set;
+    FSetBitIterator Bits;
+};
+
+static inline const uint32* BitWords(const FAllocationBits& flags)
+{
+    uint64 inlineMask = 0ull - (flags.SecondaryData == nullptr);
+    return (const uint32*)((uint64)flags.SecondaryData | (inlineMask & (uint64)flags.InlineData));
 }
 
 static __forceinline void SeekSetBit(FSetBitIterator& it)
 {
     const FAllocationBits& flags = *it.Array;
-    const uint32* words = (const uint32*)((uint64)flags.SecondaryData | (-(int64)!flags.SecondaryData & (uint64)flags.InlineData));
     int32 num = flags.NumBits;
+    const uint32* words = BitWords(flags);
     int32 lastWord = (num - 1) / 32;
     uint32 remaining = words[it.WordIndex] & it.UnvisitedBitMask;
     while (!remaining)
@@ -165,97 +249,185 @@ static __forceinline FSetBitIterator MakeBitIterator(const FAllocationBits& flag
     return it;
 }
 
-static __forceinline void EmplaceEffect(FOwnedEffectSet& set, ATriggeredDrugEffect* eff)
+static __forceinline FEffectSetIterator begin(FTriggeredEffectSet& set)
 {
-    struct { ATriggeredDrugEffect** Ptr; int32 Id; } alloc;
-    Unknown_140469300(&set, &alloc);
-    if (alloc.Ptr)
-    {
-        *alloc.Ptr = eff;
-        ((int32*)alloc.Ptr)[2] = -1;
-    }
-
-    int32 count = set.Sparse.Elements.Num - set.Sparse.NumFreeIndices;
-    if (count != 1 && count != 0)
-    {
-        int32* buckets = set.Hash.Secondary ? set.Hash.Secondary : &set.Hash.Inline;
-        uint32 h = HashPointer(*alloc.Ptr);
-        int32 existing = buckets[h & ((int64)set.HashSize - 1)];
-        FTriggeredEffectElement* elems = static_cast<FTriggeredEffectElement*>(set.Sparse.Elements.Data);
-        while (existing != -1)
-        {
-            if (elems[existing].Effect == *alloc.Ptr)
-                break;
-            existing = elems[existing].HashNextId;
-        }
-        if (existing != -1)
-        {
-            elems[existing].Effect = *alloc.Ptr;
-            Unknown_14048a0a0(&set, alloc.Id, 1);
-            return;
-        }
-    }
-
-    int32 desired = 1;
-    if ((uint32)count >= 4)
-    {
-        uint32 n = ((uint32)count >> 1) + 8;
-        unsigned long b1, b2;
-        _BitScanReverse(&b1, n);
-        _BitScanReverse(&b2, n - 1);
-        uint32 shift = 32 - (31 - b2);
-        if ((31 - b1) != (31 - b2))
-            shift = 0;
-        desired = 1 << shift;
-    }
-
-    if (count > 0 && (set.HashSize == 0 || set.HashSize < desired))
-    {
-        set.HashSize = desired;
-        if (set.Hash.Secondary)
-            set.Hash.Secondary = (int32*)FMemory_Realloc(set.Hash.Secondary, 0, 0);
-        if (set.HashSize)
-        {
-            if (set.HashSize > 1)
-                set.Hash.Secondary = (int32*)FMemory_Realloc(set.Hash.Secondary, (uint64)set.HashSize * 4, 0);
-            else if (set.Hash.Secondary)
-                set.Hash.Secondary = (int32*)FMemory_Realloc(set.Hash.Secondary, 0, 0);
-
-            for (int32 i = 0; i < set.HashSize; ++i)
-            {
-                int32* b = set.Hash.Secondary ? set.Hash.Secondary : &set.Hash.Inline;
-                b[i & (set.HashSize - 1)] = -1;
-            }
-
-            FSetBitIterator it = MakeBitIterator(set.Sparse.Flags, 0);
-            while (it.CurrentBitIndex < set.Sparse.Flags.NumBits)
-            {
-                int32 curIdx = it.CurrentBitIndex;
-                FTriggeredEffectElement* e = static_cast<FTriggeredEffectElement*>(set.Sparse.Elements.Data) + curIdx;
-                int32 bucket = (int32)(HashPointer(e->Effect) & (set.HashSize - 1));
-                int32* b = set.Hash.Secondary ? set.Hash.Secondary : &set.Hash.Inline;
-                e->HashIndex = bucket;
-                e->HashNextId = b[bucket];
-                b[bucket] = curIdx;
-                it.UnvisitedBitMask &= ~it.Mask;
-                FindFirstSetBit(&it);
-            }
-        }
-        return;
-    }
-
-    int32 bucket = (int32)(HashPointer(*alloc.Ptr) & (set.HashSize - 1));
-    int32* b = set.Hash.Secondary ? set.Hash.Secondary : &set.Hash.Inline;
-    FTriggeredEffectElement* elems = static_cast<FTriggeredEffectElement*>(set.Sparse.Elements.Data);
-    elems[alloc.Id].HashIndex = bucket;
-    elems[alloc.Id].HashNextId = b[bucket];
-    b[bucket] = alloc.Id;
+    FEffectSetIterator it;
+    FSetBitIterator bits = MakeBitIterator(set.Sparse.Flags, 0);
+    it.Set = &set;
+    it.Bits = bits;
+    return it;
 }
+
+static __forceinline FEffectSetIterator CreateIterator(FTriggeredEffectSet& set, int32 start)
+{
+    FSetBitIterator bits;
+    bits.WordIndex = start >> 5;
+    bits.Mask = 1u << (start & 31);
+    bits.Array = &set.Sparse.Flags;
+    bits.UnvisitedBitMask = ~0u << (start & 31);
+    bits.CurrentBitIndex = start;
+    bits.BaseBitIndex = start & ~31;
+    if (bits.CurrentBitIndex != bits.Array->NumBits)
+        FindFirstSetBit(&bits);
+    return {&set, bits};
+}
+
+static __forceinline FEffectSetIterator end(FTriggeredEffectSet& set)
+{
+    FEffectSetIterator it;
+    FSetBitIterator bits = MakeBitIterator(set.Sparse.Flags, set.Sparse.Flags.NumBits);
+    it.Set = &set;
+    it.Bits = bits;
+    return it;
+}
+
+static __forceinline bool operator!=(const FEffectSetIterator& a, const FEffectSetIterator& b)
+{
+    int32 currentBitIndex = a.Bits.CurrentBitIndex;
+    return !(currentBitIndex == b.Bits.CurrentBitIndex && a.Bits.Array == b.Bits.Array && a.Set == b.Set);
+}
+
+static __forceinline void operator++(FEffectSetIterator& it)
+{
+    it.Bits.UnvisitedBitMask &= ~it.Bits.Mask;
+    FindFirstSetBit(&it.Bits);
+}
+
+static __forceinline ATriggeredDrugEffect*& operator*(const FEffectSetIterator& it)
+{
+    auto data = static_cast<FTriggeredEffectElement*>(it.Set->Sparse.Elements.Data);
+    return data[it.Bits.CurrentBitIndex].Effect;
+}
+
+static __forceinline int32 Count(FTriggeredEffectSet& set)
+{
+    return set.Sparse.Elements.Num - set.Sparse.NumFreeIndices;
+}
+
+static __forceinline int32& GetTypedHash(FTriggeredEffectSet& set, int32 index)
+{
+    uint64 inlineMask = 0ull - (set.Hash.Secondary == nullptr);
+    int32* buckets = (int32*)((uint64)set.Hash.Secondary | (inlineMask & (uint64)&set.Hash.Inline));
+    return buckets[index & (set.HashSize - 1)];
+}
+
+static __forceinline void HashElement(FTriggeredEffectSet& set, int32 id, FTriggeredEffectElement& element)
+{
+    element.HashIndex = GetTypeHash(element.Effect) & (set.HashSize - 1);
+    element.HashNextId = GetTypedHash(set, element.HashIndex);
+    GetTypedHash(set, element.HashIndex) = id;
+}
+
+static __forceinline void ResizeHeap(int32*& heap, int32 size)
+{
+    if (heap || size)
+        heap = (int32*)FMemory_Realloc(heap, (uint64)size * sizeof(int32), 0);
+}
+
+// Rehash always discards the old buckets, so there are no elements to relocate.
+static __forceinline void ResizeHash(FSetHashBuckets& hash, int32 size)
+{
+    if ((uint32)size <= 1)
+    {
+        if (hash.Secondary)
+            ResizeHeap(hash.Secondary, 0);
+    }
+    else if (!hash.Secondary)
+        hash.Secondary = (int32*)FMemory_Realloc(nullptr, (uint64)size * sizeof(int32), 0);
+    else
+        ResizeHeap(hash.Secondary, size);
+}
+
+static __forceinline void Rehash(FTriggeredEffectSet& set)
+{
+    ResizeHash(set.Hash, 0);
+    int32 size = set.HashSize;
+    if (size)
+    {
+        ResizeHash(set.Hash, size);
+        for (int32 i = 0; i < size; ++i)
+            GetTypedHash(set, i) = -1;
+
+        FEffectSetIterator it;
+        it.Bits = MakeBitIterator(set.Sparse.Flags, 0);
+        it.Set = &set;
+        while (it.Bits.CurrentBitIndex < it.Bits.Array->NumBits)
+        {
+            int32 id = it.Bits.CurrentBitIndex;
+            auto elements = static_cast<FTriggeredEffectElement*>(it.Set->Sparse.Elements.Data);
+            HashElement(set, id, elements[id]);
+            ++it;
+        }
+    }
+}
+
+static __forceinline FSetElementId FindId(FTriggeredEffectSet& set, ATriggeredDrugEffect* key)
+{
+    if (Count(set))
+    {
+        auto elements = static_cast<FTriggeredEffectElement*>(set.Sparse.Elements.Data);
+        for (FSetElementId id = GetTypedHash(set, GetTypeHash(key)); id.IsValidId(); id = elements[id.Index].HashNextId)
+            if (elements[id.Index].Effect == key)
+                return id;
+    }
+    return FSetElementId();
+}
+
+static __forceinline FTriggeredEffectElement* ConstructElement(const FAllocationInfo& allocation, ATriggeredDrugEffect* const& eff)
+{
+    if (allocation.Pointer)
+    {
+        auto element = reinterpret_cast<FTriggeredEffectElement*>(allocation.Pointer);
+        element->Effect = eff;
+        element->HashNextId = -1;
+        return element;
+    }
+    return nullptr;
+}
+
+static __forceinline FSetElementId EmplaceEffect(FTriggeredEffectSet& set, ATriggeredDrugEffect* const& eff)
+{
+    FAllocationInfo allocation;
+    Unknown_140469300(reinterpret_cast<FFreeListStorage*>(&set.Sparse), &allocation);
+    FSetElementId id(allocation.Index);
+    auto element = ConstructElement(allocation, eff);
+
+    bool alreadyInSet = false;
+    if (Count(set) != 1)
+    {
+        FSetElementId existing = FindId(set, element->Effect);
+        alreadyInSet = existing.IsValidId();
+        if (alreadyInSet)
+        {
+            auto elements = static_cast<FTriggeredEffectElement*>(set.Sparse.Elements.Data);
+            elements[existing.Index].Effect = element->Effect;
+            Unknown_14048a0a0(reinterpret_cast<FSparseArray16*>(&set.Sparse), id.Index, 1);
+            id = existing;
+        }
+    }
+    if (!alreadyInSet)
+    {
+        int32 count = Count(set);
+        int32 desired = (uint32)count >= 4 ? RoundUpToPowerOfTwo((uint32)count / 2 + 8) : 1;
+        if (count > 0 && (!set.HashSize || set.HashSize < desired))
+        {
+            set.HashSize = desired;
+            Rehash(set);
+        }
+        else
+            HashElement(set, id.Index, *element);
+    }
+    return id;
+}
+
+static __forceinline FTriggeredEffectSet& AsSet(uint8* raw)
+{
+    return *reinterpret_cast<FTriggeredEffectSet*>(raw);
 }
 
 void ASubstancesAndEffects::Tick(float DeltaTime)
 {
-    Unknown_1411954d0(this);
+    Unknown_1411954d0(this, DeltaTime);
     if (!gNextSingleton)
         return;
 
@@ -277,28 +449,16 @@ void ASubstancesAndEffects::Tick(float DeltaTime)
 
     for (int32 i = 1; i <= MaxSubstances; ++i)
     {
-        FIntFloatMap& concMap = *reinterpret_cast<FIntFloatMap*>(HealthObject->curConcetrations_raw);
-        float* foundConc = concMap.Find(i);
-        float conc = foundConc ? *foundConc : 0.0f;
+        float conc = reinterpret_cast<const ConcentrationMap*>(HealthObject->curConcetrations_raw)->Contains(i)
+            ? (*reinterpret_cast<const ConcentrationMap*>(HealthObject->curConcetrations_raw))[i] : 0.0f;
 
-        FOwnedEffectSet effects;
+        FOwnedEffectSet effects(false);
         GetTriggeredEffectsByIndex(i, effects);
-        if (effects.Sparse.Elements.Num - effects.Sparse.NumFreeIndices > 0)
+        if (Count(effects) > 0)
         {
             FOwnedEffectSet toTrigger;
-            toTrigger.Sparse.Elements.Data = nullptr;
-            toTrigger.Sparse.Elements.Num = 0;
-            Unknown_14045dca0(&toTrigger.Sparse.Flags, false, 0);
-            toTrigger.Sparse.FirstFreeIndex = -1;
-            toTrigger.Sparse.NumFreeIndices = 0;
-            toTrigger.Hash.Secondary = nullptr;
-            toTrigger.HashSize = 0;
-
-            FSetBitIterator it = MakeBitIterator(effects.Sparse.Flags, 0);
-            FSetBitIterator endIt = MakeBitIterator(effects.Sparse.Flags, effects.Sparse.Flags.NumBits);
-            while (it.CurrentBitIndex != endIt.CurrentBitIndex || it.Array != endIt.Array)
+            for (ATriggeredDrugEffect*& eff : effects)
             {
-                ATriggeredDrugEffect*& eff = static_cast<FTriggeredEffectElement*>(effects.Sparse.Elements.Data)[it.CurrentBitIndex].Effect;
                 if (!eff->rootHandler)
                     eff->rootHandler = this;
                 if (eff->HealthObject != HealthObject)
@@ -330,33 +490,20 @@ void ASubstancesAndEffects::Tick(float DeltaTime)
                         Unknown_14045a650(&toTrigger, &id, &eff, nullptr);
                     }
                 }
-
-                it.UnvisitedBitMask &= ~it.Mask;
-                FindFirstSetBit(&it);
             }
 
-            if (toTrigger.Sparse.Elements.Num - toTrigger.Sparse.NumFreeIndices > 0)
+            if (Count(toTrigger) > 0)
                 CheckEffectTriggers(toTrigger, i);
         }
     }
 
-    FOwnedEffectSet& active = *reinterpret_cast<FOwnedEffectSet*>(StdEffectsList_raw);
-    if (active.Sparse.Elements.Num - active.Sparse.NumFreeIndices > 0)
+    if (Count(AsSet(StdEffectsList_raw)) > 0)
     {
         FOwnedEffectSet toStart;
-        toStart.Sparse.Elements.Data = nullptr;
-        toStart.Sparse.Elements.Num = 0;
-        Unknown_14045dca0(&toStart.Sparse.Flags, false, 0);
-        toStart.Sparse.FirstFreeIndex = -1;
-        toStart.Sparse.NumFreeIndices = 0;
-        toStart.Hash.Secondary = nullptr;
-        toStart.HashSize = 0;
-
-        FSetBitIterator it = MakeBitIterator(active.Sparse.Flags, 0);
-        FSetBitIterator endIt = MakeBitIterator(active.Sparse.Flags, active.Sparse.Flags.NumBits);
-        while (it.CurrentBitIndex != endIt.CurrentBitIndex || it.Array != endIt.Array)
+        auto& active = AsSet(StdEffectsList_raw);
+        for (auto it = CreateIterator(active, 0), last = CreateIterator(active, active.Sparse.Flags.NumBits); it != last; ++it)
         {
-            ATriggeredDrugEffect* eff = static_cast<FTriggeredEffectElement*>(active.Sparse.Elements.Data)[it.CurrentBitIndex].Effect;
+            ATriggeredDrugEffect*& eff = *it;
             if (!eff->rootHandler)
                 eff->rootHandler = this;
             if (eff->HealthObject != HealthObject)
@@ -372,23 +519,14 @@ void ASubstancesAndEffects::Tick(float DeltaTime)
             {
                 eff->PureEffectEnd();
             }
-
-            it.UnvisitedBitMask &= ~it.Mask;
-            FindFirstSetBit(&it);
         }
 
         ManageLaunchList(toStart, now);
 
-        FSetBitIterator it2 = MakeBitIterator(active.Sparse.Flags, 0);
-        FSetBitIterator endIt2 = MakeBitIterator(active.Sparse.Flags, active.Sparse.Flags.NumBits);
-        while (it2.CurrentBitIndex != endIt2.CurrentBitIndex || it2.Array != endIt2.Array)
+        for (ATriggeredDrugEffect*& eff : AsSet(StdEffectsList_raw))
         {
-            ATriggeredDrugEffect*& eff = static_cast<FTriggeredEffectElement*>(active.Sparse.Elements.Data)[it2.CurrentBitIndex].Effect;
             if (eff->isWorking == true && (eff->continousEffect == true || eff->liveEffect == true))
                 DoBasicEffectTick(eff, DeltaTime);
-
-            it2.UnvisitedBitMask &= ~it2.Mask;
-            FindFirstSetBit(&it2);
         }
     }
 }
