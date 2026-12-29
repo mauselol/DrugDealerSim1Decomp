@@ -18,7 +18,8 @@ static inline void Reallocate(void*& data, int32 newMax)
         data = FMemory_Realloc(data, (uint64)newMax * sizeof(FElem168), 0);
 }
 
-void TArray168ResizeGrow(TArray<FElem168>* arr)
+// Callers pass the old count too, as for the other arrays; it is not used here.
+void TArray168ResizeGrow(TArray<FElem168>* arr, int32 prevNum)
 {
     uint64 grow = 4;
     uint64 num = (int64)arr->Num;
