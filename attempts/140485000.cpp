@@ -1,6 +1,6 @@
 // address: 0x140485000
 // name: ASubstancesAndEffects::CheckEffectTriggers
-// attempt: 757 of 961 bytes right, 232 of 248 instructions match
+// attempt: 781 of 961 bytes right, 236 of 248 instructions match
 // uses: FindFirstSetBit = 0x14023f060
 // uses: Unknown_14045a650 = 0x14045a650
 // uses: DestroyEffectSetElements = 0x140465c80
@@ -22,15 +22,42 @@
 extern UNextSingleton* gNextSingleton;
 void FMemoryFree(void*);
 void DestroyEffectSetElements(void*);
-void sub_140466a60(FTriggeredEffectSet*, const void*);
-void Unknown_14045a650(FTriggeredEffectSet*, int32*, ATriggeredDrugEffect**, bool*);
+FTriggeredEffectSet* sub_140466a60(FTriggeredEffectSet*, const FTriggeredEffectSet*);
+void Unknown_14045a650(FTriggeredEffectSet*, int32*, ATriggeredDrugEffect* const*, bool*);
 void FindFirstSetBit(struct FSetBitIterator*);
+
+static __forceinline void InitEffectSet(FTriggeredEffectSet& set)
+{
+    set.Sparse.Elements.Data = 0;
+    set.Sparse.Elements.Num = 0;
+    set.Sparse.Elements.Max = 0;
+    set.Sparse.Flags.SecondaryData = 0;
+    set.Sparse.Flags.NumBits = 0;
+    set.Sparse.Flags.MaxBits = 0;
+    set.Sparse.FirstFreeIndex = -1;
+    set.Sparse.NumFreeIndices = 0;
+    set.Hash.Secondary = 0;
+    set.HashSize = 0;
+}
 
 namespace
 {
 struct FEffectSet : FTriggeredEffectSet
 {
     __forceinline FEffectSet()
+    {
+        Sparse.Elements.Data = 0;
+        Sparse.Elements.Num = 0;
+        Sparse.Elements.Max = 0;
+        Sparse.Flags.SecondaryData = 0;
+        Sparse.Flags.NumBits = 0;
+        Sparse.Flags.MaxBits = 0;
+        Sparse.FirstFreeIndex = -1;
+        Sparse.NumFreeIndices = 0;
+        Hash.Secondary = 0;
+        HashSize = 0;
+    }
+    __forceinline FEffectSet(const FEffectSet& other)
     {
         Sparse.FirstFreeIndex = -1;
         Sparse.Elements.Data = 0;
@@ -42,9 +69,6 @@ struct FEffectSet : FTriggeredEffectSet
         Sparse.NumFreeIndices = 0;
         Hash.Secondary = 0;
         HashSize = 0;
-    }
-    __forceinline FEffectSet(const FEffectSet& other) : FEffectSet()
-    {
         sub_140466a60(this, &other);
     }
     __forceinline ~FEffectSet()
@@ -140,7 +164,9 @@ void ASubstancesAndEffects::CheckEffectTriggers(FTriggeredEffectSet& effects, in
     else time = 0.f;
     if (EffectCount(effects) > 0)
     {
-        FEffectSet triggered, pending;
+        FEffectSet triggered;
+        FTriggeredEffectSet pending;
+        InitEffectSet(pending);
         {
             FEffectIterator it = MakeIterator(effects, MakeBitIterator(effects.Sparse.Flags, 0));
             FEffectIterator end = MakeIterator(effects, MakeBitIterator(effects.Sparse.Flags, effects.Sparse.Flags.NumBits));
@@ -159,5 +185,8 @@ void ASubstancesAndEffects::CheckEffectTriggers(FTriggeredEffectSet& effects, in
             }
         }
         sub_14047e3c0(this, triggered, time);
+        // NOTE: the game also constructs and destroys a second set that stays empty.
+        pending.HashSize = 0;
+        DestroyEffectSetElements(&pending);
     }
 }

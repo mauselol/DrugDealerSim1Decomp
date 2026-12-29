@@ -1,6 +1,6 @@
 // address: 0x1404650c0
 // name: Unknown_1404650c0
-// attempt: 369 of 383 bytes right, 71 of 73 instructions match
+// attempt: 379 of 383 bytes right, 72 of 73 instructions match
 // The constructor of UNextSingleton: it calls UNextSingleton::InitSystemsActors on itself.
 // uses: Unknown_14072dc20 = 0x14072dc20
 // uses: VTable_141fa6c68 = 0x141fa6c68
@@ -12,52 +12,61 @@ void Unknown_14072dc20(void* self);
 void* FMemory_Malloc(uint64 size, uint32 alignment);
 extern uint64 VTable_141fa6c68;
 
-// Allocated at +0x60: two counters, two pointers and two extreme points.
-struct Unknown_1404650c0_Cache
+struct FLoadBounds
 {
-    uint16 flags;
-    int32 count;
-    uint64 ab[2];
-    uint8 unknown_18[0x8];
-    double min[3];
-    double max[3];
-    uint8 unknown_50[0x2b0];
+    double MinX;
+    double MinY;
+    double MinZ;
+    double MaxX;
+    double MaxY;
+    double MaxZ;
 };
 
-static inline void SetVector(double* v, double value)
+struct FLoadCacheData
 {
-    v[0] = value;
-    v[1] = value;
-    v[2] = value;
+    uint16 Flag;
+    uint8 Pad02[2];
+    int32 Field04;
+    TArray<uint8> Field08;
+    uint64 Pad18;
+    FLoadBounds Bounds;
+};
+
+static inline FLoadCacheData* CreateLoadCache()
+{
+    FLoadCacheData* cache = (FLoadCacheData*)FMemory_Malloc(0x300, 0);
+    if (cache)
+    {
+        cache->Field08.Data = 0;
+        cache->Field08.Num = 0;
+        cache->Field08.Max = 0;
+        FLoadBounds bounds;
+        bounds.MinX = 1000000.0;
+        bounds.MinY = 1000000.0;
+        bounds.MinZ = 1000000.0;
+        bounds.MaxX = -1000000.0;
+        bounds.MaxY = -1000000.0;
+        bounds.MaxZ = -1000000.0;
+        cache->Bounds = bounds;
+        cache->Field04 = 0;
+        cache->Flag = 0;
+        return cache;
+    }
+    return 0;
 }
 
-static inline Unknown_1404650c0_Cache* Init(Unknown_1404650c0_Cache* cache)
-{
-    cache->ab[0] = 0;
-    cache->ab[1] = 0;
-    SetVector(cache->min, 1000000.0);
-    SetVector(cache->max, -1000000.0);
-    cache->count = 0;
-    cache->flags = 0;
-    return cache;
-}
-
-static inline Unknown_1404650c0_Cache* NewCache()
-{
-    Unknown_1404650c0_Cache* cache = (Unknown_1404650c0_Cache*)FMemory_Malloc(sizeof(Unknown_1404650c0_Cache), 0);
-    return cache ? Init(cache) : nullptr;
-}
 UNextSingleton* Unknown_1404650c0(UNextSingleton* self)
 {
     Unknown_14072dc20(self);
     uint8* p = (uint8*)self;
-    *(void**)p = &VTable_141fa6c68;
-    void*& loadSlot = *(void**)(p + 0x60);
-    loadSlot = 0;
+    // The parent UObject vtable is not exposed by the class header.
     self->worldAssigned = false;
     self->isLoading = false;
     self->canSaveDependedInstancesInit = true;
     self->loadPerformed = false;
+    void*& cache = self->loadCachePtr;
+    cache = nullptr;
+    *(void**)p = &VTable_141fa6c68;
     self->HelpersList.Data = 0;
     self->HelpersList.Num = 0;
     self->HelpersList.Max = 0;
@@ -69,10 +78,11 @@ UNextSingleton* Unknown_1404650c0(UNextSingleton* self)
     self->WTACCounts.Max = 0;
     self->SAE = 0;
     self->SAEOperational = false;
-    *(void**)(p + 0x40) = 0;
-    *(void**)(p + 0x48) = 0;
-    *(void**)(p + 0x50) = 0;
-    *(void**)(p + 0x58) = 0;
+    self->systemsActors_040 = 0;
+    self->systemsActors_048 = 0;
+    self->systemsActors_050 = 0;
+    self->systemsActors_058 = 0;
+    // The types of the remaining private fields have not been identified.
     *(void**)(p + 0x70) = 0;
     *(void**)(p + 0x78) = 0;
     *(void**)(p + 0x80) = 0;
@@ -96,7 +106,7 @@ UNextSingleton* Unknown_1404650c0(UNextSingleton* self)
     self->worldRetryCount = 0;
     self->wtacRetryCount = 0;
     self->InitSystemsActors();
-    self->loadCachePtr = NewCache();
+    cache = CreateLoadCache();
     self->loadState_090 = 0;
     self->loadFlag_0a8 = false;
     self->loadFlag_0aa = false;
