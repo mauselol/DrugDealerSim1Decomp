@@ -1,6 +1,6 @@
 // address: 0x140490670
 // name: UAbsorbedSubstanceComp::StoreSaveData
-// attempt: 1674 of 1850 bytes right, 448 of 482 instructions match
+// attempt: 1772 of 1850 bytes right, 457 of 482 instructions match
 // uses: TArrayFloatResizeGrow = 0x1402468e0
 #include "types/UAbsorbedSubstanceComp.h"
 #include "types/UEB_BaseFactors.h"
@@ -45,8 +45,14 @@ void UAbsorbedSubstanceComp::StoreSaveData(TArray<float>* saveData, int32 start)
     saveData->Data[start + 11] = MassToPowerFactor;
     saveData->Data[start + 12] = (float)SAEMajorVersion;
     saveData->Data[start + 13] = (float)SAESubVersion;
-    saveData->Data[start + 14] = (stillEffective == true) ? 1.0f : 0.0f;
-    saveData->Data[start + 15] = (injectionCalculated == true) ? 1.0f : 0.0f;
+    if (stillEffective == true)
+        saveData->Data[start + 14] = 1.0f;
+    else
+        saveData->Data[start + 14] = 0.0f;
+    if (injectionCalculated == true)
+        saveData->Data[start + 15] = 1.0f;
+    else
+        saveData->Data[start + 15] = 0.0f;
     saveData->Data[start + 16] = (float)substanceIndex;
 
     UEB_BaseFactors* base = takenBase;
