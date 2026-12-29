@@ -1,6 +1,6 @@
 // address: 0x140465d60
 // name: Unknown_140465d60
-// attempt: 83 of 398 bytes right, 72 of 95 instructions match
+// attempt: 340 of 398 bytes right, 79 of 95 instructions match
 // uses: ResizeSetElements = 0x140246e60
 // uses: ResizeBitArray = 0x140245dd0
 // uses: DestroyEffectSetElements = 0x140465c80
@@ -9,32 +9,18 @@
 // uses: VTable_141fa2348 = 0x141fa2348
 #include "core.h"
 
-namespace
-{
-    struct FSetElementId
-    {
-        int32 Index;
-        __forceinline FSetElementId() : Index(-1) {}
-    };
-}
-
-struct FSetBits
-{
-    uint32 Inline[4];
-    uint32* Secondary;
-    int32 NumBits;
-    int32 MaxBits;
-};
+void ResizeSetElements(void* elements, int32 prevNum);
+void ResizeBitArray(FAllocationBits* bits, int32 prevMax);
+void DestroyEffectSetElements(void* elements);
+void FMemoryFree(void* ptr);
+void Unknown_1402b1ce0(void* self);
+extern char VTable_141fa2348;
 
 struct FHashAllocation
 {
-    FSetElementId Inline[2];
-    FSetElementId* Secondary;
-    __forceinline FSetElementId* GetAllocation() const
-    {
-        const uint64 a = reinterpret_cast<uint64>(Secondary);
-        return reinterpret_cast<FSetElementId*>(a | (-static_cast<int64>(!a) & reinterpret_cast<uint64>(Inline)));
-    }
+    int32 Inline;
+    uint8 unknown_004[0x4];
+    int32* Secondary;
 };
 
 struct FEffectSet
@@ -42,20 +28,23 @@ struct FEffectSet
     void* Data;
     int32 Num;
     int32 Max;
-    FSetBits Flags;
+    FAllocationBits Flags;
     int32 FirstFreeIndex;
     int32 NumFreeIndices;
     FHashAllocation Hash;
     int32 HashSize;
-    __forceinline FSetElementId& GetTypedHash(int32 i) const { return Hash.GetAllocation()[i & (HashSize - 1)]; }
 };
 
-void ResizeSetElements(void* elements, int32 prevNum);
-void ResizeBitArray(FSetBits* bits, int32 prevMax);
-void DestroyEffectSetElements(void* elements);
-void FMemoryFree(void* ptr);
-void Unknown_1402b1ce0(void* self);
-extern char VTable_141fa2348;
+static inline int32* GetAllocation(FHashAllocation* hash)
+{
+    uint64 inlineMask = 0ull - (hash->Secondary == nullptr);
+    return (int32*)((uint64)hash->Secondary | (inlineMask & (uint64)&hash->Inline));
+}
+
+static inline int32& Bucket(FEffectSet* set, int32 i)
+{
+    return GetAllocation(&set->Hash)[i & (set->HashSize - 1)];
+}
 
 struct Unknown_140465d60_Object
 {
@@ -70,12 +59,11 @@ struct Unknown_140465d60_Object
     TArray<uint8> list_3f0;
     TArray<uint8> list_400;
     uint8 unknown_410[0x8];
-    uint8 set_418[0x40];
-    TArray<uint8> list_458;
+    FEffectSet set_418;
     FName names_468[2];
 };
 
-static inline void EmptyBits(FSetBits* bits)
+static inline void EmptyBits(FAllocationBits* bits)
 {
     bits->NumBits = 0;
     if (bits->MaxBits != 0)
@@ -85,27 +73,39 @@ static inline void EmptyBits(FSetBits* bits)
     }
 }
 
-static inline void ClearName(FName& name)
+static inline void ClearHash(FEffectSet* set)
 {
-    name.Number = 0;
-    name.Index = 0;
+    for (int32 i = 0, size = set->HashSize; i < size; ++i)
+    {
+        int32* buckets = GetAllocation(&set->Hash);
+        buckets[i & (set->HashSize - 1)] = -1;
+    }
 }
 
-static inline void EmptySet(FEffectSet* set)
+static inline void ResetEffectSet(FEffectSet* set)
 {
     set->Num = 0;
     if (set->Max != 0)
         ResizeSetElements(set, 0);
-    int32& count = set->NumFreeIndices;
-
-    int32& first = set->FirstFreeIndex;
-    first = -1;
-    count = 0;
+    set->FirstFreeIndex = -1;
+    set->NumFreeIndices = 0;
     EmptyBits(&set->Flags);
+    ClearHash(set);
+}
 
-    EmptyBits(&set->Flags);
-    for (int32 i = 0, count = set->HashSize; !(i >= count); ++i)
-        set->GetTypedHash(i) = FSetElementId();
+static inline void ClearEffectSet(FEffectSet* set)
+{
+    set->HashSize = 0;
+    int32* hash = set->Hash.Secondary;
+    if (hash)
+        FMemoryFree(hash);
+    DestroyEffectSetElements(set);
+}
+
+static inline void ClearName(FName& name)
+{
+    name.Index = 0;
+    name.Number = 0;
 }
 
 static inline void FreeList(TArray<uint8>& list)
@@ -116,27 +116,24 @@ static inline void FreeList(TArray<uint8>& list)
 
 void Unknown_140465d60(Unknown_140465d60_Object* self)
 {
-    FEffectSet* set = &self->set_360;
     self->vtable = &VTable_141fa2348;
-    EmptySet(set);
-    for (int32 i = 0; i < 6; ++i)
-        ClearName(self->names_330[i]);
+    ResetEffectSet(&self->set_360);
+    ClearName(self->names_330[0]);
+    ClearName(self->names_330[1]);
+    ClearName(self->names_330[2]);
+    ClearName(self->names_330[3]);
+    ClearName(self->names_330[4]);
+    ClearName(self->names_330[5]);
     ClearName(self->names_3b0[0]);
     ClearName(self->names_3b0[1]);
     ClearName(self->names_468[0]);
     ClearName(self->names_468[1]);
-    self->list_458.Num = 0;
-    FreeList(self->list_458);
-    DestroyEffectSetElements(self->set_418);
+    ClearEffectSet(&self->set_418);
     FreeList(self->list_400);
     FreeList(self->list_3f0);
     FreeList(self->list_3e0);
     FreeList(self->list_3d0);
     FreeList(self->list_3c0);
-    set->HashSize = 0;
-    auto& hashValue = set->Hash;
-    if (hashValue.Secondary)
-        FMemoryFree(set->Hash.Secondary);
-    DestroyEffectSetElements(set);
+    ClearEffectSet(&self->set_360);
     Unknown_1402b1ce0(self);
 }
