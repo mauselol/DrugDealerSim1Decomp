@@ -2,6 +2,8 @@
 
 Uses small repositories of its own, so it does not depend on what is solved here.
 """
+import base64
+import hashlib
 import os
 import re
 import subprocess
@@ -109,7 +111,16 @@ class Leaderboard(unittest.TestCase):
         out = board.build(r.path, self.tmp / "out")[0].read_text("utf-8")
         self.assertIn("A&quot;&amp;&#x27;B", out)
         self.assertIn("&lt;script&gt;", out)
-        self.assertNotIn("<script", out)
+        # the only script is the page's own, and the policy allows just that one
+        self.assertEqual(out.count("<script"), 1)
+        script = out.split("<script>")[1].split("</script>")[0]
+        self.assertEqual(script, board.SCRIPT)
+        digest = base64.b64encode(hashlib.sha256(script.encode("utf-8")).digest()).decode("ascii")
+        self.assertIn(f"script-src 'sha256-{digest}';", out)
+        # what a square's tag shows is escaped, and no square uses the browser's own tooltip
+        self.assertIn('data-n="&lt;script&gt;', out)
+        self.assertIn('data-w="Anonymous"', out)
+        self.assertNotIn(" title=", out)
         self.assertNotIn("example.com", out)
         self.assertNotIn("users.noreply", out)
         self.assertIn("Anonymous", out)

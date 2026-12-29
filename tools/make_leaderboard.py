@@ -5,7 +5,9 @@ Writes FOLDER/index.html and FOLDER/img from what is on main. Needs only Python 
 A solved function is credited to the author of the commit that added its file.
 """
 import argparse
+import base64
 import csv
+import hashlib
 import html
 import io
 import os
@@ -272,7 +274,7 @@ def topics(root, solved_addresses=None):
         topic = classify_topic(addr, (r.get("name") or "").strip(), comment, incs, code)
         done = (hex_addr in solved_set) if solved_set is not None else solved_file in sources
         out[topic].append({"address": shown_addr, "name": shown_name((r.get("name") or "").strip(), comment),
-                           "solved": done})
+                           "solved": done, "size": int(r["size"])})
     return out
 
 
@@ -318,22 +320,28 @@ def who(shown, user):
     return f'<a href="https://github.com/{user}" rel="noreferrer">{name}</a>' if user else name
 
 
-def stash(topic_data):
-    """One small bag for every game function, in address order; the solved ones are lit."""
+def stash(topic_data, functions):
+    """One small bag for every game function, in address order; the solved ones are lit.
+
+    The data- attributes are what SCRIPT writes on the tag it shows for a square."""
     items = sorted((f for v in topic_data.values() for f in v), key=lambda f: f["address"].lower())
     if not items:
         return ""
+    solvers = {f["address"].lower(): f["who"][1] for f in functions}
     done = sum(f["solved"] for f in items)
-    cells = "".join(
-        f'<i{" class=on" if f["solved"] else ""} title="{html.escape(f["address"])} '
-        f'{html.escape(f["name"] or "No name yet")}: {"solved" if f["solved"] else "not solved yet"}"></i>'
-        for f in items)
+    cells = []
+    for i, f in enumerate(items):
+        solver = solvers.get(f["address"][2:].lower())
+        cells.append(
+            f'<i{" class=on" if f["solved"] else ""} tabindex="{0 if i == 0 else -1}" '
+            f'data-a="{html.escape(f["address"])}" data-n="{html.escape(f["name"] or "No name yet")}" '
+            f'data-b="{f["size"]:,}"' + (f' data-w="{html.escape(solver)}"' if solver else "") + "></i>")
     return (f'<p class="legend"><span><i class="on"></i> {done:,} bagged</span>'
             f'<span><i></i> {len(items) - done:,} still on the street</span></p>\n'
-            f'<div class="stash" role="img" aria-label="One square per function: {done:,} of {len(items):,} '
-            f'solved">{cells}</div>\n'
-            f'<p><small>One square per function, in address order. Point at a square to see which it is.'
-            f'</small></p>\n')
+            f'<div class="stash" role="group" aria-label="One square per function: {done:,} of {len(items):,} '
+            f'solved. Use the arrow keys to move between them.">{"".join(cells)}</div>\n'
+            f'<p><small>One square per function, in address order. Point at, tap or arrow-key through the squares '
+            f'to see which each one is.</small></p>\n')
 
 
 def topic_section(topic_data):
@@ -390,6 +398,110 @@ def phone(functions, total, total_bytes):
             + '</div><div class="keys" aria-hidden="true">' + "<i></i>" * 9 + "</div></aside>")
 
 
+# The page's only script: one evidence tag, shared by all the squares. The Content-Security-Policy allows exactly
+# this text, by its hash.
+SCRIPT = """
+(() => {
+  const grid = document.querySelector('.stash');
+  if (!grid) return;
+  const cells = [...grid.children], tag = document.getElementById('tag'), nav = document.querySelector('nav');
+  let now = null, pinned = false;
+  const line = (kind, text) => {
+    const e = document.createElement('span');
+    e.className = kind;
+    e.textContent = text;
+    tag.append(e);
+  };
+  const place = () => {
+    if (!now) return;
+    const r = now.getBoundingClientRect(), width = document.documentElement.clientWidth, gap = 10;
+    const top = nav.getBoundingClientRect().bottom;
+    tag.hidden = r.bottom < Math.max(top, 0) || r.top > innerHeight;
+    if (tag.hidden) return;
+    const w = tag.offsetWidth, h = tag.offsetHeight, middle = r.left + r.width / 2;
+    const left = Math.max(8, Math.min(middle - w / 2, width - w - 8));
+    let y = r.top - h - gap;
+    const below = y < Math.max(top, 0) + 4;
+    if (below) y = r.bottom + gap;
+    tag.classList.toggle('below', below);
+    tag.style.left = left + 'px';
+    tag.style.top = Math.max(4, Math.min(y, innerHeight - h - 4)) + 'px';
+    tag.style.setProperty('--at', Math.max(14, Math.min(middle - left, w - 14)) + 'px');
+  };
+  const hide = () => {
+    if (now) now.classList.remove('sel');
+    now = null;
+    pinned = false;
+    tag.hidden = true;
+  };
+  const show = cell => {
+    if (now === cell) return place();
+    hide();
+    now = cell;
+    cell.classList.add('sel');
+    const d = cell.dataset, solved = cell.classList.contains('on');
+    tag.textContent = '';
+    line('no', 'Evidence ' + d.a);
+    line('what', d.n);
+    line('row', 'Size: ' + d.b + ' bytes');
+    line('row', 'Solver: ' + (d.w || (solved ? 'unknown' : 'nobody yet')));
+    line('seal' + (solved ? '' : ' open'), solved ? 'Solved' : 'Not solved yet');
+    cell.setAttribute('role', 'img');
+    cell.setAttribute('aria-label', [d.n, d.b + ' bytes', solved ? 'solved' : 'not solved yet',
+      d.w ? 'by ' + d.w : '', d.a].filter(Boolean).join(', '));
+    tag.hidden = false;
+    place();
+  };
+  const under = e => e.target.parentNode === grid ? e.target : null;
+  grid.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && under(e)) show(e.target); });
+  grid.addEventListener('pointerleave', e => {
+    if (e.pointerType !== 'mouse' || pinned) return;
+    if (grid.contains(document.activeElement)) show(document.activeElement);
+    else hide();
+  });
+  grid.addEventListener('click', e => {
+    let cell = under(e);
+    if (!cell) {
+      // A finger often lands between two small squares: take the nearest.
+      let best = 144;
+      for (const c of cells) {
+        const r = c.getBoundingClientRect();
+        const d = (r.left + r.width / 2 - e.clientX) ** 2 + (r.top + r.height / 2 - e.clientY) ** 2;
+        if (d < best) { best = d; cell = c; }
+      }
+    }
+    if (!cell) return;
+    cell.focus({preventScroll: true});
+    show(cell);
+    pinned = true;
+  });
+  grid.addEventListener('focusin', e => {
+    if (!under(e)) return;
+    for (const c of grid.querySelectorAll('[tabindex="0"]')) c.tabIndex = -1;
+    e.target.tabIndex = 0;
+    show(e.target);
+  });
+  grid.addEventListener('focusout', e => { if (!grid.contains(e.relatedTarget)) hide(); });
+  grid.addEventListener('keydown', e => {
+    const at = cells.indexOf(e.target);
+    if (at < 0 || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'Escape') return hide();
+    let across = cells.findIndex(c => c.offsetTop !== cells[0].offsetTop);
+    if (across < 0) across = cells.length;
+    const to = {ArrowLeft: at - 1, ArrowRight: at + 1, ArrowUp: at - across, ArrowDown: at + across,
+      Home: 0, End: cells.length - 1}[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    if (cells[to]) cells[to].focus();
+  });
+  document.addEventListener('pointerdown', e => { if (!grid.contains(e.target)) hide(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
+  addEventListener('scroll', place, {passive: true});
+  addEventListener('resize', place);
+})();
+"""
+
+
 PAGE = """<!doctype html>
 <html lang="en">
 <head>
@@ -398,7 +510,7 @@ PAGE = """<!doctype html>
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#141811">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-@HASH@'; style-src 'unsafe-inline'; img-src 'self' data:">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23141811'/%3E%3Cpath d='M9 7h14l-2 5 3 4v9a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2v-9l3-4z' fill='none' stroke='%23c3141b' stroke-width='2.5'/%3E%3Cpath d='M11 19h10v5H11z' fill='%23a8cc58'/%3E%3C/svg%3E">
 <title>Drug Dealer Simulator decompilation: leaderboard</title>
 <style>
@@ -482,7 +594,25 @@ section { padding-top: 3.5rem; scroll-margin-top: 2rem; }
   background: #0d100c; border: 3px solid var(--ink); box-shadow: 7px 7px 0 var(--ink); }
 .stash i, .legend i { display: block; aspect-ratio: 1; border-radius: 2px 2px 4px 4px; border: 1px solid #6d775a; }
 .stash i.on, .legend i.on { background: var(--green); border-color: var(--green); }
-.stash i:hover { transform: scale(1.8); background: var(--mustard); }
+.stash i { cursor: pointer; touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent; }
+.stash i:hover, .stash i.sel { transform: scale(1.8); background: var(--mustard); border-color: #fff; }
+.stash i:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+#tag { position: fixed; z-index: 5; width: max-content; max-width: min(19rem, calc(100vw - 16px)); pointer-events: none;
+  background: var(--paper); color: #24201a; border: 3px solid var(--ink); box-shadow: 6px 6px 0 #000b;
+  padding: .55rem .8rem .7rem; font: .8rem/1.45 var(--mono); }
+#tag[hidden] { display: none; }
+#tag::after { content: ""; position: absolute; left: calc(var(--at, 50%) - 9px); top: 100%; width: 12px; height: 12px;
+  background: var(--paper); border: solid var(--ink); border-width: 0 3px 3px 0;
+  transform: translate(0, -5px) rotate(45deg); }
+#tag.below::after { top: auto; bottom: 100%; transform: translate(0, 5px) rotate(225deg); }
+#tag span { display: block; overflow-wrap: anywhere; }
+#tag .no { font-size: .68rem; letter-spacing: .12em; color: #655c45; border-bottom: 2px dashed #8a805f;
+  padding-bottom: .2rem; margin-bottom: .35rem; }
+#tag .what { font: 1rem/1.3 var(--sans); font-weight: 700; margin-bottom: .25rem; }
+#tag .seal { display: inline-block; margin-top: .45rem; padding: 0 .55rem; font: 1rem var(--head); letter-spacing: .1em;
+  text-transform: uppercase; color: #2f5d14; border: 3px double currentColor; transform: rotate(-3deg); }
+#tag .seal.open { color: var(--red); }
 .legend { display: flex; flex-wrap: wrap; gap: .3rem 1.4rem; font: .85rem var(--mono); }
 .legend span { display: flex; align-items: center; gap: .5rem; }
 .legend i { width: .75rem; }
@@ -549,6 +679,7 @@ footer { margin-top: 3rem; padding-bottom: 2rem; font-size: .85rem; }
   .phone { transform: none; }
   .map { grid-template-columns: 1fr 1fr; gap: 10px; }
 }
+@media (pointer: coarse) { .stash { grid-template-columns: repeat(auto-fill, minmax(15px, 1fr)); gap: 4px; } }
 @media (max-width: 30rem) {
   body { font-size: .92rem; }
   .title { margin-top: -1rem; }
@@ -619,8 +750,10 @@ counts when our C++ compiles to exactly the same bytes as the game's. Pure produ
 </ol>
 </div></div>
 </main>
+<div id="tag" role="tooltip" hidden></div>
 <footer class="wrap"><p>Drug Dealer Simulator art and screenshots belong to their owners. Unofficial fan project,
 not affiliated with or endorsed by the makers of the game.</p></footer>
+<script>@SCRIPT@</script>
 </body>
 </html>
 """
@@ -648,11 +781,12 @@ def page(functions, total, total_bytes, all_sizes, topic_data=None):
     examples = sum(f["address"] in EXAMPLES for f in functions)
     note = (f"<p><small>{examples} of the solved functions are the project's own examples. They count for their "
             "author like any other.</small></p>\n" if examples else "")
+    digest = base64.b64encode(hashlib.sha256(SCRIPT.encode("utf-8")).digest()).decode("ascii")
     out = PAGE.replace("@REPO@", REPO)
     # One pass, so that a name holding a placeholder stays as it is.
     parts = {"@PHONE@": phone(functions, total, total_bytes), "@PROGRESS@": progress,
-             "@STASH@": stash(topic_data or {}), "@SIZES@": sizes, "@TOPICS@": topic_section(topic_data or {}),
-             "@RANKING@": ranks, "@LATEST@": latest, "@NOTE@": note}
+             "@STASH@": stash(topic_data or {}, functions), "@SIZES@": sizes, "@TOPICS@": topic_section(topic_data or {}),
+             "@RANKING@": ranks, "@SCRIPT@": SCRIPT, "@HASH@": digest, "@LATEST@": latest, "@NOTE@": note}
     return re.sub("|".join(parts), lambda m: parts[m[0]], out)
 
 
