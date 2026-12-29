@@ -1,6 +1,6 @@
 // address: 0x140494d40
 // name: ATriggeredDrugEffect::ValidatePTRS
-// attempt: 647 of 838 bytes right, 163 of 210 instructions match
+// attempt: 735 of 838 bytes right, 182 of 210 instructions match
 // uses: Unknown_1402396a0 = 0x1402396a0
 // uses: InitActorState = 0x1402e0ad0
 // uses: AdvanceActor = 0x1402e14f0
@@ -9,7 +9,7 @@
 // uses: LevelOuter = 0x1405b20f0
 // uses: GetActorLevel = 0x141187090
 // uses: ActiveCollection = 0x14175d1a0
-// uses: RemoveSpawnHandler = 0x141766e40
+// uses: Unknown_141766e40 = 0x141766e40
 // uses: WorldSettingsClass = 0x1418aeb10
 // uses: ObjectChunks = 0x142eee4a0
 // uses: ObjectCount = 0x142eee4b4
@@ -37,6 +37,7 @@ struct WorldView { uint8 unknown[0x30]; Level* PersistentLevel; };
 struct ObjectItem { void* Object; uint32 Flags; int32 Cluster, Serial; };
 extern ObjectItem** ObjectChunks;
 extern int32 ObjectCount;
+struct FDelegateHandle { uint64 ID; };
 struct ActorState
 {
     UWorld* World;
@@ -47,7 +48,7 @@ struct ActorState
     Actor* Current;
     TArray<Actor*> Spawned;
     ActorClass* Class;
-    uint64 Handle;
+    FDelegateHandle Handle;
 };
 struct ActorIterator { uint32 Flags; ActorState State; bool Initialized; };
 void InitActorState(ActorState*, UWorld*, ActorClass*);
@@ -57,7 +58,7 @@ bool Unknown_1402396a0(Actor*);
 Collection* ActiveCollection(UWorld*);
 UWorld* LevelOuter(Level*);
 ActorClass* WorldSettingsClass();
-void RemoveSpawnHandler(UWorld*, uint64);
+void Unknown_141766e40(void* object, FDelegateHandle value);
 void FMemoryFree(void*);
 
 static inline UWorld* ActorWorld(void* actor)
@@ -78,17 +79,27 @@ static __forceinline bool ActiveLevel(Level* level)
     bool visible = (level->Visible & 16) || (level->Associating & 16);
     auto group = level->Group;
     auto active = level->Owner ? ActiveCollection(level->Owner) : nullptr;
-    bool shared = !group || group->Type == 2;
     bool current = !active || group == active;
+    bool shared = !group || group->Type == 2;
     bool eligible = current || shared;
     return visible && eligible;
 }
 
-static inline ObjectItem* ObjectAt(int32 index)
+static inline ObjectItem* GetObjectPtr(int32 index)
 {
-    int32 chunk = index / 65536;
-    uint32 offset = index - chunk * 65536;
-    return index < ObjectCount ? &ObjectChunks[chunk][offset] : nullptr;
+    constexpr int32 elementsPerChunk = 64 * 1024;
+    int32 chunk = index / elementsPerChunk;
+    int32 offset = index - chunk * elementsPerChunk;
+    return &ObjectChunks[chunk][offset];
+}
+
+static inline bool IsPendingKill(Actor* actor)
+{
+    int32 index = actor->Index;
+    ObjectItem* item = nullptr;
+    if (index < ObjectCount)
+        item = GetObjectPtr(index);
+    return (item->Flags >> 29) & 1;
 }
 
 static __forceinline void Next(ActorIterator& it)
@@ -97,18 +108,20 @@ static __forceinline void Next(ActorIterator& it)
     UWorld* world = state.World;
     for (int32 i = state.Index + 1; i < state.Actors.Num + state.Spawned.Num; ++i)
     {
-        Actor* actor = i < state.Actors.Num ? state.Actors.Data[i] : state.Spawned.Data[i - state.Actors.Num];
+        Actor* actor;
+        if (i < state.Actors.Num)
+            actor = state.Actors.Data[i];
+        else
+            actor = state.Spawned.Data[i - state.Actors.Num];
         ++state.Considered;
         if (!actor) continue;
         auto level = GetActorLevel(actor);
         if (!level) continue;
-        if (it.Flags & 1)
-        {
-            bool pendingKill = (ObjectAt(actor->Index)->Flags >> 29) & 1;
-            if (pendingKill) continue;
-        }
-        if (((it.Flags >> 1) & 1) && !Unknown_1402396a0(actor)) continue;
-        if (((it.Flags >> 2) & 1) && !ActiveLevel(level)) continue;
+        bool skipPendingKill = it.Flags & 1;
+        if (skipPendingKill && IsPendingKill(actor)) continue;
+        if ((it.Flags & 2) && !Unknown_1402396a0(actor)) continue;
+        bool onlyActiveLevels = (it.Flags >> 2) & 1;
+        if (onlyActiveLevels && !ActiveLevel(level)) continue;
         if (LevelOuter(level) != world) continue;
         if (GetActorLevel(actor) != ((WorldView*)world)->PersistentLevel && IsA(actor, WorldSettingsClass())) continue;
         state.Current = actor;
@@ -124,7 +137,7 @@ static inline void Release(ActorIterator& it)
     if (it.Initialized)
     {
         it.Initialized = false;
-        RemoveSpawnHandler(it.State.World, it.State.Handle);
+        Unknown_141766e40(it.State.World, it.State.Handle);
         if (it.State.Spawned.Data) FMemoryFree(it.State.Spawned.Data);
         if (it.State.Actors.Data) FMemoryFree(it.State.Actors.Data);
     }
