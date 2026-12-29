@@ -1,6 +1,5 @@
 // address: 0x14046d510
 // name: AWorldTimeAndConditions::CalcSunPhysics
-// attempt: 448 of 912 bytes right, 140 of 192 instructions match
 // uses: AWorldTimeAndConditions::GetCurrentFloatHour = 0x1404771c0
 // uses: AWorldTimeAndConditions::GetCurrentCloudsLevel = 0x140476d00
 // uses: AWorldTimeAndConditions::GetSunLigthPower = 0x140479b30
@@ -26,16 +25,18 @@ static __forceinline float TimeFraction(float from, float to, float input)
     return (input - from) / (to - from);
 }
 
+static __forceinline float CenteredFraction(float from, float to, float input)
+{
+    if (input <= from) return -0.5f;
+    if (input >= to) return 0.5f;
+    return (input - from) / (to - from) - 0.5f;
+}
+
 static __forceinline float BouncedSunPower(float angle)
 {
     float direct = 0.0f;
     float reflected = 0.0f;
-    if (angle <= 0.0f)
-    {
-        reflected = 0.0f;
-        direct = 0.0f;
-    }
-    else
+    if (angle > 0.0f)
     {
         if (angle >= 1.0f / 0.016f)
             direct = 1.0f;
@@ -46,7 +47,7 @@ static __forceinline float BouncedSunPower(float angle)
         else
             reflected = angle * (1.0f / 180.0f);
     }
-    return reflected + direct;
+    return direct + reflected;
 }
 
 static __forceinline void ShadowSettings(AWorldTimeAndConditions* self, bool& sunShadows, bool& moonShadows)
@@ -87,7 +88,7 @@ void AWorldTimeAndConditions::CalcSunPhysics()
             {
                 if (angle <= 2.0f)
                 {
-                    float offset = TimeFraction(-2.0f, 2.0f, angle) - 0.5f;
+                    float offset = CenteredFraction(-2.0f, 2.0f, angle);
                     if (offset == 0.0f)
                     {
                         currentFactors->atmosphereSunReflections = 2.0f;
