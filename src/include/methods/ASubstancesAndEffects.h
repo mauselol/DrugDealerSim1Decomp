@@ -8,6 +8,6 @@
     void CheckEffectTriggers(struct FTriggeredEffectSet& effects, int32 index);
     bool CheckForSubstanceEffects(int32 index);
     void GetSubstanceEffects(class AActiveSubstance* substance, struct FTriggeredEffectSet& effects);
-    void ManageLaunchList(struct FTriggeredEffectSet& launchList, float launchTime);
+    void ManageLaunchList(struct FOwnedEffectSet launchList, float launchTime);
     void MergeWithWorld(class UWorld*& world);
     void Tick(float DeltaTime);
