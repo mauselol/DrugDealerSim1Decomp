@@ -1,11 +1,11 @@
 // address: 0x140467eb0
-// name: Unknown_140467eb0
+// name: ATriggeredDrugEffect_DeletingDestructor
 // uses: FMemoryFree = 0x1404ec100
 // uses: DestroyEffectSetElements = 0x140465c80
 // uses: Unknown_1402b1ce0 = 0x1402b1ce0
+// Several classes share this vtable entry.
 #include "core.h"
 
-// Deleting destructor of a class with a set at 0x358; no callers are known.
 struct EffectSet
 {
     uint8 Elements[0x38];
@@ -18,7 +18,7 @@ void FMemoryFree(void* ptr);
 void DestroyEffectSetElements(void* elements);
 void Unknown_1402b1ce0(void* self);
 
-void* Unknown_140467eb0(void* self, int32 flags)
+void* ATriggeredDrugEffect_DeletingDestructor(void* self, int32 flags)
 {
     EffectSet* set = (EffectSet*)((uint8*)self + 0x358);
     set->HashSize = 0;

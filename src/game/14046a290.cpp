@@ -1,6 +1,7 @@
 // address: 0x14046a290
-// name: Unknown_14046a290
+// name: ATriggeredDrugEffect_BeginPlay
 // uses: Unknown_141178e40 = 0x141178e40
+// Several classes share this vtable entry.
 #include "core.h"
 
 struct Unknown_14046a290_Object
@@ -35,7 +36,7 @@ struct Unknown_14046a290_Object
 
 void Unknown_141178e40(void* self);
 
-void Unknown_14046a290(Unknown_14046a290_Object* self)
+void ATriggeredDrugEffect_BeginPlay(Unknown_14046a290_Object* self)
 {
     Unknown_141178e40(self);
     self->state_328 = 0;

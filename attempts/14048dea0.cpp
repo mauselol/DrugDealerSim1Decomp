@@ -1,12 +1,12 @@
 // address: 0x14048dea0
-// name: ANextSingletonWorldHelper::Unknown_14048dea0
+// name: ANextSingletonWorldHelper::SetMasterState
 // attempt: 370 of 978 bytes right, 166 of 250 instructions match
 // uses: Unknown_1402396a0 = 0x1402396a0
 // uses: InitActorState = 0x1402e0ad0
 // uses: AdvanceActor = 0x1402e14f0
 // uses: Unknown_14045dd40 = 0x14045dd40
 // uses: Unknown_140465a60 = 0x140465a60
-// uses: Unknown_140478f10 = 0x140478f10
+// uses: GetNextSingletonData = 0x140478f10
 // uses: sub_1404a5d80 = 0x1404a5d80
 // uses: FMemoryFree = 0x1404ec100
 // uses: LevelOuter = 0x1405b20f0
@@ -134,7 +134,7 @@ ActorClass* sub_1404a5d80();
 struct WorldContext { uint8 unknown[0x290]; UWorld* World; };
 struct FEngineBase { uint8 unknown[0xbc8]; TArray<WorldContext*> Contexts; };
 extern FEngineBase* GEngine;
-UNextSingleton* Unknown_140478f10(bool&);
+UNextSingleton* GetNextSingletonData(bool&);
 void Unknown_14045dd40(TArray<WorldContext*>*, const TArray<WorldContext*>&);
 void Unknown_140465a60(void*);
 
@@ -160,11 +160,11 @@ static __forceinline void ClearMasterWorld(UWorld* world)
     Release(it);
 }
 
-void ANextSingletonWorldHelper::Unknown_14048dea0(bool master)
+void ANextSingletonWorldHelper::SetMasterState(bool master)
 {
     MasterWorld = master;
     validSingleton = false;
-    auto singleton = Unknown_140478f10(validSingleton);
+    auto singleton = GetNextSingletonData(validSingleton);
     tempWorld = ActorWorld(this);
     if (validSingleton == true)
     {

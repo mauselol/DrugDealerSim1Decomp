@@ -1,5 +1,5 @@
 // address: 0x140478f10
-// name: Unknown_140478f10
+// name: GetNextSingletonData
 // uses: GEngine = 0x142fdd7b0
 // uses: UNextSingletonStaticClass = 0x1404a27b0
 // uses: IsValidLowLevelFast = 0x14073e880
@@ -37,7 +37,7 @@ static inline bool IsChildOf(const FUObjectBase* obj, const uint8* targetClass)
     return numBases <= objChain->NumClassBasesInChainMinusOne && objChain->ClassBaseChainArray[numBases] == targetChain;
 }
 
-UNextSingleton* Unknown_140478f10(bool& isValid)
+UNextSingleton* GetNextSingletonData(bool& isValid)
 {
     isValid = false;
     FUObjectBase* obj = GEngine->GameSingleton;

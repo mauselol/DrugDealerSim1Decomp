@@ -1,12 +1,9 @@
 // address: 0x140460200
-// name: Unknown_140460200
+// name: ASeasonAstralProfile_Constructor
 // uses: Unknown_141174200 = 0x141174200
 // uses: VTable_141fa1968 = 0x141fa1968
 #include "core.h"
 
-// No callers identify the class and no known field sits at offsets 0x34 / 0x330, so
-// the class cannot be identified. It runs Unknown_141174200(this), sets flag bit 2 at
-// this+0x34, installs the vtable at 0x141fa1968 as this+0x0, then writes four floats.
 struct Unknown_140460200_This {
     void* vfptr;        // 0x0
     uint8 unknown_08[0x34 - 8];
@@ -21,7 +18,7 @@ struct Unknown_140460200_This {
 extern void* VTable_141fa1968[];
 extern void* Unknown_141174200(void*);
 
-Unknown_140460200_This* Unknown_140460200(Unknown_140460200_This* aThis)
+Unknown_140460200_This* ASeasonAstralProfile_Constructor(Unknown_140460200_This* aThis)
 {
     Unknown_141174200(aThis);
     aThis->flags_0x34 |= 2;

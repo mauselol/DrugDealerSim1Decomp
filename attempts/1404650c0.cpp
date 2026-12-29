@@ -1,5 +1,5 @@
 // address: 0x1404650c0
-// name: Unknown_1404650c0
+// name: UNextSingleton_Constructor
 // attempt: 379 of 383 bytes right, 72 of 73 instructions match
 // The constructor of UNextSingleton: it calls UNextSingleton::InitSystemsActors on itself.
 // uses: Unknown_14072dc20 = 0x14072dc20
@@ -55,7 +55,7 @@ static inline FLoadCacheData* CreateLoadCache()
     return 0;
 }
 
-UNextSingleton* Unknown_1404650c0(UNextSingleton* self)
+UNextSingleton* UNextSingleton_Constructor(UNextSingleton* self)
 {
     Unknown_14072dc20(self);
     uint8* p = (uint8*)self;

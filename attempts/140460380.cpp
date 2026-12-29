@@ -1,5 +1,5 @@
 // address: 0x140460380
-// name: Unknown_140460380
+// name: ASubstancesAndEffects_Constructor
 // attempt: 377 of 3812 bytes right, 244 of 814 instructions match
 // uses: ResizeBitArray = 0x140245dd0
 // uses: ResizeSetElements = 0x140246e60
@@ -7,9 +7,9 @@
 // uses: Unknown_140466f20 = 0x140466f20
 // uses: sub_140467110 = 0x140467110
 // uses: EmptySetElements = 0x1404746d0
-// uses: USDB_BodyHealthComp::Unknown_14047bc60 = 0x14047bc60
+// uses: USDB_BodyHealthComp_InitBucketAsFactors = 0x14047bc60
 // uses: USDB_BodyHealthComp::InitBucketAsMinClamp = 0x14047be50
-// uses: USDB_BodyHealthComp::Unknown_14047c040 = 0x14047c040
+// uses: USDB_BodyHealthComp_InitBucketAsMinClamp = 0x14047c040
 // uses: sub_1404a6220 = 0x1404a6220
 // uses: FMemoryFree = 0x1404ec100
 // uses: FNameConstruct = 0x1405b4190
@@ -18,6 +18,10 @@
 // uses: VTable_141fa6670 = 0x141fa6670
 #include "types/ASubstancesAndEffects.h"
 #include "types/USDB_BodyHealthComp.h"
+
+struct Unknown_14047c040Class;
+void USDB_BodyHealthComp_InitBucketAsFactors(USDB_BodyHealthComp* self);
+void USDB_BodyHealthComp_InitBucketAsMinClamp(Unknown_14047c040Class* self);
 
 struct FSetLayout
 {
@@ -121,7 +125,7 @@ static __forceinline void ResetSet(void* setPtr)
         FMemoryFree(empty.Elements.Data);
 }
 
-ASubstancesAndEffects* Unknown_140460380(ASubstancesAndEffects* self)
+ASubstancesAndEffects* ASubstancesAndEffects_Constructor(ASubstancesAndEffects* self)
 {
     Unknown_141174200(self);
     *reinterpret_cast<uint64**>(self) = &VTable_141fa6670;
@@ -195,8 +199,8 @@ ASubstancesAndEffects* Unknown_140460380(ASubstancesAndEffects* self)
             ConstructSubobject(self, *(uint64*)&name, cls, cls, true, false, false));
     }
 
-    self->FactorDefaults->Unknown_14047bc60();
-    self->MinValues->Unknown_14047c040();
+    USDB_BodyHealthComp_InitBucketAsFactors(self->FactorDefaults);
+    USDB_BodyHealthComp_InitBucketAsMinClamp((Unknown_14047c040Class*)self->MinValues);
     self->MaxValues->InitBucketAsMinClamp();
 
     self->selfTimer = 0.0f;

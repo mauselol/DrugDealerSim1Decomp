@@ -1,5 +1,5 @@
 // address: 0x14047e360
-// name: Unknown_14047e360
+// name: ABU_ManagerActor_LogUnseenData
 // uses: FMemoryFree = 0x1404ec100
 #include "types/ABU_ManagerActor.h"
 #include "core.h"
@@ -22,7 +22,7 @@ struct Unknown_14047e360_Obj {
     int32 Num;                      // 0x10
 };
 
-void Unknown_14047e360(ABU_ManagerActor* aThis, Unknown_14047e360_Obj* aObj)
+void ABU_ManagerActor_LogUnseenData(ABU_ManagerActor* aThis, Unknown_14047e360_Obj* aObj)
 {
     int32 count = aObj->Num;
     Unknown_14047e360_Elem* elem = aObj->Data;

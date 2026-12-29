@@ -1,5 +1,5 @@
 // address: 0x14045f0e0
-// name: Unknown_14045f0e0
+// name: AHealthTestActor_Constructor
 // uses: Unknown_141174200 = 0x141174200
 // uses: VTable_141fa1968 = 0x141fa1968
 // uses: FNameConstruct = 0x1405b4190
@@ -13,7 +13,7 @@ FName* FNameConstruct(FName* outName, const wchar_t* name, int32 findType);
 void* HumanoidComponent_StaticClass();
 void* ConstructSubobject(void* outer, uint64 name, void* clsA, void* clsB, bool a, bool b, bool c);
 
-void* Unknown_14045f0e0(void* self)
+void* AHealthTestActor_Constructor(void* self)
 {
     uint8* p = (uint8*)self;
     Unknown_141174200(self);

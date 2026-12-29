@@ -1,5 +1,5 @@
 // address: 0x14046a110
-// name: Unknown_14046a110_Type::Unknown_14046a110
+// name: ATrainControllerCode_BeginPlay
 // attempt: 366 of 370 bytes right, 73 of 77 instructions match
 // uses: Unknown_141178e40 = 0x141178e40
 // uses: Unknown_14045cc30 = 0x14045cc30
@@ -58,17 +58,16 @@ struct Unknown_14046a110_Type
     uint8 unknown_5318[0x8];
     FQuat4 rotation;                                            // 0x5320
 
-    void Unknown_14046a110();
     void Unknown_140499390() noexcept;
 };
 
-void Unknown_14046a110_Type::Unknown_14046a110()
+void ATrainControllerCode_BeginPlay(Unknown_14046a110_Type* self)
 {
-    Unknown_141178e40(this);
-    ready = 0;
-    length = 0.0f;
-    unknown_5230 = 0;
-    if (!component)
+    Unknown_141178e40(self);
+    self->ready = 0;
+    self->length = 0.0f;
+    self->unknown_5230 = 0;
+    if (!self->component)
         return;
     Unknown_14046a110_Spline** data;
     int64 count;
@@ -81,7 +80,7 @@ void Unknown_14046a110_Type::Unknown_14046a110()
     scratch.list.Data = 0;
     scratch.list.Num = 0;
     scratch.list.Max = 0;
-    Unknown_14045cc30(component, &scratch.list, false);
+    Unknown_14045cc30(self->component, &scratch.list, false);
     count = scratch.list.Num;
     data = scratch.list.Data;
     for (int64 i = 0; i < count; ++i)
@@ -89,19 +88,19 @@ void Unknown_14046a110_Type::Unknown_14046a110()
         Unknown_14046a110_Spline* found = data[i];
         if (found)
         {
-            spline = found;
-            Unknown_140467850(curves, (uint8*)found + 0x558);
-            length = Unknown_141300e80(curves);
-            ratio = length / divisor;
-            first = *spline->Unknown_1412fd2a0(&scratch.vec, 0, 1);
-            second = *spline->Unknown_1412ff480(&scratch.vec, 0, 1);
-            rotation = *spline->Unknown_1412fe670(&scratch.quat, 0.0f, 1);
-            ready = 1;
+            self->spline = found;
+            Unknown_140467850(self->curves, (uint8*)found + 0x558);
+            self->length = Unknown_141300e80(self->curves);
+            self->ratio = self->length / self->divisor;
+            self->first = *self->spline->Unknown_1412fd2a0(&scratch.vec, 0, 1);
+            self->second = *self->spline->Unknown_1412ff480(&scratch.vec, 0, 1);
+            self->rotation = *self->spline->Unknown_1412fe670(&scratch.quat, 0.0f, 1);
+            self->ready = 1;
             break;
         }
     }
-    if (ready == 1)
-        Unknown_140499390();
+    if (self->ready == 1)
+        self->Unknown_140499390();
     if (data)
         FMemoryFree(data);
 }

@@ -1,5 +1,5 @@
 // address: 0x140463f00
-// name: Unknown_140463f00
+// name: UAbsorbedSubstanceComp_Constructor
 // uses: Unknown_14073aa70 = 0x14073aa70
 // uses: Unknown_14126f590 = 0x14126f590
 // uses: VTable_141fa2d28 = 0x141fa2d28
@@ -39,7 +39,7 @@ static inline void AddFactors(void* self, uint8* slot, const wchar_t* label, voi
     *(int32*)(factors + 0xf4) = propertiesCount;
 }
 
-void* Unknown_140463f00(void* self)
+void* UAbsorbedSubstanceComp_Constructor(void* self)
 {
     uint8* p = (uint8*)self;
     void* first = Unknown_14073aa70(self);

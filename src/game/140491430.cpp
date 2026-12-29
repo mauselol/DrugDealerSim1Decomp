@@ -1,11 +1,11 @@
 // address: 0x140491430
-// name: Unknown_140491430
+// name: ACepSaveTester_Tick
 // uses: Unknown_1411954d0 = 0x1411954d0
 #include "core.h"
 
 void Unknown_1411954d0(void* actor, float deltaTime);
 
-void Unknown_140491430(void* self, float amount)
+void ACepSaveTester_Tick(void* self, float amount)
 {
     uint8* p = (uint8*)self;
     Unknown_1411954d0(self, amount);

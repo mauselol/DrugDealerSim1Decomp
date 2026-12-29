@@ -1,8 +1,9 @@
 // address: 0x14047b570
-// name: Unknown_14047b570
+// name: UEB_Perception_InitAsFactor
+// The native tables also use this implementation for UEB_Perception::InitAsValuesStorage.
 #include "core.h"
 
-void Unknown_14047b570(void* self)
+void UEB_Perception_InitAsFactor(void* self)
 {
     uint8* p = (uint8*)self;
     *(float*)(p + 0x120) = 1.0f;

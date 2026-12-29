@@ -1,5 +1,5 @@
 // address: 0x1404764d0
-// name: Unknown_1404764d0
+// name: ATS_Manager_GetConnectionStatesConst
 // attempt: 234 of 2075 bytes right, 302 of 501 instructions match
 // uses: TArrayWCharResizeGrow = 0x1402380b0
 // uses: StrihashDeprecated = 0x14023a210
@@ -194,7 +194,7 @@ static __forceinline void TranslateActorIndex(ATS_Manager& Manager, int32 actorI
         FindDataIndex(Manager, reinterpret_cast<FNameMap*>(Manager.EntrencesReverseIndex_raw)->FindChecked(actorIndex), Result);
 }
 
-void* Unknown_1404764d0(ATS_Manager* self, void* outPtr, int32 connectionIndex)
+void* ATS_Manager_GetConnectionStatesConst(ATS_Manager* self, void* outPtr, int32 connectionIndex)
 {
     auto* out = static_cast<FConnectionState*>(outPtr);
     out->ConnectionIndex = -1;

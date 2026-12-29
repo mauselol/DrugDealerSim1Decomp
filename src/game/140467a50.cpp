@@ -1,5 +1,5 @@
 // address: 0x140467a50
-// name: Unknown_140467a50
+// name: ABU_ManagerActor_DeletingDestructor
 // uses: FMemoryFree = 0x1404ec100
 // uses: Unknown_1402b1ce0 = 0x1402b1ce0
 // uses: sub_1404748d0 = 0x1404748d0
@@ -11,7 +11,6 @@ void Unknown_1402b1ce0(void* self);
 void sub_1404748d0(void* map, int32 slack);
 void FreeStringIntMap(void* map, int32 slack);
 
-// A deleting destructor of an unidentified class: two maps, some arrays.
 struct Unknown_140467a50_This
 {
     uint8 unknown_000[0x330];
@@ -46,7 +45,7 @@ static inline void Empty(int32*& data, int32& num)
         FMemoryFree(data);
 }
 
-Unknown_140467a50_This* Unknown_140467a50(Unknown_140467a50_This* self, int32 flags)
+Unknown_140467a50_This* ABU_ManagerActor_DeletingDestructor(Unknown_140467a50_This* self, int32 flags)
 {
     self->field_400.Num = 0;
     Release(self->field_400.Data);

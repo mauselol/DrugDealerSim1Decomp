@@ -1,10 +1,9 @@
 // address: 0x140467fd0
-// name: Unknown_140467fd0
+// name: AWeatherProfile_DeletingDestructor
 // uses: FMemoryFree = 0x1404ec100
 // uses: Unknown_1402b1ce0 = 0x1402b1ce0
 #include "core.h"
 
-// A deleting destructor of an unidentified class.
 struct Unknown_140467fd0_This
 {
     uint8 unknown_000[0x338];
@@ -32,7 +31,7 @@ struct Unknown_140467fd0_This
 void FMemoryFree(void* ptr);
 void Unknown_1402b1ce0(void* self);
 
-Unknown_140467fd0_This* Unknown_140467fd0(Unknown_140467fd0_This* self, int32 flags)
+Unknown_140467fd0_This* AWeatherProfile_DeletingDestructor(Unknown_140467fd0_This* self, int32 flags)
 {
     if (self->field_3f0)
         FMemoryFree(self->field_3f0);

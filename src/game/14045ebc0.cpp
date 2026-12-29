@@ -1,7 +1,5 @@
 // address: 0x14045ebc0
-// name: Unknown_14045ebc0
-// A constructor: base constructor 0x141174200, bit 2 of the byte at +0x34, pointer 0x141fa1968
-// at [this], then default values at +0x328..+0x33c. No name string, so the class is unknown.
+// name: AAstralProfile_Constructor
 // uses: Unknown_141174200 = 0x141174200
 // uses: VTable_141fa1968 = 0x141fa1968
 #include "core.h"
@@ -9,7 +7,7 @@
 void* Unknown_141174200(void* this_ptr);
 extern void* VTable_141fa1968[];
 
-void* Unknown_14045ebc0(void* this_ptr)
+void* AAstralProfile_Constructor(void* this_ptr)
 {
     Unknown_141174200(this_ptr);
     uint8* bytes = (uint8*)this_ptr;

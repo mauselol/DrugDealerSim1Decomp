@@ -1,5 +1,5 @@
 // address: 0x14045f160
-// name: Unknown_14045f160
+// name: AHumanoidActor_Constructor
 // attempt: 1902 of 1927 bytes right, 416 of 418 instructions match
 // uses: ResizeBitArray = 0x140245dd0
 // uses: ResizeSetElements = 0x140246e60
@@ -193,7 +193,7 @@ static __forceinline T* CreateSubobject(void* self, const wchar_t* label, void* 
 template <class T>
 static inline T& At(void* self, int32 offset) { return *(T*)((uint8*)self + offset); }
 
-void* Unknown_14045f160(void* self)
+void* AHumanoidActor_Constructor(void* self)
 {
     auto* actor = static_cast<AHumanoidActor*>(self);
     uint8* p = (uint8*)self;

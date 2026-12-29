@@ -1,6 +1,5 @@
 // address: 0x1404646b0
-// name: Unknown_1404646b0
-// A constructor of an unnamed class (vtables 0x141fa1f60 and 0x141fa2318), like Unknown_1404641e0.
+// name: UEB_BaseFactors_Constructor
 // uses: Unknown_14073aa70 = 0x14073aa70
 // uses: Unknown_14126f590 = 0x14126f590
 // uses: VTable_141fa1f60 = 0x141fa1f60
@@ -12,7 +11,7 @@ void Unknown_14126f590(void* self, void* arg);
 extern uint64 VTable_141fa1f60;
 extern uint64 VTable_141fa2318;
 
-void* Unknown_1404646b0(void* self)
+void* UEB_BaseFactors_Constructor(void* self)
 {
     uint8* p = (uint8*)self;
     void* first = Unknown_14073aa70(self);

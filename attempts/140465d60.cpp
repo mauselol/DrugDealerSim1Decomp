@@ -1,5 +1,5 @@
 // address: 0x140465d60
-// name: Unknown_140465d60
+// name: AHumanoidActor_Destructor
 // attempt: 340 of 398 bytes right, 79 of 95 instructions match
 // uses: ResizeSetElements = 0x140246e60
 // uses: ResizeBitArray = 0x140245dd0
@@ -114,7 +114,7 @@ static inline void FreeList(TArray<uint8>& list)
         FMemoryFree(list.Data);
 }
 
-void Unknown_140465d60(Unknown_140465d60_Object* self)
+void AHumanoidActor_Destructor(Unknown_140465d60_Object* self)
 {
     self->vtable = &VTable_141fa2348;
     ResetEffectSet(&self->set_360);

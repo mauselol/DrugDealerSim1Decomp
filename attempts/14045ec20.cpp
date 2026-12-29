@@ -1,5 +1,5 @@
 // address: 0x14045ec20
-// name: Unknown_14045ec20
+// name: ABU_ManagerActor_Constructor
 // attempt: 35 of 634 bytes right, 37 of 165 instructions match
 // A constructor: base constructor 0x141174200, then two maps and two arrays that are reset in the body.
 // uses: Unknown_141174200 = 0x141174200
@@ -118,7 +118,7 @@ struct FUnknown_14045ec20
     FMap map3c0;
 };
 
-void* Unknown_14045ec20(void* this_ptr)
+void* ABU_ManagerActor_Constructor(void* this_ptr)
 {
     Unknown_141174200(this_ptr);
     FUnknown_14045ec20* self = (FUnknown_14045ec20*)this_ptr;

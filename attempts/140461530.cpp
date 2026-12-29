@@ -1,5 +1,5 @@
 // address: 0x140461530
-// name: Unknown_140461530
+// name: ATS_Manager_Constructor
 // attempt: 284 of 2523 bytes right, 104 of 552 instructions match
 // uses: ResizeBitArray = 0x140245dd0
 // uses: ResizeSetElements = 0x140246e60
@@ -124,7 +124,7 @@ static __forceinline void ResetSimpleArray(void* arr)
     }
 }
 
-ATS_Manager* Unknown_140461530(ATS_Manager* self)
+ATS_Manager* ATS_Manager_Constructor(ATS_Manager* self)
 {
     Unknown_141174200(self);
     *reinterpret_cast<uint64**>(self) = &VTable_141fa7ab0;

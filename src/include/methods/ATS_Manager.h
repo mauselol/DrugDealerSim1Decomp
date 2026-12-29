@@ -35,7 +35,7 @@
     FTS_ConnectionWorkUpgrade& GetUpgradeDataReferenced(int32 upgradeIndex);
     int32 GetEntrenceInnerIndex(FString name);
     FString GetEntranceName(int32 entranceIndex);
-    void Unknown_140492880(float deltaTime);
+    void Tick(float deltaTime);
     void CreateUpgradesIndex();
     void RecalcTunnelsRates();
     int32 CreateNewConnection(int32 indexA, int32 indexB);

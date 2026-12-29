@@ -1,5 +1,5 @@
 // address: 0x140492a70
-// name: ATrainControllerCode::Unknown_140492a70
+// name: ATrainControllerCode::Tick
 // attempt: 150 of 1874 bytes right, 150 of 361 instructions match
 // uses: Unknown_1404990e0 = 0x1404990e0
 // uses: __imp_rand = 0x141ea38b0
@@ -67,7 +67,7 @@ static inline float LerpInline(float from, float to, float amount)
     return from + (to - from) * amount;
 }
 
-void ATrainControllerCode::Unknown_140492a70(float DeltaTime)
+void ATrainControllerCode::Tick(float DeltaTime)
 {
     long long startTime;
     Unknown_1404990e0(&startTime);

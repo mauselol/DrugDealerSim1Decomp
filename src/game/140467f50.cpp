@@ -1,10 +1,9 @@
 // address: 0x140467f50
-// name: Unknown_140467f50
+// name: ATrainControllerCode_DeletingDestructor
 // uses: FMemoryFree = 0x1404ec100
 // uses: Unknown_1402b1ce0 = 0x1402b1ce0
 #include "core.h"
 
-// Deleting destructor; no callers are known, so the class is not identified.
 struct Unknown_140467f50_This
 {
     uint8 unknown_000[0x5240];
@@ -20,7 +19,7 @@ struct Unknown_140467f50_This
 void FMemoryFree(void* ptr);
 void Unknown_1402b1ce0(void* self);
 
-Unknown_140467f50_This* Unknown_140467f50(Unknown_140467f50_This* self, int32 flags)
+Unknown_140467f50_This* ATrainControllerCode_DeletingDestructor(Unknown_140467f50_This* self, int32 flags)
 {
     if (self->field_5288)
         FMemoryFree(self->field_5288);

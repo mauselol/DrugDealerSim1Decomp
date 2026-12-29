@@ -1,6 +1,5 @@
 // address: 0x140468280
-// name: Unknown_140468280
-// A deleting destructor of an unknown class.
+// name: UHumanoidComponent_DeletingDestructor
 // uses: FMemoryFree = 0x1404ec100
 // uses: Unknown_140465cf0 = 0x140465cf0
 // uses: DestroyEffectSetElements = 0x140465c80
@@ -19,7 +18,7 @@ static inline void FreeData(uint8* array)
         FMemoryFree(*(void**)array);
 }
 
-void* Unknown_140468280(void* self, int32 flags)
+void* UHumanoidComponent_DeletingDestructor(void* self, int32 flags)
 {
     uint8* p = (uint8*)self;
     *(int32*)(p + 0x218) = 0;

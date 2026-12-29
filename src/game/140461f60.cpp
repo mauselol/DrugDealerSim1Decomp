@@ -1,5 +1,5 @@
 // address: 0x140461f60
-// name: Unknown_140461f60
+// name: ATimeProfile_Constructor
 // uses: Unknown_141174200 = 0x141174200
 // uses: VTable_141fa52b0 = 0x141fa52b0
 #include "core.h"
@@ -7,7 +7,7 @@
 void* Unknown_141174200(void* self);
 extern uint64 VTable_141fa52b0;
 
-void* Unknown_140461f60(void* self)
+void* ATimeProfile_Constructor(void* self)
 {
     uint8* p = (uint8*)self;
     Unknown_141174200(self);

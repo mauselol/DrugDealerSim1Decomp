@@ -1142,10 +1142,10 @@ class Symbols(unittest.TestCase):
     def test_another_return_type_in_several_callers(self):
         self.put(self.CTOR)
         for caller in ("14045de50", self.SUBSTANCE):
-            self.put(caller, ("AActiveSubstance* sub_14045e5d0(", "void sub_14045e5d0("))
+            self.put(caller, ("AActiveSubstance* AActiveSubstance_Constructor(", "void AActiveSubstance_Constructor("))
         out = self.refused(self.CTOR, self.SUBSTANCE, "14045de50")
-        self.assertIn("14045ddf0.cpp: 0x14045e5d0 is ?sub_14045e5d0@@YAPEAVAActiveSubstance@@PEAV1@@Z in 14045e5d0.cpp\n"
-                      "  but ?sub_14045e5d0@@YAXPEAVAActiveSubstance@@@Z here, at +a\n", out)
+        self.assertIn("14045ddf0.cpp: 0x14045e5d0 is ?AActiveSubstance_Constructor@@YAPEAVAActiveSubstance@@PEAV1@@Z in 14045e5d0.cpp\n"
+                      "  but ?AActiveSubstance_Constructor@@YAXPEAVAActiveSubstance@@@Z here, at +a\n", out)
         self.assertIn("2 caller/target pairs at 2 places", out)
 
     def test_pointer_instead_of_reference(self):
@@ -1169,13 +1169,13 @@ class Symbols(unittest.TestCase):
         self.assertIn("1 caller/target pairs at 11 places", out)
 
     def test_callers_are_checked_again_when_the_target_is_solved(self):
-        self.put(self.SUBSTANCE, ("AActiveSubstance* sub_14045e5d0(", "void sub_14045e5d0("))
+        self.put(self.SUBSTANCE, ("AActiveSubstance* AActiveSubstance_Constructor(", "void AActiveSubstance_Constructor("))
         self.assertEqual(self.verify()[0], 0)  # nothing to compare with yet
         self.put(self.CTOR)
         self.refused(self.CTOR, self.SUBSTANCE)
 
     def test_attempts_are_no_part_of_it(self):
-        wrong = ("AActiveSubstance* sub_14045e5d0(", "void sub_14045e5d0(")
+        wrong = ("AActiveSubstance* AActiveSubstance_Constructor(", "void AActiveSubstance_Constructor(")
         self.put(self.CTOR)
         self.put(self.SUBSTANCE, wrong, folder="attempts")
         self.assertEqual(self.verify()[0], 0)
@@ -1187,7 +1187,7 @@ class Symbols(unittest.TestCase):
 
     def test_a_file_that_fails_defines_nothing(self):
         self.put(self.CTOR, ("0.85f", "0.85f + self->pruityDebug"))
-        self.put(self.SUBSTANCE, ("AActiveSubstance* sub_14045e5d0(", "void sub_14045e5d0("))
+        self.put(self.SUBSTANCE, ("AActiveSubstance* AActiveSubstance_Constructor(", "void AActiveSubstance_Constructor("))
         out = io.StringIO()
         with redirect_stdout(out):
             self.assertEqual(dds.cmd_verify(mock.Mock(ci=True)), 1)
@@ -1199,7 +1199,7 @@ class Symbols(unittest.TestCase):
         funcs = dds.functions()
         r = dds.check_file(self.put(self.SUBSTANCE), funcs)
         self.assertEqual(r.symbol, ("?AAS_Alkaloid_Constructor@@YAPEAVAAS_Alkaloid@@PEAV1@@Z", 2))
-        self.assertIn((0xa, "?sub_14045e5d0@@YAPEAVAActiveSubstance@@PEAV1@@Z", 0x14045e5d0), r.refs)
+        self.assertIn((0xa, "?AActiveSubstance_Constructor@@YAPEAVAActiveSubstance@@PEAV1@@Z", 0x14045e5d0), r.refs)
         # A jump table and the /GS cookie are the compiler's own business; a text or constant is not external.
         r = dds.check_file(self.put(self.EFFECTS), funcs)
         self.assertEqual({t for _, _, t in r.refs}, {0x140466a60, 0x140467110, 0x140246e60, 0x140245dd0, 0x1404ec100})

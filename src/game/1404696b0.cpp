@@ -1,6 +1,5 @@
 // address: 0x1404696b0
-// name: Unknown_1404696b0
-// Looks like AHumanoidActor's BeginPlay: full health, then empties the substances and addiction data.
+// name: AHumanoidActor_BeginPlay
 // uses: Unknown_141178e40 = 0x141178e40
 // uses: FNameConstruct = 0x1405b4190
 // uses: NewObjectEmptyNameError = 0x140731190
@@ -98,7 +97,7 @@ static inline void EmptyMarks(TArray<FAddictionMark>& marks)
         TArrayAddictionMarkResizeTo(&marks, 0);
 }
 
-void Unknown_1404696b0(AHumanoidActor* actor)
+void AHumanoidActor_BeginPlay(AHumanoidActor* actor)
 {
     Unknown_141178e40(actor);
     if (!actor->tempCalcFactors)

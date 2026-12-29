@@ -1,9 +1,9 @@
 // address: 0x140478790
-// name: Unknown_140478790
-// The class cannot be told: the only caller is generated code, and many classes have 8 bytes at 0x330.
+// name: ASeasonProfile_getAirProfile
+// The native tables also use this implementation for ASubstancesAndEffects::GetHealthObject, AWorldTimeAndConditions::TimeProfile.
 #include "core.h"
 
-uint64 Unknown_140478790(void* obj)
+uint64 ASeasonProfile_getAirProfile(void* obj)
 {
     return *(uint64*)((uint8*)obj + 0x330);
 }
