@@ -1314,6 +1314,35 @@ class Quality(unittest.TestCase):
                 path.write_text(text, "utf-8")
             return [(f[0].rsplit("/", 1)[1], f[2], f[3]) for f in dds.quality_findings(src)]
 
+    def test_tricks_are_reported(self):
+        for code, kind in (("*(volatile int*)&a = 0;", "volatile"),
+                           ("const float* __restrict p = d;", "alias hint"),
+                           ("__declspec(noalias) void Grow(void* a);", "alias hint"),
+                           ("[&]() { x = 1; }();", "wrapped to stop reordering"),
+                           ("[&]\n    {\n        x = 1;\n    }();", "wrapped to stop reordering"),
+                           ("struct EffectsWrap { ASubstances* ptr; };", "struct around one pointer"),
+                           ("(void)index;", "does nothing"), ("x = x;", "does nothing"),
+                           ("self->Num = self->Num;", "does nothing"), ("do { } while (0);", "does nothing")):
+            self.assertIn(kind, [k for _, k, _ in self.found(a=code)], code)
+
+    def test_ordinary_code_is_not_a_trick(self):
+        code = ("// no volatile here, x = x; (void)x\n"
+                "struct FSetElementId { int32 Index; };\n"
+                "struct FPair { int* a; int* b; };\n"
+                "a.x = x;\n"
+                "this->Data = Data;\n"
+                "x = x + 1;\n"
+                "if (x == x) x = xs[0];\n"
+                "std::x = x;\n"
+                "Sort(list, [](int a, int b) { return a < b; });\n"
+                "auto less = [&]() { return a < b; };\n"
+                "int (*f)(void);\n"
+                "void Run(void);\n"
+                "do { ++i; } while (0 < i);\n"
+                "Log(L\"volatile x = x;\");\n")
+        kinds = {k for _, k, _ in self.found(a=code)}
+        self.assertFalse(kinds & {name for name, _ in dds.TRICKS}, kinds)
+
     def test_placeholders_offsets_and_puns(self):
         code = ("void Unknown_1404665a0(void* obj) {\n"
                 "    flag43c = loadFlag_0a8 + mark.unknown_18 + c->Field04;\n"
