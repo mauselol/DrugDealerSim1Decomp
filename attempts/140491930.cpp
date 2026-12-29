@@ -1,13 +1,13 @@
 // address: 0x140491930
 // name: ASubstancesAndEffects::Tick
-// attempt: 217 of 3912 bytes right, 259 of 1006 instructions match
+// attempt: 402 of 3912 bytes right, 277 of 1006 instructions match
 // uses: FindFirstSetBit = 0x14023f060
 // uses: Unknown_14045a650 = 0x14045a650
 // uses: Unknown_14045dca0 = 0x14045dca0
 // uses: DestroyEffectSetElements = 0x140465c80
 // uses: sub_140466a60 = 0x140466a60
 // uses: Unknown_140469300 = 0x140469300
-// uses: sub_14046b3e0 = 0x14046b3e0
+// uses: AHumanoidActor::CalcSubstanceFactors = 0x14046b3e0
 // uses: ATriggeredDrugEffect::CheckTrigger = 0x14046e7c0
 // uses: ASubstancesAndEffects::DoBasicEffectTick = 0x140474540
 // uses: ASubstancesAndEffects::GetTriggeredEffectsByIndex = 0x1404796d0
@@ -40,7 +40,6 @@ void sub_140466a60(FTriggeredEffectSet* to, const void* from);
 void Unknown_14045a650(FTriggeredEffectSet* set, int32* outId, ATriggeredDrugEffect** value, bool* alreadyInSet);
 void Unknown_140469300(FTriggeredEffectSet* set, void* outAlloc);
 void Unknown_14048a0a0(FTriggeredEffectSet* set, int32 index, int32 count);
-void sub_14046b3e0(AHumanoidActor* actor, float time);
 void FMemoryFree(void* ptr);
 void* FMemory_Realloc(void* ptr, uint64 size, uint32 alignment);
 
@@ -267,14 +266,12 @@ void ASubstancesAndEffects::Tick(float DeltaTime)
 
     if (HealthObject)
     {
-        float& hTimer = *reinterpret_cast<float*>(reinterpret_cast<uint8*>(HealthObject) + 0x480);
-        int32& hFrames = *reinterpret_cast<int32*>(reinterpret_cast<uint8*>(HealthObject) + 0x47c);
-        hTimer += DeltaTime;
-        ++hFrames;
-        if (hTimer > 0.5f)
+        HealthObject->unknown_480 += DeltaTime;
+        ++HealthObject->unknown_47c;
+        if (HealthObject->unknown_480 > 0.5f)
         {
-            sub_14046b3e0(HealthObject, hTimer);
-            hTimer = 0.0f;
+            HealthObject->CalcSubstanceFactors(HealthObject->unknown_480);
+            HealthObject->unknown_480 = 0.0f;
         }
     }
 
@@ -304,8 +301,8 @@ void ASubstancesAndEffects::Tick(float DeltaTime)
                 ATriggeredDrugEffect*& eff = static_cast<FTriggeredEffectElement*>(effects.Sparse.Elements.Data)[it.CurrentBitIndex].Effect;
                 if (!eff->rootHandler)
                     eff->rootHandler = this;
-                if (*reinterpret_cast<AHumanoidActor**>(reinterpret_cast<uint8*>(eff) + 0x4a8) != HealthObject)
-                    *reinterpret_cast<AHumanoidActor**>(reinterpret_cast<uint8*>(eff) + 0x4a8) = HealthObject;
+                if (eff->HealthObject != HealthObject)
+                    eff->HealthObject = HealthObject;
 
                 if (eff->continousEffect == true)
                 {
@@ -314,7 +311,7 @@ void ASubstancesAndEffects::Tick(float DeltaTime)
                         if (conc == 0.0f)
                         {
                             tempSubsBeingAbs = HealthObject->IsSubstanceBeingAbsorbed(i, now);
-                            if (!tempSubsBeingAbs || (eff->TimeToLive > 0.0f && eff->TimeToLive <= *reinterpret_cast<float*>(reinterpret_cast<uint8*>(eff) + 0x498)))
+                            if (!tempSubsBeingAbs || (eff->TimeToLive > 0.0f && eff->TimeToLive <= eff->InnerEffectTimer))
                                 eff->PureEffectEnd();
                         }
                         else if (!eff->CheckTrigger(HealthObject, now))
@@ -327,7 +324,7 @@ void ASubstancesAndEffects::Tick(float DeltaTime)
                         }
                     }
                     else if (!eff->isWorking && HealthObject->IsSubstanceBeingAbsorbed(i, now) == true &&
-                             !*reinterpret_cast<uint8*>(reinterpret_cast<uint8*>(eff) + 0x4a4))
+                             !eff->DrugSessionRun)
                     {
                         int32 id;
                         Unknown_14045a650(&toTrigger, &id, &eff, nullptr);
@@ -362,8 +359,8 @@ void ASubstancesAndEffects::Tick(float DeltaTime)
             ATriggeredDrugEffect* eff = static_cast<FTriggeredEffectElement*>(active.Sparse.Elements.Data)[it.CurrentBitIndex].Effect;
             if (!eff->rootHandler)
                 eff->rootHandler = this;
-            if (*reinterpret_cast<AHumanoidActor**>(reinterpret_cast<uint8*>(eff) + 0x4a8) != HealthObject)
-                *reinterpret_cast<AHumanoidActor**>(reinterpret_cast<uint8*>(eff) + 0x4a8) = HealthObject;
+            if (eff->HealthObject != HealthObject)
+                eff->HealthObject = HealthObject;
 
             bool triggered = eff->CheckTrigger(HealthObject, now);
             if (!eff->isWorking)
