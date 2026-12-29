@@ -1,5 +1,5 @@
 // address: 0x140461f10
-// name: Unknown_140461f10
+// name: ATS_TunnelEntrence_Constructor
 // uses: Unknown_141174200 = 0x141174200
 // uses: VTable_141fa1968 = 0x141fa1968
 #include "core.h"
@@ -7,7 +7,7 @@
 void* Unknown_141174200(void* self);
 extern void* VTable_141fa1968[];
 
-void* Unknown_140461f10(void* self)
+void* ATS_TunnelEntrence_Constructor(void* self)
 {
     uint8* p = (uint8*)self;
     Unknown_141174200(self);

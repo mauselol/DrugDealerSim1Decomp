@@ -1,5 +1,5 @@
 // address: 0x140468550
-// name: Unknown_140468550
+// name: UDdsSteamHelpersFunctionLibrary_ActivateSteamOverlayURL
 // attempt: 128 of 387 bytes right, 62 of 84 instructions match
 // Opens a web page in the Steam overlay; returns false without Steam. Takes over the string.
 // uses: __imp_SteamInternal_ContextInit = 0x142da49d0
@@ -93,7 +93,7 @@ static inline const wchar_t* Chars(const FString& text)
     }
 }
 
-bool Unknown_140468550(FString url)
+bool UDdsSteamHelpersFunctionLibrary_ActivateSteamOverlayURL(FString url)
 {
     if (SteamContext()->user)
     {

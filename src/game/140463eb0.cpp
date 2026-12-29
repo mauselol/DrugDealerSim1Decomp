@@ -1,12 +1,12 @@
 // address: 0x140463eb0
-// name: Unknown_140463eb0
+// name: UAbsorbedSubstance_Constructor
 // uses: Unknown_14072dc20 = 0x14072dc20
 // uses: VTable_141fa1730 = 0x141fa1730
 #include "core.h"
 
 void Unknown_14072dc20(void* this_ptr);
 extern void* VTable_141fa1730[];
-void* Unknown_140463eb0(void* this_ptr)
+void* UAbsorbedSubstance_Constructor(void* this_ptr)
 {
     Unknown_14072dc20(this_ptr);
     *(void**)this_ptr = VTable_141fa1730;

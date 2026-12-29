@@ -1,5 +1,5 @@
 // address: 0x140492980
-// name: ATimeProfile::Unknown_140492980
+// name: ATimeProfile::Tick
 // uses: Unknown_1411954d0 = 0x1411954d0
 // uses: ATimeProfile::NormalizeTime = 0x1404999d0
 // uses: Lerp = 0x140495e80
@@ -8,7 +8,7 @@
 void Unknown_1411954d0(void* actor, float deltaSeconds);
 float Lerp(float from, float to, float amount);
 
-void ATimeProfile::Unknown_140492980(float deltaSeconds)
+void ATimeProfile::Tick(float deltaSeconds)
 {
     Unknown_1411954d0(this, deltaSeconds);
     TransitionTimeAccumulator += deltaSeconds;

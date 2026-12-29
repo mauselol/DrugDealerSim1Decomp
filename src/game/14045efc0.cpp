@@ -1,5 +1,5 @@
 // address: 0x14045efc0
-// name: Unknown_14045efc0
+// name: ACepWeatherProfile_Constructor
 // uses: Unknown_141174200 = 0x141174200
 // uses: VTable_141fa5c90 = 0x141fa5c90
 #include "core.h"
@@ -7,8 +7,7 @@
 void* Unknown_141174200(void* self);
 extern uint64 VTable_141fa5c90;
 
-// Constructor of an unnamed class, so its fields are bare offsets.
-void* Unknown_14045efc0(void* self)
+void* ACepWeatherProfile_Constructor(void* self)
 {
     uint8* p = (uint8*)self;
     Unknown_141174200(self);

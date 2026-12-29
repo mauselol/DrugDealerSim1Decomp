@@ -1,5 +1,5 @@
 // address: 0x14045f8f0
-// name: Unknown_14045f8f0
+// name: ALockpickPuzzle_Constructor
 // attempt: 107 of 2255 bytes right, 374 of 517 instructions match
 // uses: TArrayFloatResizeGrow = 0x1402468e0
 // uses: Unknown_141174200 = 0x141174200
@@ -86,7 +86,7 @@ static __forceinline void AddFloat(TArray<float>& arr, float value)
     arr.Data[index] = value;
 }
 
-void* Unknown_14045f8f0(FActorLayout* a)
+void* ALockpickPuzzle_Constructor(FActorLayout* a)
 {
     a = (FActorLayout*)Unknown_141174200(a);
     a->tickFlags |= 2;

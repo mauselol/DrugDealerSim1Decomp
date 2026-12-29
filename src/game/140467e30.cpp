@@ -1,5 +1,5 @@
 // address: 0x140467e30
-// name: Unknown_140467e30
+// name: AShiroActor_DeletingDestructor
 // uses: FMemoryFree = 0x1404ec100
 // uses: Unknown_1402b1ce0 = 0x1402b1ce0
 #include "core.h"
@@ -12,7 +12,7 @@ struct Unknown_140467e30_This {
 extern void FMemoryFree(void*);
 extern void Unknown_1402b1ce0(void*);
 
-Unknown_140467e30_This* Unknown_140467e30(Unknown_140467e30_This* aThis, int32 aFlag)
+Unknown_140467e30_This* AShiroActor_DeletingDestructor(Unknown_140467e30_This* aThis, int32 aFlag)
 {
     void* ptr = aThis->field_330;
     if (ptr)

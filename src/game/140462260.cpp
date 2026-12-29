@@ -1,5 +1,5 @@
 // address: 0x140462260
-// name: Unknown_140462260
+// name: ATriggeredDrugEffect_Constructor
 // uses: ResizeBitArray = 0x140245dd0
 // uses: ResizeSetElements = 0x140246e60
 // uses: sub_140467110 = 0x140467110
@@ -135,7 +135,7 @@ template <class T>
 static inline T& At(void* self, int32 offset) { return *(T*)((uint8*)self + offset); }
 
 // The eleven derived constructors and all five trigger component slots identify the base.
-void* Unknown_140462260(void* obj)
+void* ATriggeredDrugEffect_Constructor(void* obj)
 {
     auto* effect = static_cast<ATriggeredDrugEffect*>(obj);
     Unknown_141174200(obj);

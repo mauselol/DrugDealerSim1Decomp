@@ -1,5 +1,5 @@
 // address: 0x140461fd0
-// name: Unknown_140461fd0
+// name: ATrainControllerCode_Constructor
 // uses: Unknown_141174200 = 0x141174200
 // uses: VTable_141fa8918 = 0x141fa8918
 // uses: VectorOne = 0x142dab220
@@ -34,7 +34,7 @@ static __forceinline void SetIdentity(FTransformRegisters* t)
 
 template <class T> static __forceinline T& At(void* self, int32 offset) { return *(T*)((uint8*)self + offset); }
 
-void* Unknown_140461fd0(void* self)
+void* ATrainControllerCode_Constructor(void* self)
 {
     Unknown_141174200(self);
     At<float>(self, 0x3a0) = 1200.0f;

@@ -1,5 +1,5 @@
 // address: 0x14047bb90
-// name: Unknown_14047bb90
+// name: USDB_BodyHealth_InitBucketAsFactors
 #include "core.h"
 
 // Only the parts written here are known: each object holds floats at 0x100.
@@ -25,7 +25,7 @@ static inline void Zero(float* values, int32 from, int32 to)
         values[i] = 0.0f;
 }
 
-void Unknown_14047bb90(Unknown_14047bb90_Owner* self)
+void USDB_BodyHealth_InitBucketAsFactors(Unknown_14047bb90_Owner* self)
 {
     Zero(self->first->values, 0, 8);
     Zero(self->second->values, 0, 6);

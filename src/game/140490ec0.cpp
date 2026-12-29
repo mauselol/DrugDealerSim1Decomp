@@ -1,11 +1,11 @@
 // address: 0x140490ec0
-// name: UEB_BodyHealth::Unknown_140490ec0
+// name: UEB_BodyHealth::StoreSelfData
 // uses: TArrayFloatResizeGrow = 0x1402468e0
 #include "types/UEB_BodyHealth.h"
 
 void TArrayFloatResizeGrow(void* arr, int32 prevNum);
 
-void UEB_BodyHealth::Unknown_140490ec0(TArray<float>* data, int32 start)
+void UEB_BodyHealth::StoreSelfData(TArray<float>* data, int32 start)
 {
     int32 num = data->Num;
     int32 needed = saveInnerPropertiesCount + start;

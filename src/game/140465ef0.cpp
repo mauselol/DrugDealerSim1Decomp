@@ -1,5 +1,5 @@
 // address: 0x140465ef0
-// name: Unknown_140465ef0
+// name: ASubstancesAndEffects_Destructor
 // uses: DestroyEffectSetElements = 0x140465c80
 // uses: FMemoryFree = 0x1404ec100
 // uses: Unknown_1402b1ce0 = 0x1402b1ce0
@@ -26,7 +26,7 @@ static inline void ClearEffectSet(EffectSet* set)
     DestroyEffectSetElements(set->Elements);
 }
 
-void Unknown_140465ef0(void* self)
+void ASubstancesAndEffects_Destructor(void* self)
 {
     uint8* raw = reinterpret_cast<uint8*>(self);
     ClearEffectSet(reinterpret_cast<EffectSet*>(raw + 0x7b8));

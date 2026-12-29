@@ -1,5 +1,5 @@
 // address: 0x1404660f0
-// name: Unknown_1404660f0
+// name: ATS_Manager_Destructor
 // uses: Unknown_1402b1ce0 = 0x1402b1ce0
 // uses: FMemoryFree = 0x1404ec100
 // uses: FreeUpgradeList = 0x1404659d0
@@ -36,7 +36,7 @@ static inline void ClearSet(EffectSet* set)
     DestroyEffectSetElements(set->Elements);
 }
 
-void Unknown_1404660f0(void* self)
+void ATS_Manager_Destructor(void* self)
 {
     uint8* raw = reinterpret_cast<uint8*>(self);
     if (*(void**)(raw + 0x620)) FMemoryFree(*(void**)(raw + 0x620));

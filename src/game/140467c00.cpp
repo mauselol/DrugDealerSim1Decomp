@@ -1,10 +1,9 @@
 // address: 0x140467c00
-// name: Unknown_140467c00
+// name: ACepWeatherProfile_DeletingDestructor
 // uses: FMemoryFree = 0x1404ec100
 // uses: Unknown_1402b1ce0 = 0x1402b1ce0
 #include "core.h"
 
-// A deleting destructor of an unidentified class: frees 12 buffers, runs the base destructor, then frees itself.
 struct Unknown_140467c00_This {
     uint8 unknown_000[0x338];
     void* field_338;
@@ -35,7 +34,7 @@ struct Unknown_140467c00_This {
 void FMemoryFree(void* ptr);
 void Unknown_1402b1ce0(void* ptr);
 
-Unknown_140467c00_This* Unknown_140467c00(Unknown_140467c00_This* self, int32 flags)
+Unknown_140467c00_This* ACepWeatherProfile_DeletingDestructor(Unknown_140467c00_This* self, int32 flags)
 {
     if (self->field_410)
         FMemoryFree(self->field_410);

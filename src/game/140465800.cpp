@@ -1,7 +1,5 @@
 // address: 0x140465800
-// name: Unknown_140465800
-// Sibling constructor of Unknown_1404641e0 (same base calls and vtables 0x141fa1f60 / 0x141fa2318), but
-// clears byte [this+0x3c] bit 1 instead of setting it.
+// name: UWorldPhysicsComponent_Constructor
 // uses: Unknown_14073aa70 = 0x14073aa70
 // uses: Unknown_14126f590 = 0x14126f590
 // uses: VTable_141fa1f60 = 0x141fa1f60
@@ -13,7 +11,7 @@ void Unknown_14126f590(void* self, void* arg);
 extern uint64 VTable_141fa1f60;
 extern uint64 VTable_141fa2318;
 
-void* Unknown_140465800(void* self)
+void* UWorldPhysicsComponent_Constructor(void* self)
 {
     uint8* p = (uint8*)self;
     void* first = Unknown_14073aa70(self);

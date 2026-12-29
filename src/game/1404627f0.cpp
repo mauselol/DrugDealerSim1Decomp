@@ -1,5 +1,5 @@
 // address: 0x1404627f0
-// name: Unknown_1404627f0
+// name: AWeatherProfile_Constructor
 // uses: Unknown_141174200 = 0x141174200
 // uses: VTable_141fa8f10 = 0x141fa8f10
 #include "core.h"
@@ -52,7 +52,7 @@ struct Unknown_1404627f0_Object
 void* Unknown_141174200(void* self);
 extern uint64 VTable_141fa8f10;
 
-Unknown_1404627f0_Object* Unknown_1404627f0(Unknown_1404627f0_Object* p)
+Unknown_1404627f0_Object* AWeatherProfile_Constructor(Unknown_1404627f0_Object* p)
 {
     Unknown_141174200(p);
     p->vtable = &VTable_141fa8f10;

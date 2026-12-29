@@ -1,5 +1,5 @@
 // address: 0x14047bf70
-// name: Unknown_14047bf70
+// name: USDB_BodyHealth_InitBucketAsMinClamp
 #include "core.h"
 
 static inline void Zero(uint8* p, int32 offset)
@@ -8,7 +8,7 @@ static inline void Zero(uint8* p, int32 offset)
     *(int32*)(p + offset + 4) = 0;
 }
 
-void Unknown_14047bf70(void* self)
+void USDB_BodyHealth_InitBucketAsMinClamp(void* self)
 {
     uint8** parts = (uint8**)((uint8*)self + 0x28);
     uint8* p = parts[0];

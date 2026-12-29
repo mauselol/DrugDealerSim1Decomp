@@ -1,5 +1,5 @@
 // address: 0x140492880
-// name: ATS_Manager::Unknown_140492880
+// name: ATS_Manager::Tick
 // attempt: 94 of 250 bytes right, 29 of 55 instructions match
 // uses: Unknown_1411954d0 = 0x1411954d0
 // uses: Unknown_140476270 = 0x140476270
@@ -19,7 +19,7 @@ static inline double DaysSince(double last, double now)
     return elapsed > 0.0 ? elapsed : 0.0;
 }
 
-void ATS_Manager::Unknown_140492880(float deltaTime)
+void ATS_Manager::Tick(float deltaTime)
 {
     Unknown_1411954d0(this);
     if (!InstanceReady)

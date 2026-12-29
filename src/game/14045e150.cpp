@@ -1,6 +1,6 @@
 // address: 0x14045e150
 // name: AAS_THC_Constructor
-// uses: sub_14045e5d0 = 0x14045e5d0
+// uses: AActiveSubstance_Constructor = 0x14045e5d0
 // uses: FNameConstruct = 0x1405b4190
 // uses: Unknown_141192150 = 0x141192150
 // uses: VTable_141fa1968 = 0x141fa1968
@@ -15,14 +15,14 @@
 
 // Class evidence: the stored substance name "THC".
 FName* FNameConstruct(FName*, const wchar_t*, int32);
-AActiveSubstance* sub_14045e5d0(AActiveSubstance* self);
+AActiveSubstance* AActiveSubstance_Constructor(AActiveSubstance* self);
 void Unknown_141192150(void* obj, uint8 flag);
 extern void* VTable_141fa1968[];
 
 AAS_THC* AAS_THC_Constructor(AAS_THC* aThis)
 {
     // The headers do not model inheritance: AAS_THC has exactly the fields of its Unreal parent.
-    sub_14045e5d0(reinterpret_cast<AActiveSubstance*>(aThis));
+    AActiveSubstance_Constructor(reinterpret_cast<AActiveSubstance*>(aThis));
     void* vtbl = VTable_141fa1968;
     aThis->innerIndex = 1;
     *(void**)aThis = vtbl;

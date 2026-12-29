@@ -1,5 +1,5 @@
 // address: 0x14047bc60
-// name: Unknown_14047bc60
+// name: USDB_BodyHealthComp_InitBucketAsFactors
 #include "types/USDB_BodyHealthComp.h"
 #include "types/UEB_BodyHealth.h"
 #include "types/UEB_Spirit.h"
@@ -8,7 +8,7 @@
 #include "types/UEB_Physical.h"
 
 // Class evidence: ASubstancesAndEffects::ClassInit passes its FactorDefaults.
-void Unknown_14047bc60(USDB_BodyHealthComp* self)
+void USDB_BodyHealthComp_InitBucketAsFactors(USDB_BodyHealthComp* self)
 {
     UEB_BodyHealth* health = self->MainBodyHealth;
     health->nervousSystem = 0.0f;

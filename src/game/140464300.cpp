@@ -1,5 +1,5 @@
 // address: 0x140464300
-// name: Unknown_140464300
+// name: UCepWeatherComponent_Constructor
 // uses: Unknown_14073aa70 = 0x14073aa70
 // uses: Unknown_14126f590 = 0x14126f590
 // uses: VTable_141fa48c0 = 0x141fa48c0
@@ -17,8 +17,7 @@ FName* FNameConstruct(FName* outName, const wchar_t* name, int32 findType);
 void* ConstructSubobject(void* outer, uint64 name, void* clsA, void* clsB, bool a, bool b, bool c);
 void* Unknown_1404a6910();
 
-// A constructor of a class that is not known, so the fields are bare offsets.
-void* Unknown_140464300(void* self)
+void* UCepWeatherComponent_Constructor(void* self)
 {
     uint8* p = (uint8*)self;
     void* first = Unknown_14073aa70(self);

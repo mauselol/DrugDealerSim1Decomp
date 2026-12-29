@@ -1,5 +1,5 @@
 // address: 0x140465270
-// name: Unknown_140465270
+// name: USDB_BodyHealth_Constructor
 // uses: Unknown_14072dc20 = 0x14072dc20
 // uses: VTable_141fa1730 = 0x141fa1730
 // uses: FNameConstruct = 0x1405b4190
@@ -51,7 +51,7 @@ static __forceinline void* CreateDefaultSubobject(void* outer, const wchar_t* na
     return StaticConstructObject_Internal(cls, outer, name, 0, 0, 0, false, 0, false);
 }
 
-Unknown_140465270Object* Unknown_140465270(Unknown_140465270Object* self)
+Unknown_140465270Object* USDB_BodyHealth_Constructor(Unknown_140465270Object* self)
 {
     Unknown_14072dc20(self);
     self->vtable = VTable_141fa1730;

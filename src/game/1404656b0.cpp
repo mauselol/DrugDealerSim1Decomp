@@ -1,5 +1,5 @@
 // address: 0x1404656b0
-// name: Unknown_1404656b0
+// name: UWTACFactorsComponent_Constructor
 // uses: Unknown_14073aa70 = 0x14073aa70
 // uses: Unknown_14126f590 = 0x14126f590
 // uses: VTable_141fa58a8 = 0x141fa58a8
@@ -13,7 +13,7 @@ extern uint64 VTable_141fa58a8;
 extern uint64 VTable_141fa5c60;
 void TArrayFloatResizeGrow(void* arr, int32 prevNum);
 
-void* Unknown_1404656b0(UWTACFactorsComponent* self)
+void* UWTACFactorsComponent_Constructor(UWTACFactorsComponent* self)
 {
     void* first = Unknown_14073aa70(self);
     Unknown_14126f590(self, first);

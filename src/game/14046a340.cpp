@@ -1,5 +1,5 @@
 // address: 0x14046a340
-// name: Unknown_14046a340
+// name: UAbsorbedSubstanceComp_BeginPlay
 // Runs Unknown_141273a20 on the object, then gives six referenced objects a pair of numbers each.
 // uses: Unknown_141273a20 = 0x141273a20
 #include "core.h"
@@ -25,7 +25,7 @@ static inline void Set(Unknown_14046a340_Item* item, int32 first, int32 second)
     item->unknown_f4 = second;
 }
 
-void Unknown_14046a340(Unknown_14046a340_Struct* obj)
+void UAbsorbedSubstanceComp_BeginPlay(Unknown_14046a340_Struct* obj)
 {
     Unknown_141273a20(obj);
     Set(obj->items[0], 1, 20);

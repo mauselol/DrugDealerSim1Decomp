@@ -1,12 +1,12 @@
 // address: 0x1404782e0
-// name: Unknown_1404782e0
+// name: ATS_Manager_GetEntrencesData
 // uses: sub_140466f80 = 0x140466f80
 #include "types/ATS_Manager.h"
 #include "types/FStringIntMap.h"
 
 FStringIntMap* sub_140466f80(FStringIntMap* to, const FStringIntMap* from);
 
-FStringIntMap* Unknown_1404782e0(ATS_Manager* aThis, FStringIntMap* out)
+FStringIntMap* ATS_Manager_GetEntrencesData(ATS_Manager* aThis, FStringIntMap* out)
 {
     // Keep the original ordered stores: otherwise MSVC moves FirstFreeIndex ahead of the array initialization.
     volatile FStringIntMap* vout = out;

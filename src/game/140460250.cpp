@@ -1,5 +1,5 @@
 // address: 0x140460250
-// name: Unknown_140460250
+// name: ASeasonProfile_Constructor
 // uses: Unknown_141174200 = 0x141174200
 // uses: VTable_141fa1968 = 0x141fa1968
 // uses: FNameConstruct = 0x1405b4190
@@ -15,7 +15,7 @@ void* UAirComponent_StaticClass();
 void* Unknown_1404a6910();
 void* ConstructSubobject(void* outer, uint64 name, void* clsA, void* clsB, bool a, bool b, bool c);
 
-void* Unknown_140460250(void* self)
+void* ASeasonProfile_Constructor(void* self)
 {
     uint8* p = (uint8*)self;
     Unknown_141174200(self);

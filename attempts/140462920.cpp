@@ -1,5 +1,5 @@
 // address: 0x140462920
-// name: Unknown_140462920
+// name: AWorldTimeAndConditions_Constructor
 // attempt: 179 of 3084 bytes right, 95 of 722 instructions match
 // uses: TArrayWCharResizeGrow = 0x1402380b0
 // uses: Unknown_1402399d0 = 0x1402399d0
@@ -148,7 +148,7 @@ static __forceinline void PushLogger(TArray<UDayConditionsLogger_UE*>& arr, UDay
     arr.Data[idx] = logger;
 }
 
-AWorldTimeAndConditions* Unknown_140462920(AWorldTimeAndConditions* self)
+AWorldTimeAndConditions* AWorldTimeAndConditions_Constructor(AWorldTimeAndConditions* self)
 {
     Unknown_141174200(self);
     *reinterpret_cast<uint64**>(self) = &VTable_141fa4ca8;

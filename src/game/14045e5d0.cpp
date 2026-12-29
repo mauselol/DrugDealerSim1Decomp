@@ -1,5 +1,5 @@
 // address: 0x14045e5d0
-// name: sub_14045e5d0
+// name: AActiveSubstance_Constructor
 // uses: Unknown_141174200 = 0x141174200
 // uses: VTable_141fa1968 = 0x141fa1968
 // uses: FNameConstruct = 0x1405b4190
@@ -35,7 +35,7 @@ static __forceinline void CreateImpact(AActiveSubstance* self, T*& field, const 
     }
 }
 
-AActiveSubstance* sub_14045e5d0(AActiveSubstance* self)
+AActiveSubstance* AActiveSubstance_Constructor(AActiveSubstance* self)
 {
     Unknown_141174200(self);
     ((uint8*)self)[0x34] &= 0xfd;

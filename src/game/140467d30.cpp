@@ -1,10 +1,9 @@
 // address: 0x140467d30
-// name: Unknown_140467d30
+// name: ALockpickPuzzle_DeletingDestructor
 // uses: FMemoryFree = 0x1404ec100
 // uses: Unknown_1402b1ce0 = 0x1402b1ce0
 #include "core.h"
 
-// A deleting destructor of an unidentified class: frees 12 buffers, runs the base destructor, then frees itself.
 struct Unknown_140467d30_This {
     uint8 unknown_000[0x370];
     void* field_370;
@@ -35,7 +34,7 @@ struct Unknown_140467d30_This {
 void FMemoryFree(void* ptr);
 void Unknown_1402b1ce0(void* ptr);
 
-Unknown_140467d30_This* Unknown_140467d30(Unknown_140467d30_This* self, int32 flags)
+Unknown_140467d30_This* ALockpickPuzzle_DeletingDestructor(Unknown_140467d30_This* self, int32 flags)
 {
     if (self->field_420)
         FMemoryFree(self->field_420);

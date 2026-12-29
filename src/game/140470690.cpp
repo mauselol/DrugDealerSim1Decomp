@@ -1,7 +1,7 @@
 // address: 0x140470690
 // name: ASubstancesAndEffects::ClassInit
-// uses: Unknown_14047bc60 = 0x14047bc60
-// uses: Unknown_14047c040Class::Unknown_14047c040 = 0x14047c040
+// uses: USDB_BodyHealthComp_InitBucketAsFactors = 0x14047bc60
+// uses: USDB_BodyHealthComp_InitBucketAsMinClamp = 0x14047c040
 // uses: USDB_BodyHealthComp::InitBucketAsMinClamp = 0x14047be50
 // uses: ASubstancesAndEffects::GetTriggeredEffectsByIndex = 0x1404796d0
 // uses: FindFirstSetBit = 0x14023f060
@@ -17,12 +17,10 @@
 void ResizeSetElements(void* elements, int32 prevNum);
 void ResizeBitArray(FAllocationBits* bits, int32 prevMax);
 void FMemoryFree(void* ptr);
-void Unknown_14047bc60(USDB_BodyHealthComp* self);
+void USDB_BodyHealthComp_InitBucketAsFactors(USDB_BodyHealthComp* self);
 
-struct Unknown_14047c040Class
-{
-    void Unknown_14047c040();
-};
+struct Unknown_14047c040Class;
+void USDB_BodyHealthComp_InitBucketAsMinClamp(Unknown_14047c040Class* self);
 void FindFirstSetBit(struct FSetBitIterator* it);
 
 static __forceinline void Init(FTriggeredEffectSet& set)
@@ -133,8 +131,8 @@ static inline int32 EffectCount(const FTriggeredEffectSet& set)
 
 void ASubstancesAndEffects::ClassInit()
 {
-    Unknown_14047bc60(FactorDefaults);
-    ((Unknown_14047c040Class*)MinValues)->Unknown_14047c040();
+    USDB_BodyHealthComp_InitBucketAsFactors(FactorDefaults);
+    USDB_BodyHealthComp_InitBucketAsMinClamp((Unknown_14047c040Class*)MinValues);
     MaxValues->InitBucketAsMinClamp();
     for (int32 i = 1; i <= MaxSubstances; ++i)
     {

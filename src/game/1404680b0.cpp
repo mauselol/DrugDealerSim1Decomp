@@ -1,5 +1,5 @@
 // address: 0x1404680b0
-// name: Unknown_1404680b0
+// name: AWorldTimeAndConditions_DeletingDestructor
 // uses: Unknown_1402b1ce0 = 0x1402b1ce0
 // uses: FMemoryFree = 0x1404ec100
 #include "core.h"
@@ -7,7 +7,7 @@
 void Unknown_1402b1ce0(void* self);
 void FMemoryFree(void* ptr);
 
-void* Unknown_1404680b0(uint8* self, uint32 flags)
+void* AWorldTimeAndConditions_DeletingDestructor(uint8* self, uint32 flags)
 {
     // The class is unknown, so these are bare offsets of its arrays.
     if (*(void**)(self + 0x4d8)) FMemoryFree(*(void**)(self + 0x4d8));

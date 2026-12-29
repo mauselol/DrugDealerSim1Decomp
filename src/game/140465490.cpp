@@ -1,5 +1,5 @@
 // address: 0x140465490
-// name: Unknown_140465490
+// name: USDB_BodyHealthComp_Constructor
 // uses: Unknown_14073aa70 = 0x14073aa70
 // uses: Unknown_14126f590 = 0x14126f590
 // uses: VTable_141fa1f60 = 0x141fa1f60
@@ -25,7 +25,7 @@ void* EB_BrainFuncs_StaticClass();
 void* EB_Physical_StaticClass();
 void* ConstructSubobject(void* outer, uint64 name, void* clsA, void* clsB, bool a, bool b, bool c);
 
-void* Unknown_140465490(void* self)
+void* USDB_BodyHealthComp_Constructor(void* self)
 {
     uint8* p = (uint8*)self;
     void* first = Unknown_14073aa70(self);
