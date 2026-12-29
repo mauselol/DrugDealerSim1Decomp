@@ -1,6 +1,6 @@
 // address: 0x140489920
 // name: Unknown_140489920
-// attempt: 385 of 652 bytes right, 168 of 193 instructions match
+// attempt: 425 of 652 bytes right, 171 of 193 instructions match
 // Rebuilds the hash of a set of 24 byte elements keyed by a pointer.
 // uses: FindFirstSetBit = 0x14023f060
 // uses: ResizeInlineHash = 0x1402466c0
@@ -49,11 +49,14 @@ void FindFirstSetBit(FSetBitIterator* it);
 void ResizeInlineHash(FHashAllocator* hash, int32 previousNum, int32 newNum, uint64 size);
 void* FMemory_Realloc(void* ptr, uint64 size, uint32 alignment);
 
-static inline int32* GetAllocation(FHashAllocator* hash)
+template <class T> static __forceinline T* IfAThenAElseB(T* A, T* B)
 {
-    uint64 inlineMask;
-    inlineMask = 0ull - (hash->Secondary == nullptr);
-    return (int32*)((uint64)hash->Secondary | (inlineMask & (uint64)&hash->Inline));
+    return reinterpret_cast<T*>(reinterpret_cast<int64>(A) | (-(int64)!A & reinterpret_cast<int64>(B)));
+}
+
+static __forceinline int32* GetAllocation(FHashAllocator* hash)
+{
+    return IfAThenAElseB<int32>(hash->Secondary, &hash->Inline);
 }
 
 static inline int32& Bucket(FSet* set, int32 i)
@@ -129,7 +132,7 @@ static __forceinline uint32 HashCombine(uint32 a, uint32 c)
     return c;
 }
 
-static inline uint32 PointerHash(const void* const& key)
+static inline uint32 PointerHash(const void* key)
 {
     return HashCombine((uint32)((uint64)key >> 4), 0);
 }
@@ -157,8 +160,8 @@ void Unknown_140489920(FSet* set)
         it.Set = set;
         while (it.Bits.CurrentBitIndex < it.Bits.Array->NumBits)
         {
-            uint32 id = it.Bits.CurrentBitIndex;
-            HashElement(set, id, it.Set->Elements.Elements.Data[id]);
+            int64 id = it.Bits.CurrentBitIndex;
+            HashElement(set, (int32)id, it.Set->Elements.Elements.Data[id]);
             it.Bits.UnvisitedBitMask &= ~it.Bits.Mask;
             FindFirstSetBit(&it.Bits);
         }
