@@ -50,3 +50,4 @@
     int32 AddNewEntrence(class ATS_TunnelEntrence* const& entranceActor);
     void PrepareDataForSave();
     void BeginPlay();
+    bool ValidateIndex();
