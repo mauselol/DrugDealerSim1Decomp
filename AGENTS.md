@@ -164,6 +164,31 @@ mean the code is good. Several of these rules are adapted from *decomp-code-rule
 [Game-Decompilation-Skill-For-Claude](https://github.com/lemiur/Game-Decompilation-Skill-For-Claude)
 ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), rewritten and shortened for this project.
 
+## What counts as a trick
+
+One test: **is the line there for the program, or only for the compiler?** If removing or simplifying it leaves the
+program doing exactly the same and no programmer would miss it, it is a trick. A `MATCH` does not excuse it.
+
+| Not allowed | What to do instead |
+|---|---|
+| `volatile`, `__restrict`, `__declspec(noalias)` or `restrict` added to move, keep or remove an instruction | Find the real type or inline helper |
+| A struct around one value, or locals grouped into a struct to shape the stack | Declare the values as plain locals |
+| A lambda, block or one-off helper wrapped around a line to stop it being reordered (`[&]() { x = y; }();`) | Write the line plainly |
+| A copy or second name of a value (`key = index;`, `int32*& x = y;`) that only changes registers | Use the value itself |
+| Unused or dummy variables, `(void)x`, `x = x`, empty blocks, `do { } while (0)` | Delete them |
+| Integer widths or casts chosen only for the machine code | Use the type the data really has |
+| Raw buffers or `alignas` storage to place an object by hand | Declare the real object or type |
+| Guessed field or function names | Keep `unknown_` / `Unknown_<address>` |
+
+Allowed: real Unreal types and containers, `static inline` / `__forceinline` helpers that the game's code was clearly
+built from, `alignas` that the real type needs, and changing the order of statements when the result still reads as
+ordinary code.
+
+Some older files still break these rules. They are not an example to copy.
+
+**Not sure?** Do not submit it as solved. Save it as an attempt, or submit it and say exactly which line you doubt.
+An honest 99% is worth more than a match nobody can trust.
+
 ## What you may change
 
 | Path | Rule |
@@ -195,6 +220,9 @@ Follow *Submit* in `.agents/skills/solve/SKILL.md`. In short: `verify` shows 0 p
 `@users.noreply.github.com`, the work is on its own branch (a saved attempt goes in too), and the pull request goes to `main` of
 `mauselol/DrugDealerSim1Decomp` with the addresses in the title. Keep pull requests small, and do not merge your own.
 Fill in the checklist in `.github/pull_request_template.md` only with what you really checked.
+
+Before you submit a match, read your file line by line against *What counts as a trick*, and state in the pull request:
+every line you are unsure about, whether `tools/permute.py` was used, and which AI model wrote the code, if one did.
 
 GitHub's automatic check has no copy of the game: it compares code bytes, not constants, strings or call targets. It
 does compare the symbols between solved files, but goes by the addresses in the `// uses:` lines without proving them. A
