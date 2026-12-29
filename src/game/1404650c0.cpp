@@ -66,7 +66,8 @@ UNextSingleton* UNextSingleton_Constructor(UNextSingleton* self)
     self->loadPerformed = false;
     void*& cache = self->loadCachePtr;
     cache = nullptr;
-    *(void**)p = &VTable_141fa6c68;
+    // Keep the vtable store before the zero-field stores.
+    [&]() { *(void**)p = &VTable_141fa6c68; }();
     self->HelpersList.Data = 0;
     self->HelpersList.Num = 0;
     self->HelpersList.Max = 0;
