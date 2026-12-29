@@ -1,6 +1,6 @@
 // address: 0x14048a800
 // name: UNextSingleton::ResearchWorld
-// attempt: 92 of 2108 bytes right, 85 of 532 instructions match
+// attempt: 131 of 2108 bytes right, 204 of 532 instructions match
 // uses: Unknown_1402396a0 = 0x1402396a0
 // uses: InitActorState = 0x1402e0ad0
 // uses: AdvanceActor = 0x1402e14f0
@@ -71,13 +71,13 @@ struct FVectorValue
 {
     float X, Y, Z;
     __forceinline FVectorValue() {}
-    __forceinline operator const FVector&() const { return reinterpret_cast<const FVector&>(*this); }
+    __forceinline operator FVector() const { return FVector{X, Y, Z}; }
 };
 struct FRotatorValue
 {
     float Pitch, Yaw, Roll;
     __forceinline FRotatorValue() {}
-    __forceinline operator const FRotator&() const { return reinterpret_cast<const FRotator&>(*this); }
+    __forceinline operator FRotator() const { return FRotator{Pitch, Yaw, Roll}; }
 };
 struct SceneComponent
 {
@@ -107,7 +107,7 @@ void Unknown_141766e40(void*, uint64);
 void FMemoryFree(void*);
 void InitSpawnParameters(SpawnParameters*);
 FRotatorValue* QuatRotator(const __m128*, FRotatorValue*);
-Actor* SpawnActor(void*, ActorClass*, const FVector*, const FRotator*, const SpawnParameters&);
+Actor* SpawnActor(void*, ActorClass*, const FVector&, const FRotator&, const SpawnParameters&);
 
 static inline bool IsA(Actor* actor, ActorClass* type)
 {
@@ -118,8 +118,8 @@ static inline bool IsA(Actor* actor, ActorClass* type)
 
 static __forceinline bool ActiveLevel(Level* level)
 {
-    bool visible = (level->Visible & 16) || (level->Associating & 16);
     auto group = level->Group;
+    bool visible = (level->Visible & 16) || (level->Associating & 16);
     auto active = level->Owner ? ActiveCollection(level->Owner) : nullptr;
     bool current = !active || group == active;
     bool eligible = !group || group->Type == 2;
@@ -130,26 +130,49 @@ static __forceinline void Next(ActorIterator& it)
 {
     auto& state = it.State;
     UWorld* world = state.World;
-    for (int32 i = state.Index + 1; i < state.Actors.Num + state.Spawned.Num; ++i)
+    uint32 i = state.Index + 1;
+    if (i >= state.Actors.Num + state.Spawned.Num)
+    {
+        state.Current = nullptr;
+        state.End = true;
+        return;
+    }
+    for (;;)
     {
         Actor* actor = i < state.Actors.Num ? state.Actors.Data[i] : state.Spawned.Data[i - state.Actors.Num];
         ++state.Considered;
-        if (!actor) continue;
-        auto level = GetActorLevel(actor);
-        if (!level) continue;
-        if (it.Flags & 1)
+        if (actor)
         {
-            int32 index = actor->Index;
-            auto item = index < ObjectCount ? &ObjectChunks[index / 65536][index % 65536] : nullptr;
-            if ((item->Flags >> 29) & 1) continue;
+            auto level = GetActorLevel(actor);
+            if (level)
+            {
+                bool eligible = true;
+                if (it.Flags & 1)
+                {
+                    uint64 index = actor->Index;
+                    auto item = index < ObjectCount ? &ObjectChunks[index / 65536][index % 65536] : nullptr;
+                    uint32 flags = item->Flags;
+                    if ((flags >> 29) & 1) eligible = false;
+                }
+                if (eligible)
+                {
+                    if (((it.Flags >> 1) & 1) && !Unknown_1402396a0(actor))
+                        eligible = false;
+                }
+                if (eligible && ((it.Flags >> 2) & 1) && !ActiveLevel(level)) eligible = false;
+                if (eligible && LevelOuter(level) == world)
+                {
+                    if (GetActorLevel(actor) == ((WorldView*)world)->PersistentLevel || !IsA(actor, WorldSettingsClass()))
+                    {
+                        state.Index = i;
+                        state.Current = actor;
+                        return;
+                    }
+                }
+            }
         }
-        if (((it.Flags >> 1) & 1) && !Unknown_1402396a0(actor)) continue;
-        if (((it.Flags >> 2) & 1) && !ActiveLevel(level)) continue;
-        if (LevelOuter(level) != world) continue;
-        if (GetActorLevel(actor) != ((WorldView*)world)->PersistentLevel && IsA(actor, WorldSettingsClass())) continue;
-        state.Current = actor;
-        state.Index = i;
-        return;
+        ++i;
+        if (i >= state.Actors.Num + state.Spawned.Num) break;
     }
     state.Current = nullptr;
     state.End = true;
@@ -168,8 +191,8 @@ static inline void Release(ActorIterator& it)
 
 static __forceinline void AddActor(TArray<Actor*>& list, Actor* actor)
 {
-    int32 index = list.Num;
-    int32 newNum = index + 1;
+    uint32 index = list.Num;
+    int64 newNum = index + 1;
     list.Num = newNum;
     if (newNum > list.Max)
         Unknown_1402ff420(&list, index);
@@ -182,23 +205,26 @@ static inline FVectorValue Location(SceneComponent* root)
     auto v = _mm_loadu_ps(root->Translation);
     FVectorValue result;
     _mm_store_ss(&result.X, v);
-    _mm_store_ss(&result.Y, _mm_shuffle_ps(v, v, 0x55));
     _mm_store_ss(&result.Z, _mm_shuffle_ps(v, v, 0xaa));
+    _mm_store_ss(&result.Y, _mm_shuffle_ps(v, v, 0x55));
     return result;
 }
 
-static inline FRotatorValue Rotation(SceneComponent* root)
+static inline void Rotation(SceneComponent* root, FRotatorValue& rot)
 {
-    if (!root) return reinterpret_cast<const FRotatorValue&>(ZeroRotator);
+    if (!root)
+    {
+        rot = reinterpret_cast<const FRotatorValue&>(ZeroRotator);
+        return;
+    }
     auto q = _mm_loadu_ps(root->Rotation);
     auto cached = _mm_loadu_ps(root->CachedRotation);
     if (_mm_movemask_ps(_mm_cmpneq_ps(cached, q)))
     {
         _mm_storeu_ps(root->CachedRotation, q);
-        FRotatorValue rot;
         root->CachedRotator = *QuatRotator(&q, &rot);
     }
-    return root->CachedRotator;
+    rot = root->CachedRotator;
 }
 
 void UNextSingleton::ResearchWorld()
@@ -255,7 +281,7 @@ void UNextSingleton::ResearchWorld()
         Release(it);
     }
 
-    if (saeActors.Num > 0)
+    if (0 < saeActors.Num)
     {
         Actor* actor = saeActors.Data[0];
         SAE = actor && IsA(actor, sub_1404a5940()) ? (ASubstancesAndEffects*)actor : nullptr;
@@ -268,10 +294,13 @@ void UNextSingleton::ResearchWorld()
         params.CollisionHandling = 1;
         SceneComponent* root = *(SceneComponent**)((uint8*)WTAC + 0x158);
         FVectorValue loc = Location(root);
-        FRotatorValue rot = Rotation(root);
-        Actor* actor = SpawnActor(loadData_0e0, sub_1404a5940(), &(const FVector&)loc, &(const FRotator&)rot, params);
-        SAE = actor && IsA(actor, sub_1404a5940()) ? (ASubstancesAndEffects*)actor : nullptr;
+        FVector location = loc;
         SAEOperational = true;
+        FRotatorValue rot;
+        Rotation(root, rot);
+        FRotator rotation = rot;
+        Actor* actor = SpawnActor(loadData_0e0, sub_1404a5940(), location, rotation, params);
+        SAE = actor && IsA(actor, sub_1404a5940()) ? (ASubstancesAndEffects*)actor : nullptr;
     }
 
     if (SAEOperational == true)
