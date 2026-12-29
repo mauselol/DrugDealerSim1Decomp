@@ -1,6 +1,5 @@
 // address: 0x14045f160
 // name: Unknown_14045f160
-// attempt: 1902 of 1927 bytes right, 416 of 418 instructions match
 // uses: ResizeBitArray = 0x140245dd0
 // uses: ResizeSetElements = 0x140246e60
 // uses: sub_140467110 = 0x140467110
@@ -30,7 +29,7 @@ extern uint64 VTable_141fa2348;
 FName* FNameConstruct(FName* outName, const wchar_t* name, int32 findType);
 void* ConstructSubobject(void* outer, uint64 name, void* clsA, void* clsB, bool a, bool b, bool c);
 void* AbsorbedSubstanceComp_StaticClass();
-void* Unknown_14049b490();
+void Unknown_14049b490();
 void* EB_BodyHealth_StaticClass();
 void* EB_Spirit_StaticClass();
 void* EB_Perception_StaticClass();
@@ -78,11 +77,16 @@ static inline void InitStorageFirst(FSparseElements& set)
     flags.MaxBits = 0;
 }
 
+static inline void InitStorageIndices(FSparseElements& set)
+{
+    set.FirstFreeIndex = -1;
+    set.NumFreeIndices = 0;
+}
+
 static inline void InitStorage(FSparseElements& set)
 {
     InitStorageFirst(set);
-    set.FirstFreeIndex = -1;
-    set.NumFreeIndices = 0;
+    InitStorageIndices(set);
 }
 
 static inline void InitSet(FSetLayout& set)
@@ -209,7 +213,9 @@ void* Unknown_14045f160(void* self)
     actor->brainFuncs = nullptr;
     actor->physcials = nullptr;
     FSetLayout& substances = *reinterpret_cast<FSetLayout*>(actor->inBodySubstances_raw);
-    InitSet(substances);
+    InitStorage(substances.Sparse);
+    At<void*>(&substances.allocator.heapData, 0) = nullptr;
+    At<int32>(&substances.HashSize, 0) = 0;
     actor->AddictionData = nullptr;
     actor->ToleranceData = nullptr;
     InitEmptyArray(actor->SaveSpace0);
@@ -217,10 +223,13 @@ void* Unknown_14045f160(void* self)
     InitEmptyArray(actor->SaveSpace2);
     InitEmptyArray(actor->SaveSpace3);
     InitEmptyArray(actor->SaveSpace4);
-    actor->InBodySubsCount = 0;
-    actor->checkValue = 0;
     FSetLayout& concentrations = *reinterpret_cast<FSetLayout*>(actor->curConcetrations_raw);
-    InitSet(concentrations);
+    InitStorageFirst(concentrations.Sparse);
+    // InBodySubsCount and checkValue are adjacent zeros: one qword store in the game.
+    At<uint64>(&actor->InBodySubsCount, 0) = 0;
+    InitStorageIndices(concentrations.Sparse);
+    At<void*>(&concentrations.allocator.heapData, 0) = nullptr;
+    At<int32>(&concentrations.HashSize, 0) = 0;
 
     p[0x34] |= 2;
     actor->tempCalcFactors = nullptr;
@@ -306,8 +315,9 @@ void* Unknown_14045f160(void* self)
 
     ResetSet16(substances);
 
-    actor->AddictionData = (UAddictionComp*)CreateSubobject<void>(self, L"AddictionDataProvider", Unknown_14049b490);
-    actor->ToleranceData = (UAddictionComp*)CreateSubobject<void>(self, L"ToleranceDataProvider", Unknown_14049b490);
+    // 140499b70.cpp declares Unknown_14049b490 as void; its class-pointer return is still used here.
+    actor->AddictionData = (UAddictionComp*)CreateSubobject<void>(self, L"AddictionDataProvider", (void* (*)())Unknown_14049b490);
+    actor->ToleranceData = (UAddictionComp*)CreateSubobject<void>(self, L"ToleranceDataProvider", (void* (*)())Unknown_14049b490);
     auto* tempCalc = CreateSubobject<UAbsorbedSubstanceComp>(self, L"tempCalcFactors", AbsorbedSubstanceComp_StaticClass);
     actor->tempCalcFactors = tempCalc;
     tempCalc->InitFactorHandler();
