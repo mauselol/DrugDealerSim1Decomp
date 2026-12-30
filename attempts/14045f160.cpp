@@ -1,6 +1,6 @@
 // address: 0x14045f160
 // name: AHumanoidActor_Constructor
-// attempt: 1902 of 1927 bytes right, 416 of 418 instructions match
+// attempt: 1909 of 1927 bytes right, 417 of 418 instructions match
 // uses: ResizeBitArray = 0x140245dd0
 // uses: ResizeSetElements = 0x140246e60
 // uses: sub_140467110 = 0x140467110
@@ -26,11 +26,11 @@
 #include "types/UEB_Physical.h"
 
 void* Unknown_141174200(void* self);
-extern uint64 VTable_141fa2348;
+extern char VTable_141fa2348;
 FName* FNameConstruct(FName* outName, const wchar_t* name, int32 findType);
 void* ConstructSubobject(void* outer, uint64 name, void* clsA, void* clsB, bool a, bool b, bool c);
 void* AbsorbedSubstanceComp_StaticClass();
-void* Unknown_14049b490();
+void Unknown_14049b490();
 void* EB_BodyHealth_StaticClass();
 void* EB_Spirit_StaticClass();
 void* EB_Perception_StaticClass();
@@ -41,32 +41,28 @@ FSparseElements& sub_140467110(FSparseElements& to, FSparseElements& from);
 void ResizeSetElements(void* elements, int32 prevNum);
 void ResizeBitArray(FAllocationBits* bits, int32 prevMax);
 
-struct FSetAllocator
-{
-    uint64 inlineValue;
-    void* heapData;
-};
-
 struct FSetLayout
 {
     FSparseElements Sparse;
-    FSetAllocator allocator;
+    FSetHashBuckets Hash;
     int32 HashSize;
-    int32 hashPad;
 };
 
-static inline void MoveAllocator(FSetAllocator& to, FSetAllocator& from)
+static inline void MoveHash(FSetLayout& to, FSetLayout& from)
 {
-    void* data = from.heapData;
+    int32* data = from.Hash.Secondary;
+    auto& hash = to.Hash;
     if (!data)
-        *(int32*)&to.inlineValue = (int32)from.inlineValue;
-    if (to.heapData)
-        FMemoryFree(to.heapData);
-    to.heapData = data;
-    from.heapData = nullptr;
+        hash.Inline = from.Hash.Inline;
+    int32* oldData = to.Hash.Secondary;
+    if (oldData)
+        FMemoryFree(oldData);
+    hash.Secondary = data;
+    from.Hash.Secondary = nullptr;
+    to.HashSize = from.HashSize;
 }
 
-static inline void InitStorageFirst(FSparseElements& set)
+static inline void InitStorage(FSparseElements& set)
 {
     auto& elements = set.Elements;
     elements.Data = nullptr;
@@ -78,29 +74,30 @@ static inline void InitStorageFirst(FSparseElements& set)
     flags.MaxBits = 0;
 }
 
-static inline void InitStorage(FSparseElements& set)
+static inline void InitIndices(FSetLayout& set)
 {
-    InitStorageFirst(set);
-    set.FirstFreeIndex = -1;
-    set.NumFreeIndices = 0;
+    auto& sparse = set.Sparse;
+    sparse.FirstFreeIndex = -1;
+    sparse.NumFreeIndices = 0;
+    set.Hash.Secondary = nullptr;
+    set.HashSize = 0;
 }
 
 static inline void InitSet(FSetLayout& set)
 {
     InitStorage(set.Sparse);
-    set.allocator.heapData = nullptr;
-    set.HashSize = 0;
+    InitIndices(set);
 }
 
 static __forceinline void ResetSet16(FSetLayout& set)
 {
+    // NOTE: the game copies the unused inline bucket without first zeroing it.
     FSetLayout empty;
     InitSet(empty);
     if (&set != &empty)
     {
         sub_140467110(set.Sparse, empty.Sparse);
-        MoveAllocator(set.allocator, empty.allocator);
-        set.HashSize = empty.HashSize;
+        MoveHash(set, empty);
     }
     empty.HashSize = 0;
     auto& sparse = empty.Sparse;
@@ -123,21 +120,12 @@ static __forceinline void ResetSet16(FSetLayout& set)
 
 static __forceinline void ResetSet24(FSetLayout& set)
 {
-    FSetLayout empty;
-    empty.allocator.inlineValue = 0;
-    empty.HashSize = 0;
-    empty.hashPad = 0;
-    int32* inlineBits = (int32*)empty.Sparse.Flags.InlineData;
-    inlineBits[0] = 0;
-    inlineBits[1] = 0;
-    inlineBits[2] = 0;
-    inlineBits[3] = 0;
+    FSetLayout empty{};
     InitSet(empty);
     if (&set != &empty)
     {
         sub_140467110(set.Sparse, empty.Sparse);
-        MoveAllocator(set.allocator, empty.allocator);
-        set.HashSize = empty.HashSize;
+        MoveHash(set, empty);
     }
     empty.HashSize = 0;
     auto& sparse = empty.Sparse;
@@ -190,9 +178,6 @@ static __forceinline T* CreateSubobject(void* self, const wchar_t* label, void* 
     return (T*)ConstructSubobject(self, name, cls, cls, true, false, false);
 }
 
-template <class T>
-static inline T& At(void* self, int32 offset) { return *(T*)((uint8*)self + offset); }
-
 void* AHumanoidActor_Constructor(void* self)
 {
     auto* actor = static_cast<AHumanoidActor*>(self);
@@ -210,26 +195,31 @@ void* AHumanoidActor_Constructor(void* self)
     actor->physcials = nullptr;
     FSetLayout& substances = *reinterpret_cast<FSetLayout*>(actor->inBodySubstances_raw);
     InitSet(substances);
-    actor->AddictionData = nullptr;
-    actor->ToleranceData = nullptr;
+    auto& addiction = actor->AddictionData;
+    auto& tolerance = actor->ToleranceData;
+    addiction = nullptr;
+    tolerance = nullptr;
     InitEmptyArray(actor->SaveSpace0);
     InitEmptyArray(actor->SaveSpace1);
     InitEmptyArray(actor->SaveSpace2);
     InitEmptyArray(actor->SaveSpace3);
     InitEmptyArray(actor->SaveSpace4);
+    FSetLayout& concentrations = *reinterpret_cast<FSetLayout*>(actor->curConcetrations_raw);
     actor->InBodySubsCount = 0;
     actor->checkValue = 0;
-    FSetLayout& concentrations = *reinterpret_cast<FSetLayout*>(actor->curConcetrations_raw);
     InitSet(concentrations);
 
     p[0x34] |= 2;
-    actor->tempCalcFactors = nullptr;
+    auto& tempCalc = actor->tempCalcFactors;
+    tempCalc = nullptr;
     actor->SAEptr = nullptr;
-    // The types of the private fields after SAEptr are still unknown.
-    *(uint64*)(p + 0x478) = 0;
-    *(uint64*)(p + 0x480) = 0;
-    At<uint8>(self, 0x498) = 0;
-    *(float*)(p + 0x488) = 1.0f;
+    // The private fields after SAEptr have no reflected names.
+    *(int32*)actor->unknown_478 = 0;
+    actor->unknown_47c = 0;
+    actor->unknown_480 = 0.0f;
+    actor->unknown_484 = 0;
+    actor->unknown_498[0] = 0;
+    *(float*)actor->unknown_488 = 1.0f;
     actor->NonCalcMinFrames = 10;
     actor->NonCalcMinTime = 0.5f;
     actor->SomeDebugInteger = 0;
@@ -306,10 +296,11 @@ void* AHumanoidActor_Constructor(void* self)
 
     ResetSet16(substances);
 
-    actor->AddictionData = (UAddictionComp*)CreateSubobject<void>(self, L"AddictionDataProvider", Unknown_14049b490);
-    actor->ToleranceData = (UAddictionComp*)CreateSubobject<void>(self, L"ToleranceDataProvider", Unknown_14049b490);
-    auto* tempCalc = CreateSubobject<UAbsorbedSubstanceComp>(self, L"tempCalcFactors", AbsorbedSubstanceComp_StaticClass);
-    actor->tempCalcFactors = tempCalc;
+    // The NoRegister wrapper declares this getter void, but both paths return the class pointer.
+    auto addictionClass = reinterpret_cast<void* (*)()>(Unknown_14049b490);
+    addiction = CreateSubobject<UAddictionComp>(self, L"AddictionDataProvider", addictionClass);
+    tolerance = CreateSubobject<UAddictionComp>(self, L"ToleranceDataProvider", addictionClass);
+    tempCalc = CreateSubobject<UAbsorbedSubstanceComp>(self, L"tempCalcFactors", AbsorbedSubstanceComp_StaticClass);
     tempCalc->InitFactorHandler();
 
     ResetSet24(concentrations);
