@@ -4,7 +4,9 @@
 
 class ALockpickPuzzle {
 public:
-    uint8 unknown_000[0x328];
+    uint8 unknown_000[0x34];
+    uint8 tickFlags;                                            // 0x034, PrimaryActorTick of AActor
+    uint8 unknown_035[0x2f3];
     int32 difficultyLevel;                                      // 0x328
     float BobbyPinStartAngle;                                   // 0x32c
     float ScrewDriverStartAngle;                                // 0x330
@@ -12,7 +14,8 @@ public:
     float baseShakeDamageFactor;                                // 0x338
     bool isTakingDamage;                                        // 0x33c
     bool hasReset;                                              // 0x33d
-    uint8 unknown_33e[0x6];
+    uint8 unknown_33e[0x2];
+    float unknown_340;                                          // 0x340
     float targetedBobbyPinAngle;                                // 0x344
     float targetedScrewDriverAngle;                             // 0x348
     float bobbyPinAngle;                                        // 0x34c
@@ -21,7 +24,7 @@ public:
     float bobbyPinHealth;                                       // 0x358
     int32 unknown_35c;                                          // 0x35c
     int32 unknown_360;                                          // 0x360
-    uint8 unknown_364[0x4];
+    int32 unknown_364;                                          // 0x364
     bool boobyPinBroke;                                         // 0x368
     bool isUnlocked;                                            // 0x369
     bool flag36a;                                               // 0x36a
@@ -48,7 +51,8 @@ public:
     bool flag43f;                                               // 0x43f
     bool flag440;                                               // 0x440
     bool flag441;                                               // 0x441
-    uint8 unknown_442[0x2];                                     // 0x442
+    bool unknown_442;                                           // 0x442
+    uint8 unknown_443;
     int32 unknown_444;                                          // 0x444
     float shakeTimer;                                           // 0x448
     float shakeDuration;                                        // 0x44c
@@ -66,13 +70,22 @@ public:
     bool flag47c;                                               // 0x47c
     uint8 unknown_47d[0x3];
     int32 extraReleaseCount;                                    // 0x480
-    uint8 unknown_484[0xc];
+    int32 unknown_484;                                          // 0x484
+    int32 unknown_488;                                          // 0x488
+    int32 unknown_48c;                                          // 0x48c
     float resistanceAngle;
     uint8 unknown_494[4];
 
 #include "methods/ALockpickPuzzle.h"
 };
 
+static_assert(offsetof(ALockpickPuzzle, tickFlags) == 0x34, "layout");
+static_assert(offsetof(ALockpickPuzzle, unknown_340) == 0x340, "layout");
+static_assert(offsetof(ALockpickPuzzle, unknown_364) == 0x364, "layout");
+static_assert(offsetof(ALockpickPuzzle, unknown_442) == 0x442, "layout");
+static_assert(offsetof(ALockpickPuzzle, unknown_484) == 0x484, "layout");
+static_assert(offsetof(ALockpickPuzzle, unknown_488) == 0x488, "layout");
+static_assert(offsetof(ALockpickPuzzle, unknown_48c) == 0x48c, "layout");
 static_assert(offsetof(ALockpickPuzzle, difficultyLevel) == 0x328, "layout");
 static_assert(offsetof(ALockpickPuzzle, BobbyPinStartAngle) == 0x32c, "layout");
 static_assert(offsetof(ALockpickPuzzle, ScrewDriverStartAngle) == 0x330, "layout");
@@ -127,7 +140,6 @@ static_assert(offsetof(ALockpickPuzzle, unknown_35c) == 0x35c, "layout");
 static_assert(offsetof(ALockpickPuzzle, unknown_360) == 0x360, "layout");
 static_assert(offsetof(ALockpickPuzzle, flag441) == 0x441, "layout");
 static_assert(offsetof(ALockpickPuzzle, unknown_444) == 0x444, "layout");
-static_assert(offsetof(ALockpickPuzzle, unknown_458) == 0x458, "layout");
 static_assert(offsetof(ALockpickPuzzle, unknown_45c) == 0x45c, "layout");
 static_assert(offsetof(ALockpickPuzzle, unknown_478) == 0x478, "layout");
 static_assert(offsetof(ALockpickPuzzle, flag47c) == 0x47c, "layout");
