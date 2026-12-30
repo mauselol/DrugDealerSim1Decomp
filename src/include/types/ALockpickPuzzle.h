@@ -140,6 +140,7 @@ static_assert(offsetof(ALockpickPuzzle, unknown_35c) == 0x35c, "layout");
 static_assert(offsetof(ALockpickPuzzle, unknown_360) == 0x360, "layout");
 static_assert(offsetof(ALockpickPuzzle, flag441) == 0x441, "layout");
 static_assert(offsetof(ALockpickPuzzle, unknown_444) == 0x444, "layout");
+static_assert(offsetof(ALockpickPuzzle, unknown_458) == 0x458, "layout");
 static_assert(offsetof(ALockpickPuzzle, unknown_45c) == 0x45c, "layout");
 static_assert(offsetof(ALockpickPuzzle, unknown_478) == 0x478, "layout");
 static_assert(offsetof(ALockpickPuzzle, flag47c) == 0x47c, "layout");
