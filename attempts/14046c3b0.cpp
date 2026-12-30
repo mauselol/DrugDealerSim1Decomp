@@ -1,6 +1,6 @@
 // address: 0x14046c3b0
 // name: sub_14046c3b0
-// attempt: 735 of 1893 bytes right, 337 of 506 instructions match
+// attempt: 728 of 1893 bytes right, 353 of 506 instructions match
 // uses: FindFirstSetBit = 0x14023f060
 // uses: ResizeBitArray = 0x140245dd0
 // uses: ResizeSetElements = 0x140246e60
@@ -197,8 +197,8 @@ static __forceinline void RemoveByKey(FTriggeredEffectSet& set, UAbsorbedSubstan
     int32* secondary = set.Hash.Secondary;
     int64 mask = (int64)set.HashSize - 1;
     int32 h = (int32)HashCombine((uint32)((uint64)key >> 4), 0);
-    uint64 inlineMask = 0ull - (secondary == nullptr);
-    int32* buckets = (int32*)((uint64)secondary | (inlineMask & (uint64)&set.Hash.Inline));
+    uint64 hashData = (uint64)secondary;
+    int32* buckets = (int32*)(hashData | (-(int64)!hashData & (uint64)&set.Hash.Inline));
     int32 id = buckets[h & mask];
     FSubstanceElement* data = (FSubstanceElement*)set.Sparse.Elements.Data;
     while (id != -1)
@@ -282,7 +282,7 @@ void sub_14046c3b0(void* self, float value)
             UAbsorbedSubstance*& item = ((FSubstanceElement*)it.Set->Sparse.Elements.Data)[it.Bits.CurrentBitIndex].Ptr;
             if (item->stillEffective == true)
             {
-                if (((item->calcRateDecomposition + item->calcRateAbsorption + item->calcRateExcretion) * (1.0f / 24.0f) + item->takenTime) > now)
+                if (((item->calcRateDecomposition + item->calcRateAbsorption + item->calcRateExcretion) / 24.0f + item->takenTime) > now)
                     item->stillEffective = false;
             }
             else

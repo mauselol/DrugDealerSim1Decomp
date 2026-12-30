@@ -1,6 +1,6 @@
 // address: 0x1404848c0
 // name: ABU_UpgradeLineActor::ProcessForLevel
-// attempt: 156 of 1850 bytes right, 256 of 510 instructions match
+// attempt: 222 of 1850 bytes right, 285 of 510 instructions match
 // uses: FindFirstSetBit = 0x14023f060
 // uses: UStaticMeshComponent_StaticClass = 0x1418a2a40
 // uses: AActor_GetComponentByClass = 0x141184790
@@ -13,17 +13,9 @@ void FindFirstSetBit(FSetBitIterator* it);
 void* UStaticMeshComponent_StaticClass();
 void* AActor_GetComponentByClass(void* actor, void* componentClass);
 
-template <typename T>
-struct TSetView
+struct FSetView
 {
-    struct FElement
-    {
-        T Value;
-        int32 HashNextId;
-        int32 HashIndex;
-    };
-
-    TArray<FElement> Elements;
+    TArray<void*> Elements;
     FAllocationBits AllocationFlags;
     int32 FirstFreeIndex;
     int32 NumFreeIndices;
@@ -31,10 +23,9 @@ struct TSetView
     int32 HashSize;
 };
 
-template <typename T>
-struct TSetIterator
+struct FSetIterator
 {
-    const TSetView<T>* Set;
+    const FSetView* Set;
     FSetBitIterator Bits;
 };
 
@@ -44,7 +35,7 @@ static __forceinline const uint32* BitWords(const FAllocationBits& flags)
     return (const uint32*)((uint64)flags.SecondaryData | (inlineMask & (uint64)flags.InlineData));
 }
 
-static __forceinline void SeekSetBit(FSetBitIterator& it)
+static inline void SeekSetBit(FSetBitIterator& it)
 {
     const FAllocationBits& flags = *it.Array;
     const uint32* words = BitWords(flags);
@@ -60,11 +51,10 @@ static __forceinline void SeekSetBit(FSetBitIterator& it)
             it.CurrentBitIndex = num;
             return;
         }
-        remaining = words[it.WordIndex];
         it.UnvisitedBitMask = ~0u;
+        remaining = words[it.WordIndex];
     }
-    uint32 rest = remaining & (remaining - 1);
-    it.Mask = rest ^ remaining;
+    it.Mask = remaining & (0u - remaining);
     unsigned long bit;
     int32 leading = _BitScanReverse(&bit, it.Mask) ? 31 - bit : 32;
     it.CurrentBitIndex = it.BaseBitIndex + 31 - leading;
@@ -86,31 +76,55 @@ static __forceinline FSetBitIterator MakeBitIterator(const FAllocationBits& flag
     return it;
 }
 
-template <typename T>
-static __forceinline TSetIterator<T> MakeSetIterator(const TSetView<T>& set, int32 start)
+static __forceinline FSetIterator MakeIterator(const FSetView& set, int32 start)
 {
-    TSetIterator<T> it;
-    FSetBitIterator bits = MakeBitIterator(set.AllocationFlags, start);
+    FSetIterator it;
+    it.Bits = MakeBitIterator(set.AllocationFlags, start);
     it.Set = &set;
-    it.Bits = bits;
     return it;
 }
 
-template <typename T>
-static inline bool NotEqual(const TSetIterator<T>& a, const TSetIterator<T>& b)
+static __forceinline bool NotEqual(const FSetIterator& a, const FSetIterator& b)
 {
     return !(a.Bits.CurrentBitIndex == b.Bits.CurrentBitIndex && a.Bits.Array == b.Bits.Array && a.Set == b.Set);
 }
 
-static __forceinline bool IsA(void* object, void* targetClass)
+struct FClassBaseChain
 {
-    uint8* objClass = *reinterpret_cast<uint8**>(reinterpret_cast<uint8*>(object) + 0x10);
-    uint8* targetBase = reinterpret_cast<uint8*>(targetClass) + 0x88;
-    int32 targetDepth = *reinterpret_cast<int32*>(targetBase + 8);
-    if (targetDepth > *reinterpret_cast<int32*>(objClass + 0x90))
-        return false;
-    uint8** bases = *reinterpret_cast<uint8***>(objClass + 0x88);
-    return bases[targetDepth] == targetBase;
+    FClassBaseChain** Bases;
+    int32 Depth;
+};
+
+// The class test compares addresses of this base part, without a null check.
+struct FClassFields
+{
+    uint8 unknown_000[0x88];
+};
+
+class UClass : public FClassFields, public FClassBaseChain
+{
+};
+
+struct UObject
+{
+    void* VTable;
+    int32 ObjectFlags;
+    int32 TableIndex;
+    UClass* Class;
+};
+
+static inline bool HasBase(const FClassBaseChain& own, const FClassBaseChain& wanted)
+{
+    return wanted.Depth <= own.Depth && own.Bases[wanted.Depth] == &wanted;
+}
+
+static inline bool IsA(const UObject* object, const UClass* type)
+{
+    const UClass* ownClass = object->Class;
+    // Unreal's own IsA states here that both classes exist, so that no null checks are made for the base part.
+    __assume(type);
+    __assume(ownClass);
+    return HasBase(*ownClass, *type);
 }
 
 static __forceinline void SetActorHiddenInGame(void* actor, bool bNewHidden)
@@ -134,18 +148,18 @@ void ABU_UpgradeLineActor::ProcessForLevel(int32 procLevel)
 
     for (const FBU_ObjectsToDetailsBridge& setting : UpgradesSettings)
     {
-        const auto& meshes = *reinterpret_cast<const TSetView<class AStaticMeshActor*>*>(setting.TargetStaticMeshes_raw);
-        const auto& detailsSet = *reinterpret_cast<const TSetView<ABU_UpgradeDetails*>*>(setting.UpgradeDetails_raw);
+        const FSetView& meshes = *reinterpret_cast<const FSetView*>(setting.TargetStaticMeshes_raw);
         if (meshes.Elements.Num - meshes.NumFreeIndices < 1)
             continue;
+        const FSetView& detailsSet = *reinterpret_cast<const FSetView*>(setting.UpgradeDetails_raw);
         if (detailsSet.Elements.Num - detailsSet.NumFreeIndices < 1)
             continue;
 
-        auto dit = MakeSetIterator(detailsSet, 0);
-        auto dend = MakeSetIterator(detailsSet, detailsSet.AllocationFlags.NumBits);
+        FSetIterator dit = MakeIterator(detailsSet, 0);
+        FSetIterator dend = MakeIterator(detailsSet, detailsSet.AllocationFlags.NumBits);
         for (; NotEqual(dit, dend); dit.Bits.UnvisitedBitMask &= ~dit.Bits.Mask, FindFirstSetBit(&dit.Bits))
         {
-            ABU_UpgradeDetails* details = dit.Set->Elements.Data[dit.Bits.CurrentBitIndex].Value;
+            ABU_UpgradeDetails* details = (ABU_UpgradeDetails*)dit.Set->Elements.Data[dit.Bits.CurrentBitIndex];
             if (details->ChangesSet.Num < 1)
                 continue;
 
@@ -156,11 +170,11 @@ void ABU_UpgradeLineActor::ProcessForLevel(int32 procLevel)
 
                 if (change.DoManipulateExistance == true)
                 {
-                    auto mit = MakeSetIterator(meshes, 0);
-                    auto mend = MakeSetIterator(meshes, meshes.AllocationFlags.NumBits);
+                    FSetIterator mit = MakeIterator(meshes, 0);
+                    FSetIterator mend = MakeIterator(meshes, meshes.AllocationFlags.NumBits);
                     for (; NotEqual(mit, mend); mit.Bits.UnvisitedBitMask &= ~mit.Bits.Mask, FindFirstSetBit(&mit.Bits))
                     {
-                        SetActorHiddenInGame(mit.Set->Elements.Data[mit.Bits.CurrentBitIndex].Value, !change.UpgradeExistanceTargetState);
+                        SetActorHiddenInGame(mit.Set->Elements.Data[mit.Bits.CurrentBitIndex], !change.UpgradeExistanceTargetState);
                     }
                 }
                 else if (change.MaterialForSet != nullptr)
@@ -168,14 +182,14 @@ void ABU_UpgradeLineActor::ProcessForLevel(int32 procLevel)
                     if (meshes.Elements.Num - meshes.NumFreeIndices < 1)
                         continue;
 
-                    auto mit = MakeSetIterator(meshes, 0);
-                    auto mend = MakeSetIterator(meshes, meshes.AllocationFlags.NumBits);
+                    FSetIterator mit = MakeIterator(meshes, 0);
+                    FSetIterator mend = MakeIterator(meshes, meshes.AllocationFlags.NumBits);
                     for (; NotEqual(mit, mend); mit.Bits.UnvisitedBitMask &= ~mit.Bits.Mask, FindFirstSetBit(&mit.Bits))
                     {
-                        auto& meshActor = mit.Set->Elements.Data[mit.Bits.CurrentBitIndex].Value;
+                        void* meshActor = mit.Set->Elements.Data[mit.Bits.CurrentBitIndex];
                         void* cls = UStaticMeshComponent_StaticClass();
                         void* comp = AActor_GetComponentByClass(meshActor, cls);
-                        if (comp && IsA(comp, UStaticMeshComponent_StaticClass()))
+                        if (comp && IsA((const UObject*)comp, (const UClass*)UStaticMeshComponent_StaticClass()))
                             SetMaterial(comp, change.MaterialSetIndex, change.MaterialForSet);
                     }
                 }
