@@ -62,6 +62,7 @@ The few functions already in `src/game` are there as examples, and the checker's
 | `src/include/methods/` | method declarations, added as people solve them |
 | `dds.py` | the tool |
 | `docs/AUDIT.md` | why the project was restarted |
+| `docs/roadmap.md` | optional ideas for later: DLSS, co-op, ray tracing |
 
 ## For maintainers
 
