@@ -1,6 +1,6 @@
 // address: 0x140488770
 // name: ATS_Manager::RegisterOnLoadTunnel
-// attempt: 206 of 1723 bytes right, 221 of 435 instructions match
+// attempt: 717 of 1723 bytes right, 266 of 435 instructions match
 // uses: StrihashDeprecated = 0x14023a210
 // uses: FStringResize = 0x140246870
 // uses: FCString_Stricmp = 0x1402e0990
@@ -27,6 +27,8 @@ public:
 struct FSetElementId
 {
     int32 Index;
+    __forceinline FSetElementId() {}
+    __forceinline FSetElementId(int32 i) : Index(i) {}
 };
 
 struct Unknown_PointerMap
@@ -90,11 +92,11 @@ struct TIndexMap
         if (Elements.Num - NumFreeIndices)
         {
             int32 h = HashKey(key);
-            for (auto id = Hash.GetAllocation()[h & (HashSize - 1)];
+            for (auto id = Hash.GetAllocation()[h & ((int64)HashSize - 1)];
                  id.Index != -1; id = Elements.Data[id.Index].HashNextId)
                 if (Equal(Elements.Data[id.Index].Pair.Key, key)) return id;
         }
-        return { -1 };
+        return FSetElementId(-1);
     }
 
     __forceinline bool Contains(const K& key) const
@@ -183,6 +185,11 @@ struct FEntranceData
     }
 };
 
+struct FScopedName : FString
+{
+    __forceinline ~FScopedName() { if (Text.Data) FMemoryFree(Text.Data); }
+};
+
 __forceinline int32 Append(TArray<FTS_EntrenceData>& list, const FEntranceData& data)
 {
     const auto location = data.EntrenaceLoc;
@@ -198,11 +205,6 @@ __forceinline int32 Append(TArray<FTS_EntrenceData>& list, const FEntranceData& 
     return i;
 }
 
-struct FActorName : FString
-{
-    __forceinline FActorName(FName name) { FNameToString(&name, this); }
-    __forceinline ~FActorName() { if (Text.Data) FMemoryFree(Text.Data); }
-};
 }
 
 void ATS_Manager::RegisterOnLoadTunnel(ATS_TunnelEntrence* const& entranceActor)
@@ -214,7 +216,8 @@ void ATS_Manager::RegisterOnLoadTunnel(ATS_TunnelEntrence* const& entranceActor)
         FSetElementId id;
         AddEntrancePointer(MapUserEntrences_raw, &id, &entranceActor, nullptr);
     }
-    FActorName name(entranceActor->namePrivate);
+    FScopedName name;
+    FNameToString(&entranceActor->namePrivate, &name);
     FEntranceData data;
     auto root = entranceActor->RootComponent;
     data.EntrenaceLoc = root ? Location(root) : reinterpret_cast<const FVectorValue&>(ZeroVector);
