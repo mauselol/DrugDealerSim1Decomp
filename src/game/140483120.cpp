@@ -1,6 +1,5 @@
 // address: 0x140483120
 // name: UHumanoidComponent::NoticeDrugTook
-// attempt: 1538 of 1548 bytes right, 330 of 331 instructions match
 // uses: FNameConstruct = 0x1405b4190
 // uses: NewObjectEmptyNameError = 0x140731190
 // uses: StaticConstructObject_Internal = 0x1407462c0
@@ -49,7 +48,7 @@ static __forceinline T* NewSub(void* outer, const wchar_t* nameStr, void* (*stat
 {
     FName tempName;
     FName name = *FNameConstruct(&tempName, nameStr, 1);
-    if (*(uint64*)&name == 0)
+    if (__builtin_bit_cast(uint64, name) == 0)
     {
         NewObjectEmptyNameError(
             outer, L"NewObject with empty name can't be used to create default subobjects (inside of UObject derived class "
@@ -57,24 +56,23 @@ static __forceinline T* NewSub(void* outer, const wchar_t* nameStr, void* (*stat
                    L"instead.");
     }
     void* cls = staticClass();
-    return (T*)StaticConstructObject_Internal(cls, outer, name, 0, 0, 0, false, 0, false);
+    return static_cast<T*>(StaticConstructObject_Internal(cls, outer, name, 0, 0, nullptr, false, nullptr, false));
 }
 
-static __forceinline void CopyBase(UAbsorbedSubstance* self, UEB_BaseFactors* source)
+static __forceinline void CopyBase(UAbsorbedSubstance* outer, UEB_BaseFactors*& target, UEB_BaseFactors* source)
 {
-    UEB_BaseFactors*& target = self->takenBase;
     if (!target)
-        target = NewSub<UEB_BaseFactors>(self, L"TempBaseFactors", EB_BaseFactors_StaticClass);
-    self->takenBase->Strength = source->Strength;
-    self->takenBase->purity = source->purity;
-    self->takenBase->Quality = source->Quality;
-    self->takenBase->addictiveness = source->addictiveness;
-    self->takenBase->toleranceFactor = source->toleranceFactor;
-    self->takenBase->effectsEffectivnessFactor = source->effectsEffectivnessFactor;
-    self->takenBase->rateAbsorption = source->rateAbsorption;
-    self->takenBase->rateDecomposition = source->rateDecomposition;
-    self->takenBase->rateExcretion = source->rateExcretion;
-    self->takenBase->junkieHunger = source->junkieHunger;
+        target = NewSub<UEB_BaseFactors>(outer, L"TempBaseFactors", EB_BaseFactors_StaticClass);
+    target->Strength = source->Strength;
+    target->purity = source->purity;
+    target->Quality = source->Quality;
+    target->addictiveness = source->addictiveness;
+    target->toleranceFactor = source->toleranceFactor;
+    target->effectsEffectivnessFactor = source->effectsEffectivnessFactor;
+    target->rateAbsorption = source->rateAbsorption;
+    target->rateDecomposition = source->rateDecomposition;
+    target->rateExcretion = source->rateExcretion;
+    target->junkieHunger = source->junkieHunger;
 }
 
 static __forceinline void CopyHealth(UAbsorbedSubstance* self, UEB_BodyHealth* source)
@@ -135,33 +133,33 @@ static __forceinline void CopyPerception(UAbsorbedSubstance* self, UEB_Perceptio
     CopyPerceptionFields(&self->takenPerception, source);
 }
 
-static __forceinline float CurrentDayTime()
+static __forceinline void InitializeDose(UAbsorbedSubstance* taken, AActiveSubstance* drug,
+                                        AActiveSubstance* factors, float mass, AWorldTimeAndConditions* worldTime)
 {
-    if (gNextSingleton->worldAssigned == true && gNextSingleton->WTAC && gNextSingleton->WTAC->timeProfileInstance)
-        return gNextSingleton->WTAC->timeProfileInstance->dayFloatResult();
-    return 0.0f;
-}
-
-static __forceinline void RecordSubstance(UHumanoidComponent* owner, UAbsorbedSubstance* element,
-                                          AActiveSubstance* drug, AActiveSubstance* factors, float mass)
-{
-    UAbsorbedSubstance* taken = element;
-    taken->takenTime = CurrentDayTime();
+    taken->takenTime = worldTime && worldTime->timeProfileInstance
+        ? worldTime->timeProfileInstance->dayFloatResult() : 0.0f;
     taken->drugPointer = drug;
     UEB_BaseFactors* base = factors->BaseFactors;
     taken->takenMass = mass;
-    CopyBase(taken, base);
+    CopyBase(taken, taken->takenBase, base);
     CopyHealth(taken, factors->BodyFastImpact);
     CopySpirit(taken, factors->SpiritFastImpact);
     CopyPerception(taken, factors->PerceptionFastImpact);
     CopyBrain(taken, factors->BrainFuncsFastImpact);
     CopyPhysical(taken, factors->PhysicalFastImpact);
+}
+
+static __forceinline void RecordSubstance(UHumanoidComponent* owner, UAbsorbedSubstance* taken,
+                                         AActiveSubstance* drug, AActiveSubstance* factors, float mass, bool worldAssigned)
+{
+    InitializeDose(taken, drug, factors, mass, worldAssigned ? gNextSingleton->WTAC : nullptr);
     int32 id;
-    AddAbsorbedSubstance((uint8*)owner + 0x120, &id, &element, nullptr); // unnamed set of taken substances
+    AddAbsorbedSubstance(owner->inBodySubstances_raw, &id, &taken, nullptr);
 }
 
 void UHumanoidComponent::NoticeDrugTook(AActiveSubstance* drug, AActiveSubstance* factors, float mass)
 {
     UAbsorbedSubstance* taken = NewSub<UAbsorbedSubstance>(this, L"DrugTaken", UAbsorbedSubstance_StaticClass);
-    RecordSubstance(this, taken, drug, factors, mass);
+    const bool worldAssigned = gNextSingleton->worldAssigned == true;
+    RecordSubstance(this, taken, drug, factors, mass, worldAssigned);
 }
