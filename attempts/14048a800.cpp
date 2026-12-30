@@ -1,6 +1,6 @@
 // address: 0x14048a800
 // name: UNextSingleton::ResearchWorld
-// attempt: 86 of 2108 bytes right, 246 of 532 instructions match
+// attempt: 102 of 2108 bytes right, 283 of 532 instructions match
 // uses: ??0FSearchState@@QEAA@PEAVUWorld@@U?$TSubclassOf@UAActor@@@@@Z = 0x1402e0ad0
 // uses: StepToNextActor = 0x1402e14f0
 // uses: Unknown_1402396a0 = 0x1402396a0
@@ -25,16 +25,6 @@
 #include "types/ASubstancesAndEffects.h"
 #include "types/AWorldTimeAndConditions.h"
 #include <intrin.h>
-// uses: FMemoryFree = 0x1404ec100
-// uses: GetLevelWorld = 0x1405b20f0
-// uses: GetActorLevel = 0x141187090
-// uses: GetActiveCollection = 0x14175d1a0
-// uses: Unknown_141766e40 = 0x141766e40
-// uses: GetWorldSettingsClass = 0x1418aeb10
-// uses: ObjectChunks = 0x142eee4a0
-// uses: ObjectCount = 0x142eee4b4
-#include "types/ANextSingletonWorldHelper.h"
-#include "types/UNextSingleton.h"
 
 struct FClassBaseChain
 {
@@ -42,7 +32,6 @@ struct FClassBaseChain
     int32 Depth;
 };
 
-// The class test compares addresses of this base part, without a null check.
 struct FClassFields
 {
     uint8 unknown_000[0x88];
@@ -52,7 +41,7 @@ class UClass : public FClassFields, public FClassBaseChain      // chain at 0x08
 {
 };
 
-struct UObject
+struct FUObjectBase
 {
     void* VTable;
     int32 ObjectFlags;
@@ -60,7 +49,7 @@ struct UObject
     UClass* Class;                                              // 0x010
 };
 
-struct AActor : UObject
+struct AActor : FUObjectBase
 {
 };
 
@@ -75,10 +64,10 @@ struct ULevel
     class UWorld* OwningWorld;                                  // 0x0c0
     uint8 unknown_0c8[0x134];
     uint8 unknown_1fc : 4;
-    uint8 IsVisible : 1;                                        // 0x1fc, bit 4; name is a guess
+    uint8 unknown_1fc_bit4 : 1;
     uint8 unknown_1fc_high : 3;
     uint8 unknown_1fd : 4;
-    uint8 IsBeingAdded : 1;                                     // 0x1fd, bit 4; name is a guess
+    uint8 unknown_1fd_bit4 : 1;
     uint8 unknown_1fd_high : 3;
     uint8 unknown_1fe[0x52];
     FLevelCollection* Collection;                               // 0x250
@@ -93,7 +82,7 @@ public:
 
 struct FObjectEntry
 {
-    UObject* Object;
+    FUObjectBase* Object;
     uint32 Flags;                                               // 0x08
     uint8 unknown_0c[0xc];
 };
@@ -114,7 +103,6 @@ struct FActorSearch;
 extern FObjectEntry** ObjectChunks;
 extern int32 ObjectCount;
 
-UClass* sub_1404a5d80();
 UClass* GetWorldSettingsClass();
 void StepToNextActor(FActorSearch* search);
 bool Unknown_1402396a0(const AActor* actor);
@@ -124,28 +112,35 @@ FLevelCollection* GetActiveCollection(const UWorld* world);
 void Unknown_141766e40(void* object, FDelegateHandle value);
 void FMemoryFree(void* memory);
 
-struct FActorList
-{
-    AActor** Data;
-    int32 Num;
-    int32 Max;
+void Unknown_1402ff420(void* arr, int32 prevNum);
 
-    __forceinline ~FActorList()
+struct FActorArray : TArray<AActor*>
+{
+    __forceinline FActorArray() : TArray<AActor*>{nullptr, 0, 0} {}
+    __forceinline ~FActorArray()
     {
         if (Data)
             FMemoryFree(Data);
     }
 };
 
+static inline void Add(FActorArray& actors, AActor* actor)
+{
+    const int32 index = actors.Num++;
+    if (actors.Num > actors.Max)
+        Unknown_1402ff420(&actors, index);
+    actors.Data[index] = actor;
+}
+
 struct FSearchState
 {
     UWorld* World;
-    FActorList Actors;                                          // 0x08
+    FActorArray Actors;                                         // 0x08
     int32 Index;                                                // 0x18
     bool AtEnd;                                                 // 0x1c
     int32 LookedAt;                                             // 0x20
     AActor* Current;                                            // 0x28
-    FActorList Spawned;                                         // 0x30
+    FActorArray Spawned;                                        // 0x30
     TSubclassOf<AActor> WantedClass;                            // 0x40
     FDelegateHandle SpawnHandle;                                // 0x48
 
@@ -156,7 +151,7 @@ struct FSearchState
 namespace {
 struct FOptionalState
 {
-    // Raw storage, because the state is only constructed by Fill; this object itself starts empty.
+    // TOptional owns the state only between Fill and Reset.
     alignas(FSearchState) uint8 Storage[sizeof(FSearchState)];
     bool IsSet;
 
@@ -185,7 +180,7 @@ struct FOptionalState
 }
 
 // The listed actors come first, then the ones spawned since.
-static inline AActor* ActorAt(const FActorList& actors, const FActorList& spawned, int32 index)
+static inline AActor* ActorAt(const FActorArray& actors, const FActorArray& spawned, int32 index)
 {
     AActor* result;
     if (index < actors.Num)
@@ -205,10 +200,10 @@ static inline bool HasBase(const FClassBaseChain& own, const FClassBaseChain& wa
     return wanted.Depth <= own.Depth && own.Bases[wanted.Depth] == &wanted;
 }
 
-static inline bool IsA(const UObject* object, const UClass* type)
+static inline bool IsA(const FUObjectBase* object, const UClass* type)
 {
     const UClass* ownClass = object->Class;
-    // Unreal's own IsA states here that both classes exist, so that no null checks are made for the base part.
+    // IsA requires both classes to exist, as in the other actor searches.
     __assume(type);
     __assume(ownClass);
     return HasBase(*ownClass, *type);
@@ -227,7 +222,7 @@ static inline FObjectEntry* FindObjectEntry(int32 index)
     return nullptr;
 }
 
-static inline bool IsMarked(const UObject* object)
+static inline bool IsMarked(const FUObjectBase* object)
 {
     // NOTE: the game reads the flags even when there is no entry for the index.
     return (FindObjectEntry(object->TableIndex)->Flags & (1 << 29)) != 0;
@@ -246,13 +241,13 @@ static inline bool LevelPasses(EActorSearchFlags flags, const ULevel* level)
 {
     if (HasFlag(flags, OnlyActiveLevels))
     {
-        const bool shown = level->IsVisible || level->IsBeingAdded;
+        const bool levelFlag = level->unknown_1fc_bit4 || level->unknown_1fd_bit4;
         const FLevelCollection* collection = level->Collection;
         const FLevelCollection* active = level->OwningWorld ? GetActiveCollection(level->OwningWorld) : nullptr;
         const bool inActiveCollection = !active || collection == active;
         const bool inSharedCollection = !collection || collection->Type == 2;
         const bool inUse = inActiveCollection || inSharedCollection;
-        return shown && inUse;
+        return levelFlag && inUse;
     }
     return true;
 }
@@ -273,8 +268,8 @@ struct FActorSearchBase
 
     __forceinline void Advance()
     {
-        const FActorList& actors = State->Actors;
-        const FActorList& spawned = State->Spawned;
+        const FActorArray& actors = State->Actors;
+        const FActorArray& spawned = State->Spawned;
         const UWorld* world = State->World;
         for (int32 index = State->Index + 1; index < actors.Num + spawned.Num; ++index)
         {
@@ -305,11 +300,20 @@ struct FActorSearch : FActorSearchBase
     }
 };
 
+static __forceinline void CollectActors(UWorld* world, TSubclassOf<AActor> type, FActorArray& actors)
+{
+    FActorSearch search(world, type);
+    while (search)
+    {
+        Add(actors, *search);
+        search.Advance();
+    }
+}
+
 UClass* sub_1404b0730();
 UClass* sub_1404a5940();
-void Unknown_1402ff420(void* arr, int32 prevNum);
+
 extern FVector ZeroVector;
-extern FRotator ZeroRotator;
 
 struct FActorSpawnParameters
 {
@@ -332,43 +336,54 @@ struct FVectorValue
     __forceinline FVectorValue() {}
     __forceinline operator const FVector&() const { return reinterpret_cast<const FVector&>(*this); }
 };
+}
 
 struct FRotatorValue
 {
     float Pitch, Yaw, Roll;
     __forceinline FRotatorValue() {}
-    __forceinline operator const FRotator&() const { return reinterpret_cast<const FRotator&>(*this); }
 };
 
-struct FTransformValue
+extern FRotatorValue ZeroRotator;
+
+struct alignas(16) FQuat
 {
-    uint8 unknown_000[0x10];
-    FVectorValue Translation;
+    float X, Y, Z, W;
 };
 
-struct FSceneComponent
+struct FRotationConversionCache
 {
-    uint8 unknown_000[0x180];
-    float Rotation[4];                                          // 0x180
-    FTransformValue ComponentToWorld;                           // 0x190
-    uint8 unknown_1a0[0x20];
-    float CachedRotation[4];                                    // 0x1c0
+    FQuat CachedRotation;                                       // 0x1c0
     FRotatorValue CachedRotator;                                // 0x1d0
 };
+
+class USceneComponent
+{
+public:
+    uint8 unknown_000[0x180];
+    FQuat Rotation;                                             // 0x180
+    float Translation[4];                                      // 0x190
+    uint8 unknown_1a0[0x20];
+    FRotationConversionCache RotationCache;                     // 0x1c0
+};
+
+static_assert(offsetof(USceneComponent, Translation) == 0x190);
+static_assert(offsetof(USceneComponent, RotationCache) == 0x1c0);
+static_assert(offsetof(FRotationConversionCache, CachedRotator) == 0x10);
+
+FRotatorValue* QuatRotator(const FQuat* quat, FRotatorValue* result);
+FUObjectBase* SpawnActor(void* world, UClass* type, const FVector* location, const FRotator* rotation,
+                         const FActorSpawnParameters& params);
+
+template<class T>
+static inline T* CastObject(FUObjectBase* object, UClass* (*type)())
+{
+    return object && IsA(object, type()) ? (T*)object : nullptr;
 }
 
-FRotatorValue* QuatRotator(const __m128* quat, FRotatorValue* result);
-AActor* SpawnActor(void* world, UClass* type, const FVectorValue* location, const FRotatorValue* rotation,
-                   const FActorSpawnParameters& params);
-
-static inline AActor* CastObject(UObject* object, UClass* type)
+static __forceinline FVectorValue GetComponentLocation(const USceneComponent* root)
 {
-    return object && IsA(object, type) ? (AActor*)object : nullptr;
-}
-
-static __forceinline FVectorValue GetComponentLocation(const FSceneComponent* root)
-{
-    __m128 v = _mm_loadu_ps(&root->ComponentToWorld.Translation.X);
+    __m128 v = _mm_loadu_ps(root->Translation);
     FVectorValue location;
     _mm_store_ss(&location.X, v);
     _mm_store_ss(&location.Y, _mm_shuffle_ps(v, v, 0x55));
@@ -376,20 +391,37 @@ static __forceinline FVectorValue GetComponentLocation(const FSceneComponent* ro
     return location;
 }
 
-static __forceinline FRotatorValue GetComponentRotation(FSceneComponent* root, FRotatorValue& scratch)
+static __forceinline FRotatorValue QuatToRotator(FRotationConversionCache& cache, FQuat quat)
 {
-    if (root)
+    const __m128 cached = _mm_loadu_ps(&cache.CachedRotation.X);
+    if (_mm_movemask_ps(_mm_cmpneq_ps(cached, _mm_loadu_ps(&quat.X))))
     {
-        __m128 quat = _mm_loadu_ps(root->Rotation);
-        __m128 cached = _mm_loadu_ps(root->CachedRotation);
-        if (_mm_movemask_ps(_mm_cmpneq_ps(cached, quat)))
-        {
-            _mm_storeu_ps(root->CachedRotation, quat);
-            root->CachedRotator = *QuatRotator(&quat, &scratch);
-        }
-        return root->CachedRotator;
+        cache.CachedRotation = quat;
+        FRotatorValue result;
+        cache.CachedRotator = *QuatRotator(&quat, &result);
     }
-    return reinterpret_cast<const FRotatorValue&>(ZeroRotator);
+    return cache.CachedRotator;
+}
+
+static __forceinline FVectorValue GetActorLocation(const AWorldTimeAndConditions* actor)
+{
+    return actor->RootComponent ? GetComponentLocation(actor->RootComponent)
+                                : reinterpret_cast<const FVectorValue&>(ZeroVector);
+}
+
+static __forceinline FRotatorValue GetActorRotation(const AWorldTimeAndConditions* actor)
+{
+    auto root = actor->RootComponent;
+    return root ? QuatToRotator(root->RotationCache, root->Rotation) : ZeroRotator;
+}
+
+static __forceinline ASubstancesAndEffects* SpawnEffects(void* world, UClass* type, const FVector& location,
+                                                       const FRotatorValue& rotation, const FActorSpawnParameters& params)
+{
+    auto actor = SpawnActor(world, type, &location, reinterpret_cast<const FRotator*>(&rotation), params);
+    if (actor && HasBase(*actor->Class, *sub_1404a5940()))
+        return (ASubstancesAndEffects*)actor;
+    return nullptr;
 }
 
 void UNextSingleton::ResearchWorld()
@@ -402,68 +434,33 @@ void UNextSingleton::ResearchWorld()
         ++debVal;
         return;
     }
-    TArray<AActor*> wtacActors;
-    {
-        TSubclassOf<AActor> type = {sub_1404b0730()};
-        FActorSearch search((UWorld*)loadData_0e0, type);
-        while (search)
-        {
-            auto actor = *search;
-            int32 index = wtacActors.Num++;
-            if (wtacActors.Num > wtacActors.Max)
-                Unknown_1402ff420(&wtacActors, index);
-            wtacActors.Data[index] = actor;
-            search.Advance();
-        }
-    }
+    FActorArray wtacActors;
+    CollectActors(static_cast<UWorld*>(loadData_0e0), {sub_1404b0730()}, wtacActors);
 
     if (wtacActors.Num > 0)
     {
-        AActor* actor = CastObject(wtacActors.Data[0], sub_1404b0730());
-        WTAC = (AWorldTimeAndConditions*)actor;
+        WTAC = CastObject<AWorldTimeAndConditions>(wtacActors.Data[0], sub_1404b0730);
         hasWTAC = true;
     }
 
-    TArray<AActor*> saeActors;
-    {
-        TSubclassOf<AActor> type = {sub_1404a5940()};
-        FActorSearch search((UWorld*)loadData_0e0, type);
-        while (search)
-        {
-            auto actor = *search;
-            int32 index = saeActors.Num++;
-            if (saeActors.Num > saeActors.Max)
-                Unknown_1402ff420(&saeActors, index);
-            saeActors.Data[index] = actor;
-            search.Advance();
-        }
-    }
+    FActorArray saeActors;
+    CollectActors(static_cast<UWorld*>(loadData_0e0), {sub_1404a5940()}, saeActors);
 
     if (saeActors.Num > 0)
     {
-        SAE = (ASubstancesAndEffects*)CastObject(saeActors.Data[0], sub_1404a5940());
+        SAE = CastObject<ASubstancesAndEffects>(saeActors.Data[0], sub_1404a5940);
         SAEOperational = true;
     }
     else if (hasWTAC == true)
     {
         FActorSpawnParameters params;
         params.SpawnCollisionHandlingOverride = 1;
-        FSceneComponent* root = (FSceneComponent*)WTAC->RootComponent;
-        FVectorValue location = root ? GetComponentLocation(root) : reinterpret_cast<const FVectorValue&>(ZeroVector);
-        FVectorValue spawnLocation = location;
-        FRotatorValue rotScratch;
-        FRotatorValue rotation = GetComponentRotation(root, rotScratch);
-        FRotatorValue spawnRotation = rotation;
-        SAE = (ASubstancesAndEffects*)CastObject(SpawnActor(loadData_0e0, sub_1404a5940(), &spawnLocation, &spawnRotation, params),
-                                                sub_1404a5940());
+        FVectorValue location = GetActorLocation(WTAC);
+        FRotatorValue rotation = GetActorRotation(WTAC);
+        SAE = SpawnEffects(loadData_0e0, sub_1404a5940(), location, rotation, params);
         SAEOperational = true;
     }
 
     if (SAEOperational == true)
         SAE->MergeWithWorld((UWorld*&)loadData_0e0);
-
-    if (saeActors.Data)
-        FMemoryFree(saeActors.Data);
-    if (wtacActors.Data)
-        FMemoryFree(wtacActors.Data);
 }
