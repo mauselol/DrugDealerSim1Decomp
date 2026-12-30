@@ -1,6 +1,5 @@
 // address: 0x14047eec0
 // name: Unknown_14047eec0
-// attempt: 1196 of 1205 bytes right, 232 of 241 instructions match
 // Adds the source health values, scaled by the factor, onto the target.
 #include "core.h"
 #include "types/ASubstancesAndEffects.h"
@@ -8,22 +7,24 @@
 #include "types/UEB_BodyHealth.h"
 extern "C" float sqrtf(float x);
 
-static inline float MergeValue(float factorDefault, float current, float source, float minValue, float maxValue,
+static inline float Clamp(float value, float minValue, float maxValue)
+{
+    value = value > minValue ? value : minValue;
+    return value < maxValue ? value : maxValue;
+}
+
+static inline float MergeValue(float factorDefault, float current, float impact, float minValue, float maxValue,
     float factor, bool clamp)
 {
-    if (source == factorDefault)
+    if (impact == factorDefault)
         return current;
     if (factor > 1.0f)
         factor = sqrtf(sqrtf(factor));
-    float scaled = source * factor;
-    // NOTE: the game uses the default as the base when the two compare equal.
-    float value = (factorDefault == current ? factorDefault : current) + scaled;
+    // NOTE: the game treats unordered comparisons as equal here and in the early return.
+    impact = factorDefault != current ? current + impact * factor : factorDefault + impact * factor;
     if (clamp == true)
-    {
-        value = value > minValue ? value : minValue;
-        value = value < maxValue ? value : maxValue;
-    }
-    return value;
+        impact = Clamp(impact, minValue, maxValue);
+    return impact;
 }
 
 void Unknown_14047eec0(UEB_BodyHealth** target, UEB_BodyHealth* source, ASubstancesAndEffects* sae, float factor, bool clamp)
