@@ -1,6 +1,6 @@
 // address: 0x14047e8d0
 // name: Unknown_14047e8d0
-// attempt: 827 of 832 bytes right, 196 of 201 instructions match
+// attempt: 828 of 832 bytes right, 197 of 201 instructions match
 // uses: FNameToString = 0x1405cb260
 // uses: StrihashDeprecated = 0x14023a210
 // uses: FCString_Stricmp = 0x1402e0990
@@ -197,10 +197,8 @@ void Unknown_14047e8d0(FStaticMeshIndex* self, FUObjectBase* actor)
             FSetElementId added;
             MapEmplace(&self->Ids, &added, FStringIntPair{ &text, &id }, nullptr);
 
-            USceneComponent* root = actor->RootComponent;
-            FVectorValue location = root ? GetComponentLocation(root)
+            FVectorValue position = actor->RootComponent ? GetComponentLocation(actor->RootComponent)
                                          : reinterpret_cast<const FVectorValue&>(ZeroVector);
-            FVectorValue position = location;
             PushPosition(self->Positions, position);
 
             if (self->Split == 1)
