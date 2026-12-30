@@ -1,6 +1,6 @@
 // address: 0x14046d150
 // name: ATS_Manager::CalcNextIndexBasedOnIndex
-// attempt: 311 of 958 bytes right, 180 of 268 instructions match
+// attempt: 847 of 958 bytes right, 230 of 268 instructions match
 // uses: FindFirstSetBit = 0x14023f060
 // uses: FStringResize = 0x140246870
 // uses: Unknown_14045bbe0 = 0x14045bbe0
@@ -16,6 +16,10 @@ void FStringResize(TArray<wchar_t>*, int32, int32);
 void* FMemoryMove(void*, const void*, uint64);
 
 namespace {
+struct FEntranceEntry { FString Name; int32 Index; int32 Padding; int32 HashNextId, HashIndex; };
+struct FReverseEntry { int32 Key; FString Name; int32 HashNextId, HashIndex; };
+struct FReversePair { const int32* Key; const FString* Name; };
+
 struct FIndexElements
 {
     void* Data;
@@ -52,24 +56,23 @@ struct FSetElementId
     __forceinline bool IsValidId() const { return Index != -1; }
 };
 
-template<class Element>
 static __forceinline FSetElementId FindId(FIndexMap& map, int32 key)
 {
     if (map.Elements.Num != map.NumFreeIndices)
     {
-        Element* data = (Element*)map.Elements.Data;
-        for (FSetElementId id = map.Hash.GetAllocation()[key & (map.HashSize - 1)];
+        FReverseEntry* data = (FReverseEntry*)map.Elements.Data;
+        for (FSetElementId id = map.Hash.GetAllocation()[key & ((int64)map.HashSize - 1)];
              id.IsValidId(); id = data[id.Index].HashNextId)
-            if (data[id.Index].Key == key) return id;
+            if (data[id.Index].Key == key)
+                return id;
     }
-    return -1;
+    return FSetElementId(-1);
 }
 
-template<class Element>
-static __forceinline Element* Find(FIndexMap& map, int32 key)
+static __forceinline FReverseEntry* Find(FIndexMap& map, int32 key)
 {
-    FSetElementId id = FindId<Element>(map, key);
-    return id.IsValidId() ? (Element*)map.Elements.Data + id.Index : nullptr;
+    FSetElementId id = FindId(map, key);
+    return id.IsValidId() ? (FReverseEntry*)map.Elements.Data + id.Index : nullptr;
 }
 }
 
@@ -139,9 +142,6 @@ static inline FIndexIterator MakeIterator(const FIndexMap& set, const FSetBitIte
 }
 
 
-struct FEntranceEntry { FString Name; int32 Index; int32 Padding; int32 HashNextId, HashIndex; };
-struct FReverseEntry { int32 Key; FString Name; int32 HashNextId, HashIndex; };
-struct FReversePair { const int32* Key; const FString* Name; };
 void Unknown_14045bbe0(void*, int32*, const FReversePair*, bool*);
 
 void ATS_Manager::CalcNextIndexBasedOnIndex()
@@ -152,8 +152,8 @@ void ATS_Manager::CalcNextIndexBasedOnIndex()
     int32 size = reverse.HashSize;
     for (int32 i = 0; i < size; ++i)
         reverse.Hash.GetAllocation()[i & (reverse.HashSize - 1)] = -1;
+    if (((FIndexMap*)EntrancesIndex_raw)->Elements.Num - ((FIndexMap*)EntrancesIndex_raw)->NumFreeIndices < 1) return;
     auto& entrances = *(FIndexMap*)EntrancesIndex_raw;
-    if (entrances.Elements.Num - entrances.NumFreeIndices < 1) return;
     FIndexIterator it = MakeIterator(entrances, MakeBitIterator(entrances.Bits, 0));
     FIndexIterator end = MakeIterator(entrances, MakeBitIterator(entrances.Bits, entrances.Bits.NumBits));
     while (it.Bits.CurrentBitIndex != end.Bits.CurrentBitIndex ||
@@ -161,7 +161,7 @@ void ATS_Manager::CalcNextIndexBasedOnIndex()
     {
         auto& entry = ((FEntranceEntry*)it.Set->Elements.Data)[it.Bits.CurrentBitIndex];
         if (entry.Index > NextIndexGen) NextIndexGen = entry.Index;
-        if (!FindId<FReverseEntry>(reverse, entry.Index).IsValidId())
+        if (!FindId(reverse, entry.Index).IsValidId())
         {
             FReversePair pair = { &entry.Index, &entry.Name };
             int32 id;
@@ -169,7 +169,7 @@ void ATS_Manager::CalcNextIndexBasedOnIndex()
         }
         else
         {
-            FString& name = Find<FReverseEntry>(reverse, entry.Index)->Name;
+            FString& name = Find(reverse, entry.Index)->Name;
             if (&name != &entry.Name)
             {
                 int32 count = entry.Name.Text.Num;
