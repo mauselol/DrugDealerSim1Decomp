@@ -1,6 +1,6 @@
 // address: 0x140485e50
 // name: UNextSingleton::ReasearchForStaticMeshes
-// attempt: 167 of 4952 bytes right, 184 of 1234 instructions match
+// attempt: 207 of 4952 bytes right, 206 of 1234 instructions match
 // uses: StepToNextActor = 0x1402e14f0
 // uses: FMemoryFree = 0x1404ec100
 // uses: FNameToString = 0x1405cb260
@@ -16,7 +16,7 @@
 // uses: Unknown_14045dc10 = 0x14045dc10
 // uses: Unknown_140465bc0 = 0x140465bc0
 // uses: UNextSingleton::InitSystemsActors = 0x14047c7a0
-// uses: sub_14049dfd0 = 0x14049dfd0
+// uses: BU_ManagerActorStaticClass = 0x14049dfd0
 // uses: ABU_UpgradeLineActor::RefreshDetailsAfterLoad = 0x140488600
 // uses: ATS_Manager::RegisterOnLoadTunnel = 0x140488770
 // uses: ATS_Manager::ValidateIndex = 0x1404940c0
@@ -323,7 +323,7 @@ struct FActorSearch : FActorSearchBase
 
 #include "types/FSetBitIterator.h"
 
-UClass* sub_14049dfd0();
+UClass* BU_ManagerActorStaticClass();
 bool Unknown_14045d2b0(AActor* actor);
 void Unknown_14045dc10(void* search, UWorld* world, UClass* type, EActorSearchFlags flags);
 void Unknown_140465bc0(void* search);
@@ -527,20 +527,23 @@ void UNextSingleton::ReasearchForStaticMeshes()
         return;
 
     InitSystemsActors();
-    UClass* firstClass = sub_14049dfd0();
-    UWorld* world = (UWorld*)loadData_0e0;
+    UClass* firstClass = BU_ManagerActorStaticClass();
 
     FReusableSearch search;
-    search.Init(world, firstClass, NoSearchFlags);
+    search.Init((UWorld*)loadData_0e0, firstClass, NoSearchFlags);
     while (search)
     {
         AActor* actor = Unknown_14045d2b0(*search) ? *search : nullptr;
         auto upgrade = (ABU_UpgradeLineActor*)actor;
         if (upgrade && upgrade->SaveSpace.Num >= 1)
         {
-            auto* lines = (ABU_UpgradeLineActor**)upgrade->SaveSpace.Data;
-            for (int32 i = 0; i < upgrade->SaveSpace.Num; ++i)
-                lines[i]->RefreshDetailsAfterLoad();
+            auto* line = (ABU_UpgradeLineActor**)upgrade->SaveSpace.Data;
+            auto* end = line + upgrade->SaveSpace.Num;
+            while (line != end)
+            {
+                (*line)->RefreshDetailsAfterLoad();
+                ++line;
+            }
         }
         search.Advance();
     }
@@ -553,7 +556,7 @@ void UNextSingleton::ReasearchForStaticMeshes()
     nameMap.Hash.Secondary = nullptr;
     nameMap.HashSize = 0;
 
-    search.Init(world, sub_1404afb70(), NoSearchFlags);
+    search.Init((UWorld*)loadData_0e0, sub_1404afb70(), NoSearchFlags);
     while (search)
     {
         AActor* actor = *search;
@@ -573,7 +576,7 @@ void UNextSingleton::ReasearchForStaticMeshes()
     bool handled = false;
     TSManager = nullptr;
     void* manager = nullptr;
-    search.Init(world, sub_1404abc60(), NoSearchFlags);
+    search.Init((UWorld*)loadData_0e0, sub_1404abc60(), NoSearchFlags);
     while (search)
     {
         AActor* actor = *search;
@@ -601,7 +604,14 @@ void UNextSingleton::ReasearchForStaticMeshes()
                     const FStringIntEntry& entry = actorMap.Sparse.Elements.Data[bit.CurrentBitIndex];
                     FString text;
                     CopyString(text, entry, entry.Key.Text.Num);
-                    FindStringId(nameMap, text);
+                    int32 nameId = FindStringId(nameMap, text);
+                    if (nameId != -1)
+                    {
+                        auto* entrance = (ATS_TunnelEntrence*)nameMap.Sparse.Elements.Data[nameId].Value;
+                        // NOTE: the game assumes the name is in the map and writes even on a miss.
+                        entrance->StartGameManaged = true;
+                        entrance->ManagerIndex = entry.Value;
+                    }
                     if (text.Text.Data)
                         FMemoryFree(text.Text.Data);
                 }
@@ -646,7 +656,7 @@ void UNextSingleton::ReasearchForStaticMeshes()
 
     // 0x952..0xb64: collect static meshes (class from 0x14189e9c0) into the first two groups.
     {
-        FActorSearch search(world, Unknown_14189e9c0());
+        FActorSearch search((UWorld*)loadData_0e0, Unknown_14189e9c0());
         for (; search; search.Advance())
         {
             AActor* actor = *search;
@@ -657,7 +667,7 @@ void UNextSingleton::ReasearchForStaticMeshes()
 
     // 0xb97..0xdc1: collect the remaining actors (class from 0x141774da0) into the other two groups.
     {
-        FActorSearch search(world, Unknown_141774da0());
+        FActorSearch search((UWorld*)loadData_0e0, Unknown_141774da0());
         for (; search; search.Advance())
         {
             AActor* actor = *search;

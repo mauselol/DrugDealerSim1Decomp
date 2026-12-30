@@ -1,12 +1,10 @@
 // address: 0x1404807f0
 // name: ASubstancesAndEffects::MergeWithWorld
-// attempt: 363 of 8024 bytes right, 385 of 2063 instructions match
+// attempt: 1313 of 8024 bytes right, 827 of 2063 instructions match
 // uses: ??0FActorSpawnParameters@@QEAA@XZ = 0x141752890
 // uses: Unknown_1405533d0 = 0x1405533d0
 // uses: ZeroVector = 0x142ddaac0
-// uses: Unknown_142ddaac8 = 0x142ddaac8
-// uses: Unknown_142ddaad0 = 0x142ddaad0
-// uses: Unknown_142ddaad8 = 0x142ddaad8
+// uses: ZeroRotator = 0x142ddaad0
 // uses: HumanoidActorStaticClass = 0x1404a26f0
 // uses: AS_THCStaticClass = 0x14049a7f0
 // uses: AS_THCSativaStaticClass = 0x14049a8b0
@@ -62,13 +60,13 @@ struct FClassBaseChain
 
 struct FClassFields
 {
-    uint8 unknown_000[0x88];
+    uint8 unknown_000[0x30];
+    UClass* SuperStruct;                                        // 0x030
+    uint8 unknown_038[0x50];
 };
 
 class UClass : public FClassFields, public FClassBaseChain
 {
-public:
-    UClass* SuperStruct;                                        // 0x090
 };
 
 struct UObject
@@ -133,9 +131,7 @@ struct FActorSearch;
 extern FObjectEntry** ObjectChunks;
 extern int32 ObjectCount;
 extern FVector ZeroVector;
-extern float Unknown_142ddaac8;
-extern float Unknown_142ddaad0[2];
-extern float Unknown_142ddaad8;
+extern FRotator ZeroRotator;
 
 void StepToNextActor(FActorSearch* search);
 bool Unknown_1402396a0(const AActor* actor);
@@ -206,8 +202,8 @@ struct FSearchState
     UWorld* World;
     FActorList Actors;                                          // 0x08
     int32 Index;                                                // 0x18
-    int32 LookedAt;                                             // 0x20
     bool AtEnd;                                                 // 0x1c
+    int32 LookedAt;                                             // 0x20
     AActor* Current;                                            // 0x28
     FActorList Spawned;                                         // 0x30
     TSubclassOf<AActor> WantedClass;                            // 0x40
@@ -399,67 +395,77 @@ static inline UClass* CheckSavedBlueprint(UClass* savedBlueprint, UClass* baseCl
     return nullptr;
 }
 
-static inline AActor* SpawnFallback(UClass* savedBlueprint, UClass* baseClass, bool (*validator)(const AActor*),
-                                    UWorld* world, const FVector& location, const FRotator& rotation,
+static inline AActor* SpawnFallback(UClass*& savedBlueprint, UClass* (*baseClass)(), UClass* (*defaultClass)(),
+                                    bool (*validator)(const AActor*), UWorld*& world,
+                                    const FVector& location, const FRotator& rotation,
                                     const FActorSpawnParameters& params)
 {
-    UClass* spawnClass = CheckSavedBlueprint(savedBlueprint, baseClass);
+    UClass* spawnClass = nullptr;
+    if (savedBlueprint != nullptr)
+    {
+        UClass* base = baseClass();
+        if (CheckSavedBlueprint(savedBlueprint, base) != nullptr)
+            spawnClass = savedBlueprint;
+    }
+    if (spawnClass == nullptr)
+        spawnClass = defaultClass();
     AActor* actor = (AActor*)SpawnActor(world, spawnClass, &location, &rotation, params);
     return actor && validator(actor) ? actor : nullptr;
 }
 
 // The nine simple ensure-blocks share one template: find a live actor of the class,
 // or spawn one with the saved Blueprint class when that class derives from the base.
-static inline AActor* FindOrSpawn(AActor*& saved, UClass* wantedClass, bool (*validator)(const AActor*),
-                                  UClass* savedBlueprint, UClass* baseClass, UWorld* world,
+static inline AActor* FindOrSpawn(AActor*& saved, UClass* (*wantedClass)(), bool (*validator)(const AActor*),
+                                  UClass*& savedBlueprint, UClass* (*baseClass)(), UWorld*& world,
                                   const FVector& location, const FRotator& rotation,
                                   const FActorSpawnParameters& params)
 {
     if (saved == nullptr)
     {
         FReusableSearch search;
-        search.Init(world, { wantedClass }, NoSearchFlags);
+        search.Init(world, { wantedClass() }, NoSearchFlags);
         for (; search; search.Advance())
         {
             AActor* actor = *search;
-            if (actor && validator(actor))
-                saved = actor;
+            saved = actor && validator(actor) ? actor : nullptr;
         }
         search.Release();
     }
     if (saved == nullptr)
-        saved = SpawnFallback(savedBlueprint, baseClass, validator, world, location, rotation, params);
+        saved = SpawnFallback(savedBlueprint, baseClass, wantedClass, validator,
+                              world, location, rotation, params);
     return saved;
 }
 
 // The last three ensure-blocks inline the actor-search filter instead of calling a validator helper.
-static __forceinline AActor* FindOrSpawnInlined(AActor*& saved, UClass* wantedClass, bool (*validator)(const AActor*),
-                                         UClass* savedBlueprint, UClass* baseClass, UWorld* world,
+static __forceinline AActor* FindOrSpawnInlined(AActor*& saved, UClass* (*wantedClass)(),
+                                         bool (*validator)(const AActor*),
+                                         UClass*& savedBlueprint, UClass* (*baseClass)(), UWorld*& world,
                                          const FVector& location, const FRotator& rotation,
                                          const FActorSpawnParameters& params)
 {
     if (saved == nullptr)
     {
-        FActorSearchBase search(NoSearchFlags, world, { wantedClass });
+        FActorSearchBase search(NoSearchFlags, world, { wantedClass() });
         StepToNextActor((FActorSearch*)&search);
         for (; search; search.Advance())
         {
             AActor* actor = *search;
-            if (actor && IsA(actor, wantedClass))
-                saved = actor;
+            saved = actor && IsA(actor, wantedClass()) ? actor : nullptr;
         }
     }
     if (saved == nullptr)
-        saved = SpawnFallback(savedBlueprint, baseClass, validator, world, location, rotation, params);
+        saved = SpawnFallback(savedBlueprint, baseClass, wantedClass, validator,
+                              world, location, rotation, params);
     return saved;
 }
 
-static __forceinline bool IsDiamorfina(const AActor* actor)
+static inline bool IsDiamorfina(const AActor* actor)
 {
     return IsA(actor, AS_DiamorfinaStaticClass());
 }
 
-static __forceinline bool IsPiperydyna(const AActor* actor)
+static inline bool IsPiperydyna(const AActor* actor)
 {
     return IsA(actor, AS_PiperydynaStaticClass());
 }
@@ -590,43 +596,54 @@ void ASubstancesAndEffects::MergeWithWorld(UWorld*& world)
     else
     {
         location = ZeroVector;
-        location.Z = Unknown_142ddaac8;
-        rotation.Pitch = Unknown_142ddaad0[0];
-        rotation.Yaw = Unknown_142ddaad0[1];
-        rotation.Roll = Unknown_142ddaad8;
+        rotation = ZeroRotator;
     }
 
-    // +0x13d..+0x923: nine system actors, each found in the world or spawned.
-    AActor* health = FindOrSpawn((AActor*&)HealthObject, HumanoidActorStaticClass(), Unknown_14045d300,
-                                 (UClass*)BPT_HealthObject.Class, HumanoidActorStaticClass(), world,
-                                 location, rotation, params);
-    if (health && *(void**)((uint8*)health + 0x470) != this)
-        *(void**)((uint8*)health + 0x470) = this;
+    // +0x13d..+0x21c: health is kept in sync with the owning substances actor.
+    if (HealthObject == nullptr)
+    {
+        FReusableSearch search;
+        search.Init(world, { HumanoidActorStaticClass() }, NoSearchFlags);
+        for (; search; search.Advance())
+        {
+            AActor* actor = *search;
+            if (actor && Unknown_14045d300(actor) && HealthObject != (AHumanoidActor*)actor)
+                HealthObject = (AHumanoidActor*)actor;
+        }
+        search.Release();
+    }
+    if (HealthObject == nullptr)
+        HealthObject = (AHumanoidActor*)SpawnFallback((UClass*&)BPT_HealthObject.Class,
+            HumanoidActorStaticClass, HumanoidActorStaticClass, Unknown_14045d300,
+            world, location, rotation, params);
+    if (*(void**)((uint8*)HealthObject + 0x470) != this)
+        *(void**)((uint8*)HealthObject + 0x470) = this;
 
-    FindOrSpawn((AActor*&)BD_THC, AS_THCStaticClass(), Unknown_14045d1c0,
-                (UClass*)BPT_THC.Class, ActiveSubstanceStaticClass(), world, location, rotation, params);
-    FindOrSpawn((AActor*&)BD_THCSativa, AS_THCSativaStaticClass(), Unknown_14045d210,
-                (UClass*)BPT_THCSativa.Class, ActiveSubstanceStaticClass(), world, location, rotation, params);
-    FindOrSpawn((AActor*&)BD_Amfetamina, AS_AmfetaminaStaticClass(), Unknown_14045d030,
-                (UClass*)BPT_Amfetamina.Class, ActiveSubstanceStaticClass(), world, location, rotation, params);
-    FindOrSpawn((AActor*&)BD_Metaamfetamina, AS_MetaamfetaminaStaticClass(), Unknown_14045d120,
-                (UClass*)BPT_Metaamfetamina.Class, ActiveSubstanceStaticClass(), world, location, rotation, params);
-    FindOrSpawn((AActor*&)BD_MDMA, AS_MDMAStaticClass(), Unknown_14045d0d0,
-                (UClass*)BPT_MDMA.Class, ActiveSubstanceStaticClass(), world, location, rotation, params);
-    FindOrSpawn((AActor*&)BD_Ergolina, AS_ErgolinaStaticClass(), Unknown_14045d080,
-                (UClass*)BPT_Ergolina.Class, ActiveSubstanceStaticClass(), world, location, rotation, params);
-    FindOrSpawn((AActor*&)BD_Tryptamina, AS_TryptaminaStaticClass(), Unknown_14045d260,
-                (UClass*)BPT_Tryptamina.Class, ActiveSubstanceStaticClass(), world, location, rotation, params);
-    FindOrSpawn((AActor*&)BD_Psylocybina, AS_PsylocybinaStaticClass(), Unknown_14045d170,
-                (UClass*)BPT_Psylocybina.Class, ActiveSubstanceStaticClass(), world, location, rotation, params);
+    // +0x223..+0x923: nine system actors, each found in the world or spawned.
+    FindOrSpawn((AActor*&)BD_THC, AS_THCStaticClass, Unknown_14045d1c0,
+                (UClass*&)BPT_THC.Class, ActiveSubstanceStaticClass, world, location, rotation, params);
+    FindOrSpawn((AActor*&)BD_THCSativa, AS_THCSativaStaticClass, Unknown_14045d210,
+                (UClass*&)BPT_THCSativa.Class, ActiveSubstanceStaticClass, world, location, rotation, params);
+    FindOrSpawn((AActor*&)BD_Amfetamina, AS_AmfetaminaStaticClass, Unknown_14045d030,
+                (UClass*&)BPT_Amfetamina.Class, ActiveSubstanceStaticClass, world, location, rotation, params);
+    FindOrSpawn((AActor*&)BD_Metaamfetamina, AS_MetaamfetaminaStaticClass, Unknown_14045d120,
+                (UClass*&)BPT_Metaamfetamina.Class, ActiveSubstanceStaticClass, world, location, rotation, params);
+    FindOrSpawn((AActor*&)BD_MDMA, AS_MDMAStaticClass, Unknown_14045d0d0,
+                (UClass*&)BPT_MDMA.Class, ActiveSubstanceStaticClass, world, location, rotation, params);
+    FindOrSpawn((AActor*&)BD_Ergolina, AS_ErgolinaStaticClass, Unknown_14045d080,
+                (UClass*&)BPT_Ergolina.Class, ActiveSubstanceStaticClass, world, location, rotation, params);
+    FindOrSpawn((AActor*&)BD_Tryptamina, AS_TryptaminaStaticClass, Unknown_14045d260,
+                (UClass*&)BPT_Tryptamina.Class, ActiveSubstanceStaticClass, world, location, rotation, params);
+    FindOrSpawn((AActor*&)BD_Psylocybina, AS_PsylocybinaStaticClass, Unknown_14045d170,
+                (UClass*&)BPT_Psylocybina.Class, ActiveSubstanceStaticClass, world, location, rotation, params);
 
     // +0x923..+0x15cf: three more substances whose search filter is inlined.
-    FindOrSpawnInlined((AActor*&)BD_Alkaloid, AS_AlkaloidStaticClass(), Unknown_14045cfe0,
-                       (UClass*)BPT_Alkaloid.Class, ActiveSubstanceStaticClass(), world, location, rotation, params);
-    FindOrSpawnInlined((AActor*&)BD_Diamorfina, AS_DiamorfinaStaticClass(), IsDiamorfina,
-                       (UClass*)BPT_Diamorfina.Class, ActiveSubstanceStaticClass(), world, location, rotation, params);
-    FindOrSpawnInlined((AActor*&)BD_Piperydyna, AS_PiperydynaStaticClass(), IsPiperydyna,
-                       (UClass*)BPT_Piperydyna.Class, ActiveSubstanceStaticClass(), world, location, rotation, params);
+    FindOrSpawnInlined((AActor*&)BD_Alkaloid, AS_AlkaloidStaticClass, Unknown_14045cfe0,
+                       (UClass*&)BPT_Alkaloid.Class, ActiveSubstanceStaticClass, world, location, rotation, params);
+    FindOrSpawnInlined((AActor*&)BD_Diamorfina, AS_DiamorfinaStaticClass, IsDiamorfina,
+                       (UClass*&)BPT_Diamorfina.Class, ActiveSubstanceStaticClass, world, location, rotation, params);
+    FindOrSpawnInlined((AActor*&)BD_Piperydyna, AS_PiperydynaStaticClass, IsPiperydyna,
+                       (UClass*&)BPT_Piperydyna.Class, ActiveSubstanceStaticClass, world, location, rotation, params);
 
     // +0x15cf..+0x1f13: final pass over triggered drug effects, wiring them into the substance sets.
     FActorSearch search(world, { TriggeredDrugEffectStaticClass() });
@@ -637,26 +654,35 @@ void ASubstancesAndEffects::MergeWithWorld(UWorld*& world)
             continue;
 
         *(void**)((uint8*)actor + 0x4a8) = HealthObject;
-        void* effectSets[11] =
-        {
-            &TDES_THC_raw, &TDES_THCSativa_raw, &TDES_Amfetamina_raw, &TDES_Metaamfetamina_raw,
-            &TDES_MDMA_raw, &TDES_Ergolina_raw, &TDES_Tryptamina_raw, &TDES_Psylocybina_raw,
-            &TDES_Alkaloid_raw, &TDES_Diamorfina_raw, &TDES_Piperydyna_raw
-        };
         int32 ids[11];
-        bool anyFound = false;
-        for (int32 i = 0; i < 11; ++i)
-        {
-            int32* found = Unknown_140475070(effectSets[i], &ids[i], actor);
-            if (i < 10 && *found != -1)
-                anyFound = true;
-        }
-        bool lastFound = ids[10] != -1;
+        int32* found = Unknown_140475070(&TDES_THC_raw, &ids[0], actor);
+        bool anyFound = *found != -1;
+        found = Unknown_140475070(&TDES_THCSativa_raw, &ids[1], actor);
+        if (*found != -1) anyFound = true;
+        found = Unknown_140475070(&TDES_Amfetamina_raw, &ids[2], actor);
+        if (*found != -1) anyFound = true;
+        found = Unknown_140475070(&TDES_Metaamfetamina_raw, &ids[3], actor);
+        if (*found != -1) anyFound = true;
+        found = Unknown_140475070(&TDES_MDMA_raw, &ids[4], actor);
+        if (*found != -1) anyFound = true;
+        found = Unknown_140475070(&TDES_Ergolina_raw, &ids[5], actor);
+        if (*found != -1) anyFound = true;
+        found = Unknown_140475070(&TDES_Tryptamina_raw, &ids[6], actor);
+        if (*found != -1) anyFound = true;
+        found = Unknown_140475070(&TDES_Psylocybina_raw, &ids[7], actor);
+        if (*found != -1) anyFound = true;
+        found = Unknown_140475070(&TDES_Alkaloid_raw, &ids[8], actor);
+        if (*found != -1) anyFound = true;
+        found = Unknown_140475070(&TDES_Diamorfina_raw, &ids[9], actor);
+        if (*found != -1) anyFound = true;
+        found = Unknown_140475070(&TDES_Piperydyna_raw, &ids[10], actor);
+        bool lastFound = *found != -1;
 
         if (!lastFound && !anyFound)
         {
             const int32 selector = *(int32*)((uint8*)actor + 0x32c);
             int32 outId;
+            bool defaultCase = false;
             switch (selector)
             {
             case 1:
@@ -676,7 +702,7 @@ void ASubstancesAndEffects::MergeWithWorld(UWorld*& world)
                 break;
             case 6:
             {
-                FTriggeredEffectSet* set = (FTriggeredEffectSet*)&TDES_Tryptamina_raw;
+                FTriggeredEffectSet* set = (FTriggeredEffectSet*)&TDES_Ergolina_raw;
                 FAllocatedEntry alloc;
                 Unknown_140469300(set, &alloc);
                 FEffectEntry* entry = (FEffectEntry*)alloc.Entry;
@@ -690,41 +716,43 @@ void ASubstancesAndEffects::MergeWithWorld(UWorld*& world)
                 break;
             }
             case 7:
-                Unknown_14045a650(&TDES_Psylocybina_raw, &outId, &world, 0);
+                Unknown_14045a650(&TDES_Tryptamina_raw, &outId, &world, 0);
                 break;
             case 8:
-                Unknown_14045a650(&TDES_Alkaloid_raw, &outId, &world, 0);
+                Unknown_14045a650(&TDES_Psylocybina_raw, &outId, &world, 0);
                 break;
             case 9:
-                Unknown_14045a650(&TDES_Diamorfina_raw, &outId, &world, 0);
+                Unknown_14045a650(&TDES_Alkaloid_raw, &outId, &world, 0);
                 break;
             case 10:
+                Unknown_14045a650(&TDES_Diamorfina_raw, &outId, &world, 0);
+                break;
+            case 11:
                 Unknown_14045a650(&TDES_Piperydyna_raw, &outId, &world, 0);
                 break;
             default:
-                anyFound = true;
+                defaultCase = true;
                 break;
             }
-        }
 
-        const int32 selector = *(int32*)((uint8*)actor + 0x32c);
-        if (!(selector > 0 && anyFound))
-        {
-            FTriggeredEffectSet* set = (FTriggeredEffectSet*)&StdEffectsList_raw;
-            int32 lookup;
-            int32* found = Unknown_140475070(set, &lookup, actor);
-            if (*found == -1)
+            if (selector == 0 || (selector > 0 && defaultCase))
             {
-                FAllocatedEntry alloc;
-                Unknown_140469300(set, &alloc);
-                FEffectEntry* entry = (FEffectEntry*)alloc.Entry;
-                if (entry)
+                FTriggeredEffectSet* set = (FTriggeredEffectSet*)&StdEffectsList_raw;
+                int32 lookup;
+                int32* found = Unknown_140475070(set, &lookup, actor);
+                if (*found == -1)
                 {
-                    entry->Value = actor;
-                    entry->HashNextId = -1;
+                    FAllocatedEntry alloc;
+                    Unknown_140469300(set, &alloc);
+                    FEffectEntry* entry = (FEffectEntry*)alloc.Entry;
+                    if (entry)
+                    {
+                        entry->Value = actor;
+                        entry->HashNextId = -1;
+                    }
+                    int32 count = set->Sparse.Elements.Num - set->Sparse.NumFreeIndices;
+                    InsertEffect(set, entry, alloc.Id, count);
                 }
-                int32 count = set->Sparse.Elements.Num - set->Sparse.NumFreeIndices;
-                InsertEffect(set, entry, alloc.Id, count);
             }
         }
     }
