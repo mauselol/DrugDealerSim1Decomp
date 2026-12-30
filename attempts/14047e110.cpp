@@ -1,6 +1,6 @@
 // address: 0x14047e110
 // name: UCepWeatherComponent::Unknown_14047e110
-// attempt: 428 of 447 bytes right, 88 of 106 instructions match
+// attempt: 431 of 447 bytes right, 91 of 106 instructions match
 // uses: InverseLerp = 0x140499230
 // uses: Lerp = 0x140495e80
 // uses: UDayConditionsLogger_UE::SetValueByIndex = 0x14048e5b0
@@ -23,26 +23,22 @@ static inline float InverseLerpClamped(float from, float to, float value)
     return (value - from) / (to - from);
 }
 
-// Writes the factor values from column on into the logger, blending the second half into the logger's own values.
-void UCepWeatherComponent::Unknown_14047e110(UDayConditionsLogger_UE* logger, UDayConditionsLogger_UE* nextLogger,
-int32 column, int32 index)
+static inline void RestoreMarkups(UCepWeatherComponent* weather, UDayConditionsLogger_UE* currentLogger,
+    UDayConditionsLogger_UE* nextLogger, int32 column, int32 markup, int32 count)
 {
-    int32 count = (int32)rootHandler->currentFactors->factorFloats.Data[column - 1];
-    if (count <= 0)
-        return;
     float to = (float)count;
     float half = to * 0.5f;
-    int32 markup = index;
-    UDayConditionsLogger_UE* currentLogger = logger;
     for (int32 i = 0; i < count; ++i)
     {
-        float value = rootHandler->currentFactors->factorFloats.Data[column + i];
-        if (i >= half)
+        float value = weather->rootHandler->currentFactors->factorFloats.Data[column + i];
+        if (i < half)
+            currentLogger->SetValueByIndex(markup, value);
+        else
         {
-            float* loggerVals = currentLogger->vals.Data;
-            value = Lerp(value, loggerVals[markup], InverseLerpClamped(half, to, (float)i));
+            const float* loggerVals = currentLogger->vals.Data;
+            float amount = InverseLerpClamped(half, to, (float)i);
+            currentLogger->SetValueByIndex(markup, Lerp(value, loggerVals[markup], amount));
         }
-        currentLogger->SetValueByIndex(markup, value);
 
         ++markup;
         if (markup >= currentLogger->hoursCount * currentLogger->markupsPerHour)
@@ -51,4 +47,12 @@ int32 column, int32 index)
             currentLogger = nextLogger;
         }
     }
+}
+
+void UCepWeatherComponent::Unknown_14047e110(UDayConditionsLogger_UE* logger, UDayConditionsLogger_UE* nextLogger,
+    int32 column, int32 index)
+{
+    int32 count = (int32)rootHandler->currentFactors->factorFloats.Data[column - 1];
+    if (count > 0)
+        RestoreMarkups(this, logger, nextLogger, column, index, count);
 }
