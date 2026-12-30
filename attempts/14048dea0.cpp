@@ -1,6 +1,6 @@
 // address: 0x14048dea0
 // name: ANextSingletonWorldHelper::SetMasterState
-// attempt: 442 of 978 bytes right, 189 of 250 instructions match
+// attempt: 976 of 978 bytes right, 249 of 250 instructions match
 // uses: Unknown_1402396a0 = 0x1402396a0
 // uses: InitActorState = 0x1402e0ad0
 // uses: AdvanceActor = 0x1402e14f0
@@ -84,7 +84,11 @@ static inline UWorld* ActorWorld(void* actor)
 
 static inline bool IsA(Actor* actor, ActorClass* type)
 {
-    auto& chain = actor->Class->Chain;
+    ActorClass* ownClass = actor->Class;
+    // Unreal's own IsA states here that both classes exist, so that no null checks are made for the base part.
+    __assume(type);
+    __assume(ownClass);
+    auto& chain = ownClass->Chain;
     auto& target = type->Chain;
     return target.Depth <= chain.Depth && chain.Bases[target.Depth] == &target;
 }
@@ -95,9 +99,9 @@ static inline ObjectItem* FindObjectEntry(int32 index)
     if (index < ObjectCount)
     {
         int32 chunk = index / entriesPerChunk;
-        int32 offset = index - chunk * entriesPerChunk;
+        int32 position = index % entriesPerChunk;
         ObjectItem* entries = ObjectChunks[chunk];
-        return entries + offset;
+        return entries + position;
     }
     return nullptr;
 }
@@ -122,25 +126,44 @@ static inline bool LevelPasses(EActorIteratorFlags flags, Level* level)
     return true;
 }
 
+// The listed actors come first, then the ones spawned since.
+static inline Actor* ActorAt(const TArray<Actor*>& actors, const TArray<Actor*>& spawned, int32 index)
+{
+    Actor* result;
+    if (index < actors.Num)
+        result = actors.Data[index];
+    else
+        result = spawned.Data[index - actors.Num];
+    return result;
+}
+static inline bool ActorPasses(EActorIteratorFlags flags, Actor* actor)
+{
+    if (HasFlag(flags, SkipPendingKill) && IsMarked(actor))
+        return false;
+    if (HasFlag(flags, OnlySelectedActors) && !Unknown_1402396a0(actor))
+        return false;
+    return true;
+}
+
 static __forceinline void Next(ActorIterator& it)
 {
-    auto& state = it.State;
+    ActorState& state = it.State;
+    const TArray<Actor*>& actors = state.Actors;
+    const TArray<Actor*>& spawned = state.Spawned;
     UWorld* world = state.World;
-    for (int32 i = state.Index + 1; i < state.Actors.Num + state.Spawned.Num; ++i)
+    for (int32 index = state.Index + 1; index < actors.Num + spawned.Num; ++index)
     {
-        Actor* actor = i < state.Actors.Num ? state.Actors.Data[i] : state.Spawned.Data[i - state.Actors.Num];
+        Actor* actor = ActorAt(actors, spawned, index);
         ++state.Considered;
-        if (!actor) continue;
-        auto level = GetActorLevel(actor);
-        if (!level) continue;
-        if (HasFlag(it.Flags, SkipPendingKill) && IsMarked(actor)) continue;
-        if (HasFlag(it.Flags, OnlySelectedActors) && !Unknown_1402396a0(actor)) continue;
-        if (!LevelPasses(it.Flags, level)) continue;
-        if (LevelOuter(level) != world) continue;
-        if (GetActorLevel(actor) != ((WorldView*)world)->PersistentLevel && IsA(actor, WorldSettingsClass())) continue;
-        state.Current = actor;
-        state.Index = i;
-        return;
+
+        Level* level = actor ? GetActorLevel(actor) : nullptr;
+        if (level && ActorPasses(it.Flags, actor) && LevelPasses(it.Flags, level) && LevelOuter(level) == world
+            && (GetActorLevel(actor) == ((WorldView*)world)->PersistentLevel || !IsA(actor, WorldSettingsClass())))
+        {
+            state.Current = actor;
+            state.Index = index;
+            return;
+        }
     }
     state.Current = nullptr;
     state.End = true;
