@@ -1,6 +1,6 @@
 // address: 0x14048a210
 // name: ATS_Manager::RemoveConnection
-// attempt: 61 of 699 bytes right, 45 of 172 instructions match
+// attempt: 674 of 699 bytes right, 171 of 172 instructions match
 // uses: FMemoryFree = 0x1404ec100
 // uses: FMemory_Memcpy = 0x141e3e33e
 // uses: TArrayA8ResizeShrink = 0x14048bba0
@@ -19,16 +19,10 @@ namespace
 struct FSetElementId
 {
     int32 Index;
-    __forceinline FSetElementId(int32 i = -1) : Index(i) {}
+    __forceinline FSetElementId() {}
+    __forceinline FSetElementId(int32 index) : Index(index) {}
     __forceinline bool IsValidId() const { return Index != -1; }
 };
-}
-
-void FMemoryFree(void* ptr);
-void FMemory_Memcpy(void* dest, const void* src, uint64 size);
-void TArrayA8ResizeShrink(TArray<FElemA8>* arr);
-void Unknown_140489e50(FIntSet* set, int32 key);
-int32* Unknown_14045a150(FIntSet* set, int32* outId, const int32& value, bool* alreadyInSet);
 
 static __forceinline const int32* GetAllocation(const FSetHashBuckets& hash)
 {
@@ -47,8 +41,20 @@ static __forceinline FSetElementId FindId(const FIntSet& set, int32 key)
                 return id;
         }
     }
-    return FSetElementId();
+    return FSetElementId(-1);
 }
+
+static __forceinline bool Contains(const FIntSet& set, int32 index)
+{
+    return FindId(set, index).IsValidId();
+}
+}
+
+void FMemoryFree(void* ptr);
+void FMemory_Memcpy(void* dest, const void* src, uint64 size);
+void TArrayA8ResizeShrink(TArray<FElemA8>* arr);
+void Unknown_140489e50(FIntSet* set, int32 key);
+int32* Unknown_14045a150(FIntSet* set, int32* outId, const int32& value, bool* alreadyInSet);
 
 static inline void RemoveAt(TArray<FTS_ConnectionData>& list, int32 index)
 {
@@ -81,13 +87,12 @@ void ATS_Manager::RemoveConnection(int32 connectionIndex)
                 {
                     if (upgrade.CanUpgradeBeUsedParallel == true)
                     {
-                        FIntSet& set = *(FIntSet*)upgrade.WorkingInConnections_raw;
-                        if (FindId(set, i + 1).IsValidId())
-                            Unknown_140489e50(&set, i + 1);
-                        if (!FindId(set, i).IsValidId())
+                        if (Contains(*(FIntSet*)upgrade.WorkingInConnections_raw, i + 1))
+                            Unknown_140489e50((FIntSet*)upgrade.WorkingInConnections_raw, i + 1);
+                        if (!Contains(*(FIntSet*)upgrade.WorkingInConnections_raw, i))
                         {
                             int32 id;
-                            Unknown_14045a150(&set, &id, newIndex, nullptr);
+                            Unknown_14045a150((FIntSet*)upgrade.WorkingInConnections_raw, &id, newIndex, nullptr);
                         }
                     }
                     else if (upgrade.UsingConnectionIndex == i + 1)
