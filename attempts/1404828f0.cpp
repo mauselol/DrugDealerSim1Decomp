@@ -1,6 +1,6 @@
 // address: 0x1404828f0
 // name: AHumanoidActor::NoticeDrugTook
-// attempt: 2021 of 2075 bytes right, 420 of 425 instructions match
+// attempt: 2027 of 2075 bytes right, 421 of 425 instructions match
 // uses: ResizeBitArray = 0x140245dd0
 // uses: ResizeSetElements = 0x140246e60
 // uses: Unknown_14045abd0 = 0x14045abd0
@@ -119,10 +119,10 @@ static __forceinline void EnsureFactors(T*& dest, UAbsorbedSubstanceComp* taken,
     dest = static_cast<T*>(NewObject(outer, *FNameConstruct(&name, label, 1), staticClass));
 }
 
-static inline float CurrentDayTime()
+static inline float CurrentDayTime(AWorldTimeAndConditions* worldTime)
 {
-    if (gNextSingleton->worldAssigned == 1 && gNextSingleton->WTAC && gNextSingleton->WTAC->timeProfileInstance)
-        return gNextSingleton->WTAC->timeProfileInstance->dayFloatResult();
+    if (worldTime && worldTime->timeProfileInstance)
+        return worldTime->timeProfileInstance->dayFloatResult();
     return 0.0f;
 }
 
@@ -217,9 +217,10 @@ static inline void CheckTriggers(AHumanoidActor* actor, ATriggeredDrugEffect* ef
 }
 
 static __forceinline void InitializeDose(AHumanoidActor* actor, UAbsorbedSubstanceComp* taken,
-                                          ATriggeredDrugEffect* effect, AActiveSubstance* substance, float mass)
+                                         ATriggeredDrugEffect* effect, AActiveSubstance* substance, float mass,
+                                         AWorldTimeAndConditions* worldTime)
 {
-    taken->takenTime = CurrentDayTime();
+    taken->takenTime = CurrentDayTime(worldTime);
     taken->takenMass = mass;
     taken->drugPointer = actor->SAEptr->GetSubstanceByIndex(effect->substanceIndexTriggering);
     taken->substanceIndex = effect->substanceIndexTriggering;
@@ -236,9 +237,10 @@ static __forceinline void InitializeDose(AHumanoidActor* actor, UAbsorbedSubstan
 }
 
 static __forceinline void RecordSubstance(AHumanoidActor* actor, UAbsorbedSubstanceComp* element,
-                                          ATriggeredDrugEffect* effect, AActiveSubstance* substance, float mass)
+                                         ATriggeredDrugEffect* effect, AActiveSubstance* substance, float mass,
+                                         bool worldAssigned)
 {
-    InitializeDose(actor, element, effect, substance, mass);
+    InitializeDose(actor, element, effect, substance, mass, worldAssigned ? gNextSingleton->WTAC : nullptr);
     AddDose(actor->inBodySubstances_raw, element);
 }
 
@@ -248,6 +250,7 @@ void AHumanoidActor::NoticeDrugTook(ATriggeredDrugEffect* effect, AActiveSubstan
     FName name;
     MakeUniqueName(name);
     auto taken = static_cast<UAbsorbedSubstanceComp*>(NewObject(this, name, AbsorbedSubstanceComp_StaticClass));
-    RecordSubstance(this, taken, effect, substance, mass);
+    const bool worldAssigned = gNextSingleton->worldAssigned == true;
+    RecordSubstance(this, taken, effect, substance, mass, worldAssigned);
     CheckTriggers(this, effect);
 }
