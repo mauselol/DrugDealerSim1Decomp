@@ -1,4 +1,4 @@
-# Roadmap for optional projects: graphics and multiplayer
+# Roadmap for optional projects: graphics, multiplayer and controller support
 
 This is an optional side project. Matching the game's functions stays the main goal. Nothing here is finished, and every stage is useful by itself.
 
@@ -113,6 +113,24 @@ How we know it works: shadows from sun and local lights are soft and accurate, t
 
 Main risks: Unreal Engine 4.21 has no ray tracing code at all, and the editable source of the game's materials is not in the game, so materials would have to be rebuilt or approximated. This is the hardest stage.
 
+### Also planned: better controller support
+
+Goal: the whole game can be played comfortably with a controller, on the normal public build of the game (21247724), which is the build this project decompiles.
+
+This has no fixed place in the order yet, and it does not need the graphics stages. Steam also has a `controller_beta` branch. It is a different build, so our addresses do not fit it, and players report problems with it.
+
+- [ ] Write down what works and what does not with a controller, on the public build and in the beta.
+- [ ] Find where the game handles movement, looking around, menus, the phone and the inventory.
+- [ ] Movement and looking around: dead zones, sensitivity and an option to invert the look axis.
+- [ ] Move through every menu without a mouse, with a clear mark on the selected item.
+- [ ] Show controller buttons instead of keys in hints, and switch when the player changes device.
+- [ ] Let the player change the buttons.
+
+Needs: a controller, a way to change the game's menus (much of this may be in Blueprints), and a test list for each screen.
+
+How we know it works: a player can start a new game, finish a deal, use the phone and save without touching mouse or keyboard.
+
+Main risks: menus made for a mouse may need new code for each screen; mixing mouse and controller input can cause double presses.
 ## Rules
 
 - Everyone needs their own copy of the game.
