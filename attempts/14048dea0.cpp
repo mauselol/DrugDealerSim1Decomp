@@ -1,6 +1,6 @@
 // address: 0x14048dea0
 // name: ANextSingletonWorldHelper::SetMasterState
-// attempt: 370 of 978 bytes right, 166 of 250 instructions match
+// attempt: 442 of 978 bytes right, 189 of 250 instructions match
 // uses: Unknown_1402396a0 = 0x1402396a0
 // uses: InitActorState = 0x1402e0ad0
 // uses: AdvanceActor = 0x1402e14f0
@@ -27,7 +27,7 @@ struct ClassChain
 };
 struct ActorClass { uint8 unknown[0x88]; ClassChain Chain; };
 struct Actor { void* VTable; int32 Flags, Index; ActorClass* Class; };
-struct Collection { uint8 Type; };
+struct Collection { int32 Type; };
 struct Level
 {
     uint8 unknown[0xc0];
@@ -41,6 +41,7 @@ struct WorldView { uint8 unknown[0x30]; Level* PersistentLevel; };
 struct ObjectItem { void* Object; uint32 Flags; int32 Cluster, Serial; };
 extern ObjectItem** ObjectChunks;
 extern int32 ObjectCount;
+
 struct ActorState
 {
     UWorld* World;
@@ -53,7 +54,18 @@ struct ActorState
     ActorClass* Class;
     uint64 Handle;
 };
-struct ActorIterator { uint32 Flags; ActorState State; bool Initialized; };
+enum EActorIteratorFlags : int32
+{
+    AllActors = 0,
+    SkipPendingKill = 1,
+    OnlySelectedActors = 2,
+    OnlyActiveLevels = 4,
+};
+struct ActorIterator { EActorIteratorFlags Flags; ActorState State; bool Initialized; };
+static inline bool HasFlag(EActorIteratorFlags flags, EActorIteratorFlags wanted)
+{
+    return (flags & wanted) != 0;
+}
 void InitActorState(ActorState*, UWorld*, ActorClass*);
 void AdvanceActor(ActorIterator*);
 Level* GetActorLevel(Actor*);
@@ -77,15 +89,37 @@ static inline bool IsA(Actor* actor, ActorClass* type)
     return target.Depth <= chain.Depth && chain.Bases[target.Depth] == &target;
 }
 
-static __forceinline bool ActiveLevel(Level* level)
+static inline ObjectItem* FindObjectEntry(int32 index)
 {
-    bool visible = (level->Visible & 16) || (level->Associating & 16);
-    auto group = level->Group;
-    auto active = level->Owner ? ActiveCollection(level->Owner) : nullptr;
-    bool current = group == active || !active;
+    const int32 entriesPerChunk = 65536;
+    if (index < ObjectCount)
+    {
+        int32 chunk = index / entriesPerChunk;
+        int32 offset = index - chunk * entriesPerChunk;
+        ObjectItem* entries = ObjectChunks[chunk];
+        return entries + offset;
+    }
+    return nullptr;
+}
 
-    bool eligible = current || (!group || group->Type == 2);
-    return visible && eligible;
+static inline bool IsMarked(Actor* actor)
+{
+    return (FindObjectEntry(actor->Index)->Flags & (1 << 29)) != 0;
+}
+
+static inline bool LevelPasses(EActorIteratorFlags flags, Level* level)
+{
+    if (HasFlag(flags, OnlyActiveLevels))
+    {
+        const bool visible = (level->Visible & 16) || (level->Associating & 16);
+        Collection* group = level->Group;
+        Collection* active = level->Owner ? ActiveCollection(level->Owner) : nullptr;
+        const bool current = !active || group == active;
+        const bool shared = !group || group->Type == 2;
+        const bool eligible = current || shared;
+        return visible && eligible;
+    }
+    return true;
 }
 
 static __forceinline void Next(ActorIterator& it)
@@ -99,16 +133,9 @@ static __forceinline void Next(ActorIterator& it)
         if (!actor) continue;
         auto level = GetActorLevel(actor);
         if (!level) continue;
-        if (it.Flags & 1)
-        {
-            int32 index = actor->Index;
-
-            int32 offset = index - (index / 65536) * 65536;
-            auto item = index < ObjectCount ? &ObjectChunks[(index / 65536)][offset] : nullptr;
-            if ((item->Flags >> 29) & 1) continue;
-        }
-        if (((it.Flags >> 1) & 1) && !Unknown_1402396a0(actor)) continue;
-        if (((it.Flags >> 2) & 1) && !ActiveLevel(level)) continue;
+        if (HasFlag(it.Flags, SkipPendingKill) && IsMarked(actor)) continue;
+        if (HasFlag(it.Flags, OnlySelectedActors) && !Unknown_1402396a0(actor)) continue;
+        if (!LevelPasses(it.Flags, level)) continue;
         if (LevelOuter(level) != world) continue;
         if (GetActorLevel(actor) != ((WorldView*)world)->PersistentLevel && IsA(actor, WorldSettingsClass())) continue;
         state.Current = actor;
@@ -144,7 +171,7 @@ static __forceinline void ClearMasterWorld(UWorld* world)
     // Unreal stores the optional iterator state in aligned inline storage.
     alignas(ActorIterator) uint8 storage[sizeof(ActorIterator)];
     auto& it = *(ActorIterator*)storage;
-    it.Flags = 0;
+    it.Flags = AllActors;
     it.Initialized = false;
     InitActorState(&it.State, world, type);
     it.Initialized = true;
@@ -172,11 +199,12 @@ void ANextSingletonWorldHelper::SetMasterState(bool master)
         {
             TArray<WorldContext*> contexts;
             Unknown_14045dd40(&contexts, GEngine->Contexts);
-            if (contexts.Num > 0)
+            uint32 count = contexts.Num;
+            if ((int32)count > 0)
             {
-                auto context = contexts.Data;
-                for (int32 remaining = (uint32)contexts.Num; remaining; --remaining, ++context)
-                    ClearMasterWorld((*context)->World);
+                auto data = contexts.Data;
+                for (int32 i = 0; i < (int32)count; ++i)
+                    ClearMasterWorld(data[i]->World);
                 MasterWorld = true;
             }
             singleton->loadData_0e0 = tempWorld;
