@@ -8,7 +8,9 @@
 
 class ATS_Manager {
 public:
-    uint8 unknown_000[0x328];
+    uint8 unknown_000[0x34];
+    uint8 tickFlags;                                            // 0x034, PrimaryActorTick of AActor
+    uint8 unknown_035[0x2f3];
     uint8 EntrancesIndex_raw[0x50];  // TMap<FString, int32>, 0x328
     uint8 EntDataIndex_raw[0x50];  // TMap<FString, int32>, 0x378
     bool TempDebA;                                              // 0x3c8
@@ -84,6 +86,7 @@ public:
 
 #include "methods/ATS_Manager.h"
 };
+static_assert(offsetof(ATS_Manager, tickFlags) == 0x34, "layout");
 static_assert(offsetof(ATS_Manager, workStartDayFraction) == 0x5e0, "layout");
 static_assert(offsetof(ATS_Manager, workEndDayFraction) == 0x5e8, "layout");
 
