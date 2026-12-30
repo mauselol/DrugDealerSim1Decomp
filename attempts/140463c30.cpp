@@ -1,6 +1,6 @@
 // address: 0x140463c30
 // name: Unknown_140463c30
-// attempt: 481 of 630 bytes right, 140 of 154 instructions match
+// attempt: 523 of 630 bytes right, 143 of 154 instructions match
 // Constructor: empties the arrays and the map, then resets the bounds.
 // uses: FMemoryFree = 0x1404ec100
 // uses: sub_1404674b0 = 0x1404674b0
@@ -156,8 +156,8 @@ static inline void InitMap(FUnknown_140463c30* self)
 
 FUnknown_140463c30* Unknown_140463c30(FUnknown_140463c30* self)
 {
-    self->Names = FArrayData();
     InitMap(self);
+    self->Names = FArrayData();
     self->ListA = FArrayData();
     self->ListB = FArrayData();
     self->ListC = FArrayData();
