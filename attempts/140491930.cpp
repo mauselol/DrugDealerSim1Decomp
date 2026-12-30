@@ -1,6 +1,6 @@
 // address: 0x140491930
 // name: ASubstancesAndEffects::Tick
-// attempt: 3862 of 3912 bytes right, 995 of 1006 instructions match
+// attempt: 3879 of 3912 bytes right, 1001 of 1006 instructions match
 // uses: FindFirstSetBit = 0x14023f060
 // uses: Unknown_14045a650 = 0x14045a650
 // uses: Unknown_14045dca0 = 0x14045dca0
@@ -156,27 +156,19 @@ struct ConcentrationMap
 
 }
 
-static inline void Mix(uint32& value, uint32 x, uint32 y, uint32 shifted)
-{
-    value -= x;
-    value -= y;
-    value ^= shifted;
-}
-
 static __forceinline uint32 HashCombine(uint32 a, uint32 c)
 {
     uint32 b = 0x9e3779b9u;
     a += 0x9e3779b9;
-    Mix(a, b, c, c >> 13);
-    Mix(b, c, a, a << 8);
-    Mix(c, a, b, b >> 13);
-    Mix(a, b, c, c >> 12);
-    Mix(b, c, a, a << 16);
-    Mix(c, a, b, b >> 5);
-    Mix(a, b, c, c >> 3);
-    Mix(b, c, a, a << 10);
-    Mix(c, a, b, b >> 15);
-    return c;
+    a = (a - b - c) ^ (c >> 13);
+    b = (b - c - a) ^ (a << 8);
+    c = (c - a - b) ^ (b >> 13);
+    a = (a - b - c) ^ (c >> 12);
+    b = (b - c - a) ^ (a << 16);
+    c = (c - a - b) ^ (b >> 5);
+    a = (a - b - c) ^ (c >> 3);
+    b = (b - c - a) ^ (a << 10);
+    return (c - a - b) ^ (b >> 15);
 }
 
 static inline uint32 GetTypeHash(const void* key)
@@ -187,9 +179,9 @@ static inline uint32 GetTypeHash(const void* key)
 static inline uint32 CountLeadingZeros(uint32 value)
 {
     unsigned long index;
-    if (!_BitScanReverse(&index, value))
-        return 32;
-    return 31 - index;
+    if (_BitScanReverse(&index, value))
+        return 31 - index;
+    return 32;
 }
 
 static inline uint32 CeilLogTwo(uint32 value)
@@ -235,22 +227,25 @@ static __forceinline void SeekSetBit(FSetBitIterator& it)
         remaining = words[it.WordIndex];
     }
     it.Mask = remaining & (0u - remaining);
-    unsigned long bit;
-    int32 leading = _BitScanReverse(&bit, it.Mask) ? 31 - bit : 32;
-    it.CurrentBitIndex = it.BaseBitIndex + 31 - leading;
+    it.CurrentBitIndex = it.BaseBitIndex + 31 - CountLeadingZeros(it.Mask);
     if (it.CurrentBitIndex > num)
         it.CurrentBitIndex = num;
 }
 
-static __forceinline FSetBitIterator MakeBitIterator(const FAllocationBits& flags, int32 start)
+static __forceinline void InitBitIterator(FSetBitIterator& it, const FAllocationBits& flags, int32 start)
 {
-    FSetBitIterator it;
     it.WordIndex = start >> 5;
     it.Mask = 1u << (start & 31);
     it.Array = &flags;
     it.UnvisitedBitMask = ~0u << (start & 31);
     it.CurrentBitIndex = start;
     it.BaseBitIndex = start & ~31;
+}
+
+static __forceinline FSetBitIterator MakeBitIterator(const FAllocationBits& flags, int32 start)
+{
+    FSetBitIterator it;
+    InitBitIterator(it, flags, start);
     if (it.CurrentBitIndex != it.Array->NumBits)
         SeekSetBit(it);
     return it;
@@ -258,22 +253,14 @@ static __forceinline FSetBitIterator MakeBitIterator(const FAllocationBits& flag
 
 static __forceinline FEffectSetIterator begin(FTriggeredEffectSet& set)
 {
-    FEffectSetIterator it;
     FSetBitIterator bits = MakeBitIterator(set.Sparse.Flags, 0);
-    it.Set = &set;
-    it.Bits = bits;
-    return it;
+    return {&set, bits};
 }
 
 static __forceinline FEffectSetIterator CreateIterator(FTriggeredEffectSet& set, int32 start)
 {
     FSetBitIterator bits;
-    bits.WordIndex = start >> 5;
-    bits.Mask = 1u << (start & 31);
-    bits.Array = &set.Sparse.Flags;
-    bits.UnvisitedBitMask = ~0u << (start & 31);
-    bits.CurrentBitIndex = start;
-    bits.BaseBitIndex = start & ~31;
+    InitBitIterator(bits, set.Sparse.Flags, start);
     if (bits.CurrentBitIndex != bits.Array->NumBits)
         FindFirstSetBit(&bits);
     return {&set, bits};
@@ -281,11 +268,8 @@ static __forceinline FEffectSetIterator CreateIterator(FTriggeredEffectSet& set,
 
 static __forceinline FEffectSetIterator end(FTriggeredEffectSet& set)
 {
-    FEffectSetIterator it;
     FSetBitIterator bits = MakeBitIterator(set.Sparse.Flags, set.Sparse.Flags.NumBits);
-    it.Set = &set;
-    it.Bits = bits;
-    return it;
+    return {&set, bits};
 }
 
 static __forceinline bool operator!=(const FEffectSetIterator& a, const FEffectSetIterator& b)
@@ -300,10 +284,14 @@ static __forceinline void operator++(FEffectSetIterator& it)
     FindFirstSetBit(&it.Bits);
 }
 
+static inline FTriggeredEffectElement& GetElement(FTriggeredEffectSet& set, int32 id)
+{
+    return static_cast<FTriggeredEffectElement*>(set.Sparse.Elements.Data)[id];
+}
+
 static __forceinline ATriggeredDrugEffect*& operator*(const FEffectSetIterator& it)
 {
-    auto data = static_cast<FTriggeredEffectElement*>(it.Set->Sparse.Elements.Data);
-    return data[it.Bits.CurrentBitIndex].Effect;
+    return GetElement(*it.Set, it.Bits.CurrentBitIndex).Effect;
 }
 
 static __forceinline int32 Count(FTriggeredEffectSet& set)
@@ -361,8 +349,7 @@ static __forceinline void Rehash(FTriggeredEffectSet& set)
         while (it.Bits.CurrentBitIndex < it.Bits.Array->NumBits)
         {
             int32 id = it.Bits.CurrentBitIndex;
-            auto elements = static_cast<FTriggeredEffectElement*>(it.Set->Sparse.Elements.Data);
-            HashElement(set, id, elements[id]);
+            HashElement(set, id, GetElement(*it.Set, id));
             ++it;
         }
     }
@@ -372,9 +359,8 @@ static __forceinline FSetElementId FindId(FTriggeredEffectSet& set, ATriggeredDr
 {
     if (Count(set))
     {
-        auto elements = static_cast<FTriggeredEffectElement*>(set.Sparse.Elements.Data);
-        for (FSetElementId id = GetTypedHash(set, GetTypeHash(key)); id.IsValidId(); id = elements[id.Index].HashNextId)
-            if (elements[id.Index].Effect == key)
+        for (FSetElementId id = GetTypedHash(set, GetTypeHash(key)); id.IsValidId(); id = GetElement(set, id.Index).HashNextId)
+            if (GetElement(set, id.Index).Effect == key)
                 return id;
     }
     return FSetElementId();
@@ -418,8 +404,7 @@ static __forceinline FSetElementId EmplaceEffect(FTriggeredEffectSet& set, ATrig
         alreadyInSet = existing.IsValidId();
         if (alreadyInSet)
         {
-            auto elements = static_cast<FTriggeredEffectElement*>(set.Sparse.Elements.Data);
-            elements[existing.Index].Effect = element->Effect;
+            GetElement(set, existing.Index).Effect = element->Effect;
             Unknown_14048a0a0(reinterpret_cast<FSparseArray16*>(&set.Sparse), id.Index, 1);
             id = existing;
         }
