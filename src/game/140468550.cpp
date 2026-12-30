@@ -1,6 +1,5 @@
 // address: 0x140468550
 // name: UDdsSteamHelpersFunctionLibrary_ActivateSteamOverlayURL
-// attempt: 128 of 387 bytes right, 62 of 84 instructions match
 // Opens a web page in the Steam overlay; returns false without Steam. Takes over the string.
 // uses: __imp_SteamInternal_ContextInit = 0x142da49d0
 // uses: SteamContextData = 0x142b4d210
@@ -40,6 +39,15 @@ static inline FSteamContext* SteamContext()
     return (FSteamContext*)SteamInternal_ContextInit(SteamContextData);
 }
 
+struct FOwnedString : FString
+{
+    ~FOwnedString()
+    {
+        if (Text.Data)
+            FMemoryFree(Text.Data);
+    }
+};
+
 namespace {
     struct FAnsiBuffer
     {
@@ -51,6 +59,12 @@ namespace {
         {
             if (Secondary)
                 FMemoryFree(Secondary);
+        }
+
+        __forceinline char* GetAllocation() const
+        {
+            uint64 inlineMask = 0ull - (Secondary == nullptr);
+            return (char*)((uint64)Secondary | (inlineMask & (uint64)Inline));
         }
     };
 
@@ -69,8 +83,7 @@ namespace {
                 Length = length;
                 if ((uint32)size > 128 && size != 0)
                     Buffer.Secondary = (char*)FMemory_Realloc(Buffer.Secondary, size, 0);
-                uint64 inlineMask = 0ull - (Buffer.Secondary == nullptr);
-                Ptr = (char*)((uint64)Buffer.Secondary | (inlineMask & (uint64)Buffer.Inline));
+                Ptr = Buffer.GetAllocation();
                 ConvertToAnsi(Ptr, size, source, size, '?');
             }
             else
@@ -85,25 +98,16 @@ namespace {
 
 static inline const wchar_t* Chars(const FString& text)
 {
-    auto textValue = text.Text;
-    {
-        if (text.Text.Num)
-            return textValue.Data;
-        return L"";
-    }
+    return text.Text.Num ? text.Text.Data : L"";
 }
 
-bool UDdsSteamHelpersFunctionLibrary_ActivateSteamOverlayURL(FString url)
+bool UDdsSteamHelpersFunctionLibrary_ActivateSteamOverlayURL(FOwnedString url)
 {
     if (SteamContext()->user)
     {
         (SteamContext()->friends)->ActivateGameOverlayToWebPage(
         FAnsiString(Chars(url)).Ptr);
-        if (url.Text.Data)
-            FMemoryFree(url.Text.Data);
         return true;
     }
-    if (url.Text.Data)
-        FMemoryFree(url.Text.Data);
     return false;
 }
