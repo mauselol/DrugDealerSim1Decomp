@@ -4,10 +4,11 @@ name: claims
 on:
   schedule:
     - cron: "17,47 * * * *"
-  # GitHub often skips scheduled runs, so also look whenever a pull request is opened or closed.
-  # pull_request_target is safe here: nothing from the pull request is checked out or run.
-  pull_request_target:
-    types: [opened, closed]
+  # GitHub often skips scheduled runs, so also look when a pull request is checked or merged.
+  # Nothing from the pull request is checked out or run here.
+  workflow_run:
+    workflows: [verify]
+    types: [requested]
   workflow_dispatch:
 permissions:
   pull-requests: write
