@@ -1,6 +1,6 @@
 // address: 0x140474730
 // name: FreeIntStringMap
-// attempt: 258 of 405 bytes right, 98 of 122 instructions match
+// attempt: 220 of 405 bytes right, 104 of 122 instructions match
 // uses: FindFirstSetBit = 0x14023f060
 // uses: ResizeSetElements = 0x140246d00
 // uses: ResizeBitArray = 0x140245dd0
@@ -26,38 +26,37 @@ struct FSparseSet
 
 void FindFirstSetBit(FSetBitIterator* it);
 
-static inline const uint32* BitWords(const FAllocationBits& flags)
+static __forceinline const uint32* BitWords(const FAllocationBits& flags)
 {
     int32 inlineMask = 0ull - (flags.SecondaryData == nullptr);
     return (const uint32*)((uint64)flags.SecondaryData | (inlineMask & (uint64)flags.InlineData));
 }
 
-static inline void SeekSetBit(FSetBitIterator& it)
+static __forceinline void SeekSetBit(FSetBitIterator& it)
 {
     const FAllocationBits& flags = *it.Array;
     const uint32* words = BitWords(flags);
-    int32 lastWord = (flags.NumBits - 1) / 32;
-    uint32 remaining;
-    remaining = words[it.WordIndex] & it.UnvisitedBitMask;
+    int32 num = flags.NumBits;
+    int32 lastWord = (num - 1) / 32;
+    uint32 remaining = words[it.WordIndex] & it.UnvisitedBitMask;
     while (!remaining)
     {
         ++it.WordIndex;
         it.BaseBitIndex += 32;
         if (it.WordIndex > lastWord)
         {
-            it.CurrentBitIndex = flags.NumBits;
+            it.CurrentBitIndex = num;
             return;
         }
         it.UnvisitedBitMask = ~0u;
-        auto wordIndexValue = it.WordIndex;
-        remaining = words[wordIndexValue];
+        remaining = words[it.WordIndex];
     }
     it.Mask = remaining & (0u - remaining);
     unsigned long bit;
     int32 leading = _BitScanReverse(&bit, it.Mask) ? 31 - bit : 32;
     it.CurrentBitIndex = it.BaseBitIndex + 31 - leading;
-    if (it.CurrentBitIndex > flags.NumBits)
-        it.CurrentBitIndex = flags.NumBits;
+    if (it.CurrentBitIndex > num)
+        it.CurrentBitIndex = num;
 }
 
 static __forceinline FSetBitIterator MakeBitIterator(const FAllocationBits& flags, int32 start)
@@ -84,6 +83,17 @@ void ResizeSetElements(void* elements, int32 newMax);
 void ResizeBitArray(FAllocationBits* bits, int32 prevMax);
 void FMemoryFree(void* ptr);
 
+static __forceinline FElement& GetElement(FSparseSet* set, int32 index)
+{
+    return set->Elements.Data[index];
+}
+
+static __forceinline void DestroyElement(FElement& element)
+{
+    if (element.String)
+        FMemoryFree(element.String);
+}
+
 void FreeIntStringMap(FSparseSet* set, int32 slack)
 {
     FSetBitIterator bits = MakeBitIterator(set->AllocationFlags, 0);
@@ -92,9 +102,7 @@ void FreeIntStringMap(FSparseSet* set, int32 slack)
     it.Set = set;
     for (; it.Bits.CurrentBitIndex < it.Bits.Array->NumBits;)
     {
-        FElement& element = it.Set->Elements.Data[it.Bits.CurrentBitIndex];
-        if (element.String)
-            FMemoryFree(element.String);
+        DestroyElement(GetElement(set, it.Bits.CurrentBitIndex));
         it.Bits.UnvisitedBitMask &= ~it.Bits.Mask;
         FindFirstSetBit(&it.Bits);
     }
@@ -103,11 +111,12 @@ void FreeIntStringMap(FSparseSet* set, int32 slack)
         ResizeSetElements(set, slack);
     set->FirstFreeIndex = -1;
     set->NumFreeIndices = 0;
+    FAllocationBits* flags = &set->AllocationFlags;
     int32 newMaxBits = (slack + 31) / 32 * 32;
-    set->AllocationFlags.NumBits = 0;
-    if (set->AllocationFlags.MaxBits != newMaxBits)
+    flags->NumBits = 0;
+    if (flags->MaxBits != newMaxBits)
     {
-        set->AllocationFlags.MaxBits = newMaxBits;
-        ResizeBitArray(&set->AllocationFlags, 0);
+        flags->MaxBits = newMaxBits;
+        ResizeBitArray(flags, 0);
     }
 }
