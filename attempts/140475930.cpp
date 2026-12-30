@@ -1,6 +1,6 @@
 // address: 0x140475930
 // name: AWorldTimeAndConditions::GetAnyTimeSunPower
-// attempt: 214 of 548 bytes right, 89 of 135 instructions match
+// attempt: 208 of 548 bytes right, 98 of 135 instructions match
 // uses: AWorldTimeAndConditions::GetAnyTimeCloudsSunFactor = 0x140475860
 // uses: AWorldTimeAndConditions::GetSunPowerAfterBounced = 0x140479c50
 // uses: InverseLerp = 0x140499230
@@ -31,8 +31,8 @@ static __forceinline float InverseLerpClamped(float from, float to, float value)
 
 static __forceinline float BouncedSunPower(float angle)
 {
-    float direct = 0.0f;
     float reflected = 0.0f;
+    float direct = 0.0f;
     if (angle <= 0.0f)
     {
         reflected = 0.0f;
@@ -83,8 +83,8 @@ float AWorldTimeAndConditions::GetAnyTimeSunPower(int32 index, float hour)
     else
         progress = 1.0f - InverseLerpClamped(noon, sunset, hour);
 
-    float distance = factors->sunOrbitDistance;
     float bounced = BouncedSunPower(Lerp(0.0f, angle, progress));
+    float distance = factors->sunOrbitDistance;
     float clouds = GetAnyTimeCloudsSunFactor(index, hour);
-    return clouds * distance * (bounced * distance * distance);
+    return clouds * distance * distance * distance * bounced;
 }
