@@ -1,12 +1,12 @@
 // address: 0x1404871b0
 // name: UNextSingleton::ReassignWorld
-// attempt: 99 of 2215 bytes right, 181 of 582 instructions match
+// attempt: 103 of 2215 bytes right, 184 of 582 instructions match
 // uses: ??0FSearchState@@QEAA@PEAVUWorld@@U?$TSubclassOf@UAActor@@@@@Z = 0x1402e0ad0
 // uses: StepToNextActor = 0x1402e14f0
 // uses: Unknown_1402396a0 = 0x1402396a0
 // uses: TArrayFloatResizeGrow = 0x1402468e0
 // uses: Unknown_14027e480 = 0x14027e480
-// uses: Unknown_1402ff420 = 0x1402ff420
+// uses: ResizeGrow = 0x1402ff420
 // uses: Unknown_14045dd40 = 0x14045dd40
 // uses: Unknown_140465a60 = 0x140465a60
 // uses: sub_1404a5d80 = 0x1404a5d80
@@ -122,28 +122,48 @@ FLevelCollection* GetActiveCollection(const UWorld* world);
 void Unknown_141766e40(void* object, FDelegateHandle value);
 void FMemoryFree(void* memory);
 
-struct FActorList
+struct FActorArray;
+void ResizeGrow(FActorArray* arr, int32 prevNum);
+
+struct FActorArray
 {
     AActor** Data;
     int32 Num;
     int32 Max;
 
-    __forceinline ~FActorList()
+    __forceinline FActorArray() : Data(nullptr), Num(0), Max(0) {}
+    __forceinline ~FActorArray()
     {
         if (Data)
             FMemoryFree(Data);
     }
+    __forceinline AActor* operator[](int32 index) const { return Data[index]; }
 };
+
+static inline int32 AddUninitialized(FActorArray& arr, int32 count = 1)
+{
+    const int32 oldNum = arr.Num;
+    if ((arr.Num += count) > arr.Max)
+        ResizeGrow(&arr, oldNum);
+    return oldNum;
+}
+
+static inline int32 Add(FActorArray& arr, AActor* actor)
+{
+    const int32 index = AddUninitialized(arr, 1);
+    arr.Data[index] = actor;
+    return index;
+}
 
 struct FSearchState
 {
     UWorld* World;
-    FActorList Actors;                                          // 0x08
+    FActorArray Actors;                                          // 0x08
     int32 Index;                                                // 0x18
     bool AtEnd;                                                 // 0x1c
     int32 LookedAt;                                             // 0x20
     AActor* Current;                                            // 0x28
-    FActorList Spawned;                                         // 0x30
+    FActorArray Spawned;                                         // 0x30
     TSubclassOf<AActor> WantedClass;                            // 0x40
     FDelegateHandle SpawnHandle;                                // 0x48
 
@@ -183,7 +203,7 @@ struct FOptionalState
 }
 
 // The listed actors come first, then the ones spawned since.
-static inline AActor* ActorAt(const FActorList& actors, const FActorList& spawned, int32 index)
+static inline AActor* ActorAt(const FActorArray& actors, const FActorArray& spawned, int32 index)
 {
     AActor* result;
     if (index < actors.Num)
@@ -271,8 +291,8 @@ struct FActorSearchBase
 
     __forceinline void Advance()
     {
-        const FActorList& spawned = State->Spawned;
-        const FActorList& actors = State->Actors;
+        const FActorArray& spawned = State->Spawned;
+        const FActorArray& actors = State->Actors;
         const UWorld* world = State->World;
         for (int32 index = State->Index + 1; index < actors.Num + spawned.Num; ++index)
         {
@@ -309,7 +329,6 @@ extern FEngineBase* GEngine;
 
 UClass* sub_1404b0730();
 UClass* sub_1404a5d80();
-void Unknown_1402ff420(void* arr, int32 prevNum);
 void TArrayFloatResizeGrow(void* arr, int32 prevNum);
 void Unknown_14027e480(void* arr, int32 prevNum);
 void Unknown_14045dd40(TArray<WorldContext*>*, const TArray<WorldContext*>&);
@@ -364,33 +383,27 @@ void UNextSingleton::ReassignWorld()
         {
             UWorld* world = contexts.Data[i]->World;
 
-            TArray<AActor*> wtacActors;
+            FActorArray wtacActors;
             {
                 TSubclassOf<AActor> type = {sub_1404b0730()};
                 FActorSearch search(world, type);
                 while (search)
                 {
                     auto actor = *search;
-                    int32 index = wtacActors.Num++;
-                    if (wtacActors.Num > wtacActors.Max)
-                        Unknown_1402ff420(&wtacActors, index);
-                    wtacActors.Data[index] = actor;
+                    Add(wtacActors, actor);
                     search.Advance();
                 }
             }
             AddInt(WTACCounts, wtacActors.Num);
 
-            TArray<AActor*> helperActors;
+            FActorArray helperActors;
             {
                 TSubclassOf<AActor> type = {sub_1404a5d80()};
                 FActorSearch search(world, type);
                 while (search)
                 {
                     auto actor = *search;
-                    int32 index = helperActors.Num++;
-                    if (helperActors.Num > helperActors.Max)
-                        Unknown_1402ff420(&helperActors, index);
-                    helperActors.Data[index] = actor;
+                    Add(helperActors, actor);
                     search.Advance();
                 }
             }
@@ -415,8 +428,6 @@ void UNextSingleton::ReassignWorld()
             AddBool(HelpersList, hasHelper);
             AddBool(MasterHelpers, hasMaster);
 
-            if (helperActors.Data) FMemoryFree(helperActors.Data);
-            if (wtacActors.Data) FMemoryFree(wtacActors.Data);
         }
 
         if (anyMaster == true)
