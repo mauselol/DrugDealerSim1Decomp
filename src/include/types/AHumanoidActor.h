@@ -26,15 +26,16 @@ public:
     uint8 curConcetrations_raw[0x50];  // TMap<int32, float>, 0x418
     class UAbsorbedSubstanceComp* tempCalcFactors;              // 0x468
     class ASubstancesAndEffects* SAEptr;                        // 0x470
-    uint8 unknown_478[0x4];
+    int32 unknown_478;                                          // 0x478
     int32 unknown_47c;                                          // 0x47c
     float unknown_480;                                          // 0x480
     int32 unknown_484;                                          // 0x484
-    uint8 unknown_488[0x4];
+    float unknown_488;                                          // 0x488
     int32 NonCalcMinFrames;                                     // 0x48c
     float NonCalcMinTime;                                       // 0x490
     int32 SomeDebugInteger;                                     // 0x494
-    uint8 unknown_498[0x8];
+    uint8 unknown_498;                                          // 0x498
+    uint8 unknown_499[0x7];
 
 #include "methods/AHumanoidActor.h"
 };
@@ -59,10 +60,13 @@ static_assert(offsetof(AHumanoidActor, checkValue) == 0x414, "layout");
 static_assert(offsetof(AHumanoidActor, curConcetrations_raw) == 0x418, "layout");
 static_assert(offsetof(AHumanoidActor, tempCalcFactors) == 0x468, "layout");
 static_assert(offsetof(AHumanoidActor, SAEptr) == 0x470, "layout");
+static_assert(offsetof(AHumanoidActor, unknown_478) == 0x478, "layout");
 static_assert(offsetof(AHumanoidActor, unknown_47c) == 0x47c, "layout");
 static_assert(offsetof(AHumanoidActor, unknown_480) == 0x480, "layout");
 static_assert(offsetof(AHumanoidActor, unknown_484) == 0x484, "layout");
+static_assert(offsetof(AHumanoidActor, unknown_488) == 0x488, "layout");
 static_assert(offsetof(AHumanoidActor, NonCalcMinFrames) == 0x48c, "layout");
 static_assert(offsetof(AHumanoidActor, NonCalcMinTime) == 0x490, "layout");
 static_assert(offsetof(AHumanoidActor, SomeDebugInteger) == 0x494, "layout");
+static_assert(offsetof(AHumanoidActor, unknown_498) == 0x498, "layout");
 static_assert(sizeof(AHumanoidActor) == 0x4a0, "layout");
