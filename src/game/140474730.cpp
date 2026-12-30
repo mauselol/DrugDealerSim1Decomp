@@ -1,25 +1,41 @@
 // address: 0x140474730
 // name: FreeIntStringMap
-// attempt: 220 of 405 bytes right, 104 of 122 instructions match
 // uses: FindFirstSetBit = 0x14023f060
-// uses: ResizeSetElements = 0x140246d00
+// uses: ResizeElements32 = 0x140246d00
 // uses: ResizeBitArray = 0x140245dd0
 // uses: FMemoryFree = 0x1404ec100
-#include "types/FSetBitIterator.h"
 #include "core.h"
+#include "types/FSetBitIterator.h"
 #include <intrin.h>
+
+void FMemoryFree(void* ptr);
+
+namespace {
+// Destroying an element destroys the string inside it, as in Unreal.
+struct FOwnedString
+{
+    TArray<wchar_t> Text;
+    __forceinline ~FOwnedString()
+    {
+        if (Text.Data)
+            FMemoryFree(Text.Data);
+    }
+};
 
 struct FElement
 {
     int32 Key;
-    void* String;
-    uint8 unknown_10[0x10];
+    FOwnedString String;
+    int32 HashNextId;
+    int32 HashIndex;
+    __forceinline ~FElement() {}
 };
+}
 
 struct FSparseSet
 {
     TArray<FElement> Elements;
-    FAllocationBits AllocationFlags;
+    FAllocationBits Flags;
     int32 FirstFreeIndex;
     int32 NumFreeIndices;
 };
@@ -28,7 +44,7 @@ void FindFirstSetBit(FSetBitIterator* it);
 
 static __forceinline const uint32* BitWords(const FAllocationBits& flags)
 {
-    int32 inlineMask = 0ull - (flags.SecondaryData == nullptr);
+    uint64 inlineMask = 0ull - (flags.SecondaryData == nullptr);
     return (const uint32*)((uint64)flags.SecondaryData | (inlineMask & (uint64)flags.InlineData));
 }
 
@@ -79,44 +95,43 @@ struct FElementIterator
     FSetBitIterator Bits;
 };
 
-void ResizeSetElements(void* elements, int32 newMax);
+void ResizeElements32(void* elements, int32 newMax);
 void ResizeBitArray(FAllocationBits* bits, int32 prevMax);
-void FMemoryFree(void* ptr);
 
-static __forceinline FElement& GetElement(FSparseSet* set, int32 index)
+static __forceinline void Next(FElementIterator& it)
 {
-    return set->Elements.Data[index];
+    it.Bits.UnvisitedBitMask &= ~it.Bits.Mask;
+    FindFirstSetBit(&it.Bits);
 }
 
-static __forceinline void DestroyElement(FElement& element)
+static __forceinline void EmptyBits(FAllocationBits& flags, int32 expectedBits)
 {
-    if (element.String)
-        FMemoryFree(element.String);
+    flags.NumBits = 0;
+    int32 newMax = (expectedBits + 31) / 32 * 32;
+    if (flags.MaxBits != newMax)
+    {
+        flags.MaxBits = newMax;
+        ResizeBitArray(&flags, 0);
+    }
 }
 
-void FreeIntStringMap(FSparseSet* set, int32 slack)
+// Empties a TMap<int32, FString>: frees every string, then makes room for the expected number of elements.
+void FreeIntStringMap(void* map, int32 expected)
 {
-    FSetBitIterator bits = MakeBitIterator(set->AllocationFlags, 0);
+    FSparseSet* set = (FSparseSet*)map;
+    FSetBitIterator bits = MakeBitIterator(set->Flags, 0);
     FElementIterator it;
     it.Bits = bits;
     it.Set = set;
-    for (; it.Bits.CurrentBitIndex < it.Bits.Array->NumBits;)
+    for (; it.Bits.CurrentBitIndex < it.Bits.Array->NumBits; Next(it))
     {
-        DestroyElement(GetElement(set, it.Bits.CurrentBitIndex));
-        it.Bits.UnvisitedBitMask &= ~it.Bits.Mask;
-        FindFirstSetBit(&it.Bits);
+        FElement& element = it.Set->Elements.Data[it.Bits.CurrentBitIndex];
+        element.~FElement();
     }
     set->Elements.Num = 0;
-    if (set->Elements.Max != slack)
-        ResizeSetElements(set, slack);
+    if (set->Elements.Max != expected)
+        ResizeElements32(set, expected);
     set->FirstFreeIndex = -1;
     set->NumFreeIndices = 0;
-    FAllocationBits* flags = &set->AllocationFlags;
-    int32 newMaxBits = (slack + 31) / 32 * 32;
-    flags->NumBits = 0;
-    if (flags->MaxBits != newMaxBits)
-    {
-        flags->MaxBits = newMaxBits;
-        ResizeBitArray(flags, 0);
-    }
+    EmptyBits(set->Flags, expected);
 }
