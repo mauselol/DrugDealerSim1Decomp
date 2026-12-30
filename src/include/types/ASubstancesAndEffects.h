@@ -4,7 +4,9 @@
 
 class ASubstancesAndEffects {
 public:
-    uint8 unknown_000[0x328];
+    uint8 unknown_000[0x34];
+    uint8 tickFlags;                                            // 0x034, PrimaryActorTick of AActor
+    uint8 unknown_035[0x2f3];
     TSubclassOf<class AHumanoidActor> BPT_HealthObject;         // 0x328
     class AHumanoidActor* HealthObject;                         // 0x330
     uint8 StdEffectsList_raw[0x50];  // TSet<ATriggeredDrugEffect*>, 0x338
@@ -59,6 +61,7 @@ public:
 #include "methods/ASubstancesAndEffects.h"
 };
 
+static_assert(offsetof(ASubstancesAndEffects, tickFlags) == 0x34, "layout");
 static_assert(offsetof(ASubstancesAndEffects, BPT_HealthObject) == 0x328, "layout");
 static_assert(offsetof(ASubstancesAndEffects, HealthObject) == 0x330, "layout");
 static_assert(offsetof(ASubstancesAndEffects, StdEffectsList_raw) == 0x338, "layout");
