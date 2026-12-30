@@ -1,6 +1,6 @@
 // address: 0x140463c30
 // name: Unknown_140463c30
-// attempt: 86 of 630 bytes right, 102 of 154 instructions match
+// attempt: 481 of 630 bytes right, 140 of 154 instructions match
 // Constructor: empties the arrays and the map, then resets the bounds.
 // uses: FMemoryFree = 0x1404ec100
 // uses: sub_1404674b0 = 0x1404674b0
@@ -14,20 +14,47 @@ struct FArrayData
     void* Data;
     int32 Num;
     int32 Max;
+    FArrayData() : Data(nullptr), Num(0), Max(0) {}
 };
 
-struct FMapData
+struct FMapElements
 {
-    FArrayData Elements;
+    void* Data;
+    int32 Num;
+    int32 Max;
+    FMapElements() : Data(nullptr), Num(0), Max(0) {}
+};
+
+struct FMapFlags
+{
     uint32 InlineBits[4];
     uint32* SecondaryBits;
     int32 NumBits;
     int32 MaxBits;
+    FMapFlags() : SecondaryBits(nullptr), NumBits(0), MaxBits(0) {}
+};
+
+struct FMapFreeList
+{
     int32 FirstFreeIndex;
     int32 NumFreeIndices;
+    FMapFreeList() : FirstFreeIndex(-1), NumFreeIndices(0) {}
+};
+
+struct FMapHash
+{
     int32 InlineHash;
     void* Hash;
     int32 HashSize;
+    FMapHash() : Hash(nullptr), HashSize(0) {}
+};
+
+struct FMapData
+{
+    FMapElements Elements;
+    FMapFlags Flags;
+    FMapFreeList Free;
+    FMapHash HashTable;
 };
 
 struct FUnknown_140463c30
@@ -46,9 +73,16 @@ struct FUnknown_140463c30
 };
 
 void sub_1404674b0(FMapData* to, FMapData* from);
-void FreeStringIntMap(FMapData* map, int32 value);
+void FreeStringIntMap(void* map, int32 value);
 
 static inline void Clear(FArrayData& a)
+{
+    a.Data = nullptr;
+    a.Num = 0;
+    a.Max = 0;
+}
+
+static inline void Clear(FMapElements& a)
 {
     a.Data = nullptr;
     a.Num = 0;
@@ -68,16 +102,22 @@ static inline void MoveArray(FArrayData& to, FArrayData& from)
     }
 }
 
+static inline void DestructItems(FArrayData* items, int32 count)
+{
+    while (count != 0)
+    {
+        if (items->Data)
+            FMemoryFree(items->Data);
+        ++items;
+        --count;
+    }
+}
+
 static inline void MoveNames(FArrayData& to, FArrayData& from)
 {
     if (&to != &from)
     {
-        FArrayData* item = (FArrayData*)to.Data;
-        for (int32 count = to.Num; count != 0; --count, ++item)
-        {
-            if (item->Data)
-                FMemoryFree(item->Data);
-        }
+        DestructItems((FArrayData*)to.Data, to.Num);
         if (to.Data)
             FMemoryFree(to.Data);
         to.Data = from.Data;
@@ -92,51 +132,46 @@ static inline void MoveMap(FMapData& to, FMapData& from)
     if (&to != &from)
     {
         sub_1404674b0(&to, &from);
-        if (!from.Hash)
-            to.InlineHash = from.InlineHash;
-        if (to.Hash)
-            FMemoryFree(to.Hash);
-        to.Hash = from.Hash;
-        to.HashSize = from.HashSize;
-        from.Hash = nullptr;
-        from.HashSize = 0;
+        if (!from.HashTable.Hash)
+            to.HashTable.InlineHash = from.HashTable.InlineHash;
+        if (to.HashTable.Hash)
+            FMemoryFree(to.HashTable.Hash);
+        to.HashTable.HashSize = from.HashTable.HashSize;
+        to.HashTable.Hash = from.HashTable.Hash;
+        from.HashTable.Hash = nullptr;
     }
 }
 
-static inline void Init(FMapData& map)
+static inline void InitMap(FUnknown_140463c30* self)
 {
-    Clear(map.Elements);
-    map.InlineBits[0] = 0;
-    map.InlineBits[1] = 0;
-    map.InlineBits[2] = 0;
-    map.InlineBits[3] = 0;
-    map.SecondaryBits = nullptr;
-    map.NumBits = 0;
-    map.MaxBits = 0;
-    map.FirstFreeIndex = -1;
-    map.NumFreeIndices = 0;
-    map.Hash = nullptr;
-    map.HashSize = 0;
+    Clear(self->Map.Elements);
+    self->Map.Flags.SecondaryBits = nullptr;
+    self->Map.Flags.NumBits = 0;
+    self->Map.Flags.MaxBits = 0;
+    self->Map.Free.FirstFreeIndex = -1;
+    self->Map.Free.NumFreeIndices = 0;
+    self->Map.HashTable.Hash = nullptr;
+    self->Map.HashTable.HashSize = 0;
 }
 
 FUnknown_140463c30* Unknown_140463c30(FUnknown_140463c30* self)
 {
-    Clear(self->Names);
-    Init(self->Map);
-    Clear(self->ListA);
-    Clear(self->ListB);
-    Clear(self->ListC);
+    self->Names = FArrayData();
+    InitMap(self);
+    self->ListA = FArrayData();
+    self->ListB = FArrayData();
+    self->ListC = FArrayData();
 
     FArrayData names;
     Clear(names);
     MoveNames(self->Names, names);
     {
-        FMapData map;
-        Init(map);
+        FMapData map = FMapData();
         MoveMap(self->Map, map);
+        map.HashTable.HashSize = 0;
         FreeStringIntMap(&map, 0);
-        if (map.SecondaryBits)
-            FMemoryFree(map.SecondaryBits);
+        if (map.Flags.SecondaryBits)
+            FMemoryFree(map.Flags.SecondaryBits);
         if (map.Elements.Data)
             FMemoryFree(map.Elements.Data);
     }
