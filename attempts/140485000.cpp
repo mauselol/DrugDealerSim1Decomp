@@ -1,6 +1,6 @@
 // address: 0x140485000
 // name: ASubstancesAndEffects::CheckEffectTriggers
-// attempt: 781 of 961 bytes right, 236 of 248 instructions match
+// attempt: 882 of 961 bytes right, 243 of 248 instructions match
 // uses: FindFirstSetBit = 0x14023f060
 // uses: Unknown_14045a650 = 0x14045a650
 // uses: DestroyEffectSetElements = 0x140465c80
@@ -70,23 +70,18 @@ struct FOwnedEffectSet : FTriggeredEffectSet
     }
 };
 
-static inline void Advance(FSetBitIterator& it)
-{
-    it.UnvisitedBitMask &= ~it.Mask;
-    FindFirstSetBit(&it);
-}
-
 static inline const uint32* BitWords(const FAllocationBits& flags)
 {
     uint64 inlineMask = 0ull - (flags.SecondaryData == nullptr);
     return (const uint32*)((uint64)flags.SecondaryData | (inlineMask & (uint64)flags.InlineData));
 }
 
-static inline void SeekSetBit(FSetBitIterator& it)
+static __forceinline void SeekSetBit(FSetBitIterator& it)
 {
     const FAllocationBits& flags = *it.Array;
+    int32 num = flags.NumBits;
     const uint32* words = BitWords(flags);
-    int32 lastWord = (flags.NumBits - 1) / 32;
+    int32 lastWord = (num - 1) / 32;
     uint32 remaining = words[it.WordIndex] & it.UnvisitedBitMask;
     while (!remaining)
     {
@@ -94,7 +89,7 @@ static inline void SeekSetBit(FSetBitIterator& it)
         it.BaseBitIndex += 32;
         if (it.WordIndex > lastWord)
         {
-            it.CurrentBitIndex = flags.NumBits;
+            it.CurrentBitIndex = num;
             return;
         }
         it.UnvisitedBitMask = ~0u;
@@ -104,8 +99,8 @@ static inline void SeekSetBit(FSetBitIterator& it)
     unsigned long bit;
     int32 leading = _BitScanReverse(&bit, it.Mask) ? 31 - bit : 32;
     it.CurrentBitIndex = it.BaseBitIndex + 31 - leading;
-    if (it.CurrentBitIndex > flags.NumBits)
-        it.CurrentBitIndex = flags.NumBits;
+    if (it.CurrentBitIndex > num)
+        it.CurrentBitIndex = num;
 }
 
 static __forceinline FSetBitIterator MakeBitIterator(const FAllocationBits& flags, int32 start)
@@ -128,10 +123,40 @@ struct FEffectIterator
     FSetBitIterator Bits;
 };
 
-static inline FEffectIterator MakeIterator(const FTriggeredEffectSet& set, const FSetBitIterator& bits)
+static __forceinline FEffectIterator begin(const FTriggeredEffectSet& set)
 {
-    FEffectIterator it = { &set, bits };
+    FEffectIterator it;
+    FSetBitIterator bits = MakeBitIterator(set.Sparse.Flags, 0);
+    it.Set = &set;
+    it.Bits = bits;
     return it;
+}
+
+static __forceinline FEffectIterator end(const FTriggeredEffectSet& set)
+{
+    FEffectIterator it;
+    FSetBitIterator bits = MakeBitIterator(set.Sparse.Flags, set.Sparse.Flags.NumBits);
+    it.Set = &set;
+    it.Bits = bits;
+    return it;
+}
+
+static __forceinline bool operator!=(const FEffectIterator& a, const FEffectIterator& b)
+{
+    int32 currentBitIndex = a.Bits.CurrentBitIndex;
+    return !(currentBitIndex == b.Bits.CurrentBitIndex && a.Bits.Array == b.Bits.Array && a.Set == b.Set);
+}
+
+static __forceinline void operator++(FEffectIterator& it)
+{
+    it.Bits.UnvisitedBitMask &= ~it.Bits.Mask;
+    FindFirstSetBit(&it.Bits);
+}
+
+static __forceinline ATriggeredDrugEffect* const& operator*(const FEffectIterator& it)
+{
+    auto data = static_cast<const FTriggeredEffectElement*>(it.Set->Sparse.Elements.Data);
+    return data[it.Bits.CurrentBitIndex].Effect;
 }
 
 static inline int32 EffectCount(const FTriggeredEffectSet& set)
@@ -152,25 +177,18 @@ void ASubstancesAndEffects::CheckEffectTriggers(FTriggeredEffectSet& effects, in
         FOwnedEffectSet triggered;
         FTriggeredEffectSet pending;
         Init(pending);
+        for (ATriggeredDrugEffect* const& effect : effects)
         {
-            FEffectIterator it = MakeIterator(effects, MakeBitIterator(effects.Sparse.Flags, 0));
-            FEffectIterator end = MakeIterator(effects, MakeBitIterator(effects.Sparse.Flags, effects.Sparse.Flags.NumBits));
-            while (it.Bits.CurrentBitIndex != end.Bits.CurrentBitIndex ||
-                   it.Bits.Array != end.Bits.Array || it.Set != end.Set)
+            effect->TakeTriggered = taken;
+            effect->substanceIndexTriggering = index;
+            if (effect->CheckTrigger(HealthObject, time) == true && !effect->isWorking)
             {
-                auto& effect = static_cast<const FTriggeredEffectElement*>(it.Set->Sparse.Elements.Data)[it.Bits.CurrentBitIndex].Effect;
-                effect->TakeTriggered = taken;
-                effect->substanceIndexTriggering = index;
-                if (effect->CheckTrigger(HealthObject, time) == true && !effect->isWorking)
-                {
-                    int32 id;
-                    Unknown_14045a650(&triggered, &id, &effect, nullptr);
-                }
-                Advance(it.Bits);
+                int32 id;
+                Unknown_14045a650(&triggered, &id, &effect, nullptr);
             }
         }
         ManageLaunchList(triggered, time);
         pending.HashSize = 0;
-        DestroyEffectSetElements(&pending.Sparse);
+        DestroyEffectSetElements(&pending);
     }
 }
