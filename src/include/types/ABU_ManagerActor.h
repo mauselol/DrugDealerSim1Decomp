@@ -4,7 +4,9 @@
 
 class ABU_ManagerActor {
 public:
-    uint8 unknown_000[0x328];
+    uint8 unknown_000[0x34];
+    uint8 tickFlags;                                            // 0x034, PrimaryActorTick of AActor
+    uint8 unknown_035[0x2f3];
     class AActor* MainBuildingTargetPtr;                        // 0x328
     TArray<class ABU_UpgradeLineActor*> UpgradeLines;           // 0x330
     uint8 SeenUpgrades_raw[0x50];  // TMap<FString, int32>, 0x340
@@ -19,6 +21,7 @@ public:
 #include "methods/ABU_ManagerActor.h"
 };
 
+static_assert(offsetof(ABU_ManagerActor, tickFlags) == 0x34, "layout");
 static_assert(offsetof(ABU_ManagerActor, MainBuildingTargetPtr) == 0x328, "layout");
 static_assert(offsetof(ABU_ManagerActor, UpgradeLines) == 0x330, "layout");
 static_assert(offsetof(ABU_ManagerActor, SeenUpgrades_raw) == 0x340, "layout");
