@@ -5,7 +5,9 @@
 
 class ABU_UpgradeLineActor {
 public:
-    uint8 unknown_000[0x328];
+    uint8 unknown_000[0x34];
+    uint8 tickFlags;                                            // 0x034, PrimaryActorTick of AActor
+    uint8 unknown_035[0x2f3];
     int32 CurrentLevel;                                         // 0x328
     int32 seenMaxLevel;                                         // 0x32c
     TArray<float> SaveSpace;                                    // 0x330
@@ -21,6 +23,7 @@ public:
 #include "methods/ABU_UpgradeLineActor.h"
 };
 
+static_assert(offsetof(ABU_UpgradeLineActor, tickFlags) == 0x34, "layout");
 static_assert(offsetof(ABU_UpgradeLineActor, CurrentLevel) == 0x328, "layout");
 static_assert(offsetof(ABU_UpgradeLineActor, seenMaxLevel) == 0x32c, "layout");
 static_assert(offsetof(ABU_UpgradeLineActor, SaveSpace) == 0x330, "layout");
