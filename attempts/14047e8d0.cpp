@@ -1,6 +1,6 @@
 // address: 0x14047e8d0
 // name: Unknown_14047e8d0
-// attempt: 718 of 832 bytes right, 162 of 201 instructions match
+// attempt: 827 of 832 bytes right, 196 of 201 instructions match
 // uses: FNameToString = 0x1405cb260
 // uses: StrihashDeprecated = 0x14023a210
 // uses: FCString_Stricmp = 0x1402e0990
@@ -36,15 +36,6 @@ struct UClassWithChain
     FClassBaseChain Chain;
 };
 
-struct FUObjectBase
-{
-    void* VTable;
-    int32 ObjectFlags;
-    int32 InternalIndex;
-    uint8* ClassPrivate;
-    FName NamePrivate;
-};
-
 struct FTransform
 {
     uint8 unknown_000[0x10];
@@ -55,6 +46,19 @@ struct USceneComponent
 {
     uint8 unknown_000[0x180];
     FTransform ComponentToWorld;
+};
+
+struct FUObjectBase
+{
+    void* VTable;
+    int32 ObjectFlags;
+    int32 InternalIndex;
+    uint8* ClassPrivate;
+    FName NamePrivate;
+    uint8 unknown_020[0x68];
+    FClassBaseChain Chain;
+    uint8 unknown_098[0xc0];
+    USceneComponent* RootComponent;
 };
 
 struct AStaticMeshActor
@@ -107,9 +111,10 @@ static __forceinline int32* GetAllocation(const FSetHashBuckets& hash)
 static __forceinline FSetElementId FindId(const FStringIntMap& map, const FString& key)
 {
     int32 numElements = map.Sparse.Elements.Num;
-    if (map.Sparse.NumFreeIndices != numElements)
+    if (numElements - map.Sparse.NumFreeIndices)
     {
-        int32 hash = StrihashDeprecated(Chars(key));
+        int32 hash;
+        hash = StrihashDeprecated(Chars(key));
         for (FSetElementId id = GetAllocation(map.Hash)[hash & ((int64)map.HashSize - 1)];
              id.IsValidId(); id = map.Sparse.Elements.Data[id.Index].HashNextId)
         {
@@ -130,7 +135,7 @@ struct FNameString : FString
 };
 }
 
-// As in Unreal: a plain struct of floats on the stack would get a /GS cookie.
+// A plain struct of floats on the stack would get a /GS cookie.
 namespace {
 struct FVectorValue
 {
@@ -153,8 +158,8 @@ static __forceinline FVectorValue GetComponentLocation(const USceneComponent* co
 
 static __forceinline bool IsA(const uint8* objClass, const uint8* targetClass)
 {
-    const FClassBaseChain& targetChain = ((const UClassWithChain*)targetClass)->Chain;
     const FClassBaseChain& objChain = ((const UClassWithChain*)objClass)->Chain;
+    const FClassBaseChain& targetChain = ((const UClassWithChain*)targetClass)->Chain;
     int32 numBases = targetChain.NumClassBasesInChainMinusOne;
     return numBases <= objChain.NumClassBasesInChainMinusOne && objChain.ClassBaseChainArray[numBases] == &targetChain;
 }
@@ -175,10 +180,9 @@ static __forceinline void PushPosition(TArray<FVector>& list, const FVector& val
     list.Data[index] = value;
 }
 
-void Unknown_14047e8d0(FStaticMeshIndex* self, uint8* actor)
+void Unknown_14047e8d0(FStaticMeshIndex* self, FUObjectBase* actor)
 {
-    const FUObjectBase* object = (const FUObjectBase*)actor;
-    FNameString text(object->NamePrivate);
+    FNameString text(actor->NamePrivate);
     if (!FindId(self->Ids, text).IsValidId())
     {
         bool found = false;
@@ -193,7 +197,7 @@ void Unknown_14047e8d0(FStaticMeshIndex* self, uint8* actor)
             FSetElementId added;
             MapEmplace(&self->Ids, &added, FStringIntPair{ &text, &id }, nullptr);
 
-            USceneComponent* root = ((const AStaticMeshActor*)actor)->RootComponent;
+            USceneComponent* root = actor->RootComponent;
             FVectorValue location = root ? GetComponentLocation(root)
                                          : reinterpret_cast<const FVectorValue&>(ZeroVector);
             FVectorValue position = location;
@@ -201,8 +205,7 @@ void Unknown_14047e8d0(FStaticMeshIndex* self, uint8* actor)
 
             if (self->Split == 1)
             {
-                if (!IsA(object->ClassPrivate, StaticMeshActorStaticClass()))
-                    actor = nullptr;
+                actor = !IsA(actor->ClassPrivate, StaticMeshActorStaticClass()) ? nullptr : actor;
                 PushPointer(self->Matching, actor);
             }
             else
