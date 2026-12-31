@@ -1,6 +1,6 @@
 // address: 0x140491480
 // name: ALockpickPuzzle::Tick
-// attempt: 1146 of 1195 bytes right, 230 of 242 instructions match
+// attempt: 1181 of 1195 bytes right, 241 of 242 instructions match
 // uses: ALockpickPuzzle::GetCurrentResistance = 0x140477630
 // uses: ALockpickPuzzle::IsBobbyPinInUnlockZone = 0x14047d590
 // uses: ALockpickPuzzle::Unknown_140482830 = 0x140482830
@@ -14,6 +14,29 @@
 void Unknown_1411954d0(ALockpickPuzzle*, float);
 float InverseLerp(float, float, float, bool);
 float Lerp(float, float, float);
+
+// Mirrors ALockpickPuzzle::GetDifficultyMeta, which the game inlines here.
+static __forceinline float DifficultyMeta(ALockpickPuzzle* self, int32 metaIndex)
+{
+    switch (metaIndex)
+    {
+    case 0: return self->dfcRangeMin.Data[self->difficultyLevel];
+    case 1: return self->dfcRangeMax.Data[self->difficultyLevel];
+    case 2: return self->screwDriverRangeMin.Data[self->difficultyLevel];
+    case 3: return self->screwDriverRangeMax.Data[self->difficultyLevel];
+    case 4: return self->difficultyAngleMargins.Data[self->difficultyLevel];
+    case 5: return self->difficultyTimeMargins.Data[self->difficultyLevel];
+    case 6: return self->targetedBobbyPinAngle - self->difficultyRotationMarginBefore.Data[self->difficultyLevel];
+    case 7: return self->difficultyRotationMarginAfter.Data[self->difficultyLevel] + self->targetedBobbyPinAngle;
+    case 8: return self->targetedScrewDriverAngle - DifficultyMeta(self, 4);
+    case 9: return DifficultyMeta(self, 4) + self->targetedScrewDriverAngle;
+    case 10: return self->difficultyUnlockingTimes.Data[self->difficultyLevel];
+    case 11: return self->difficultyHealthDrops.Data[self->difficultyLevel];
+    case 12: return self->targetedScrewDriverAngle - self->targetedScrewDriverAngle * self->difficultyScrewDriverFactorA.Data[self->difficultyLevel];
+    case 13: return self->targetedScrewDriverAngle - self->targetedScrewDriverAngle * self->difficultyScrewDriverFactorB.Data[self->difficultyLevel];
+    default: return 0.0f;
+    }
+}
 
 static __forceinline float Progress(float time, float duration)
 {
@@ -45,9 +68,8 @@ void ALockpickPuzzle::Tick(float deltaTime)
                 screwDriverAngle = ShakeAngle(progress, shakeAmplitude);
                 if (flag36a == true)
                 {
-                    float drop = difficultyHealthDrops.Data[difficultyLevel];
-                    Unknown_140482830(deltaTime / difficultyTimeMargins.Data[difficultyLevel] *
-                                      drop * baseShakeDamageFactor, false);
+                    Unknown_140482830(deltaTime / DifficultyMeta(this, 5) *
+                                      DifficultyMeta(this, 11) * baseShakeDamageFactor, false);
                 }
             }
             else
@@ -95,7 +117,7 @@ void ALockpickPuzzle::Tick(float deltaTime)
     else if (flag43d == true)
     {
         float resistance = GetCurrentResistance();
-        float duration = difficultyUnlockingTimes.Data[difficultyLevel];
+        float duration = DifficultyMeta(this, 10);
         float limit = Lerp(0.f, 90.2f, 1.f - resistance);
         resistanceAngle = limit;
         float speed = baseScrewDriverSpeed / duration;
@@ -114,8 +136,8 @@ void ALockpickPuzzle::Tick(float deltaTime)
                     if (progress < 1.f) screwDriverAngle = limit + ShakeAngle(progress, shakeAmplitude);
                     else RandomizeShake();
                 }
-                float drop = difficultyHealthDrops.Data[difficultyLevel];
-                Unknown_140482830(deltaTime / difficultyTimeMargins.Data[difficultyLevel] * drop, true);
+                Unknown_140482830(deltaTime / DifficultyMeta(this, 5) *
+                                  DifficultyMeta(this, 11), true);
             }
             else if (!(screwDriverAngle < 89.5f))
             {
@@ -131,7 +153,7 @@ void ALockpickPuzzle::Tick(float deltaTime)
         }
     }
     else if (screwDriverAngle > 0.f)
-        screwDriverAngle -= baseScrewDriverSpeed / difficultyUnlockingTimes.Data[difficultyLevel] * deltaTime;
+        screwDriverAngle -= baseScrewDriverSpeed / DifficultyMeta(this, 10) * deltaTime;
     else if (screwDriverAngle < 0.f)
         screwDriverAngle = 0.f;
 }
