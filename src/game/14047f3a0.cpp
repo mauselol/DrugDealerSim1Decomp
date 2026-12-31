@@ -1,31 +1,28 @@
 // address: 0x14047f3a0
 // name: Unknown_14047f3a0
-// attempt: 1955 of 3111 bytes right, 559 of 634 instructions match
 #include "core.h"
 #include "types/ASubstancesAndEffects.h"
 #include "types/USDB_BodyHealthComp.h"
 #include "types/UEB_Perception.h"
 extern "C" float sqrtf(float x);
 
+static inline float Clamp(float value, float minValue, float maxValue)
+{
+    minValue = value > minValue ? value : minValue;
+    return minValue < maxValue ? minValue : maxValue;
+}
+
 static inline float MergeValue(float factorDefault, float current, float source, float minValue, float maxValue,
     float factor, bool clamp)
 {
     if (source == factorDefault)
         return current;
-    if (factor > 1.0f)
-        factor = sqrtf(sqrtf(factor));
+    factor = factor > 1.0f ? sqrtf(sqrtf(factor)) : factor;
     float scaled = source * factor;
-    float value;
     // NOTE: the game uses the default as the base when the two compare equal.
-    if (factorDefault != current)
-        value = current + scaled;
-    else
-        value = factorDefault + scaled;
+    float value = factorDefault != current ? current + scaled : factorDefault + scaled;
     if (clamp == true)
-    {
-        value = value < minValue ? minValue : value;
-        value = value < maxValue ? value : maxValue;
-    }
+        value = Clamp(value, minValue, maxValue);
     return value;
 }
 
