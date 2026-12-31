@@ -58,7 +58,8 @@ public:
     float shakeDuration;                                        // 0x44c
     float shakeAmplitude;                                       // 0x450
     float unknown_454;                                          // 0x454
-    uint8 unknown_458[0x4];                                     // 0x458
+    bool unknown_458;                                           // 0x458
+    uint8 unknown_459[0x3];
     int32 unknown_45c;                                          // 0x45c
     float shakeDurationBase;                                    // 0x460
     float shakeAmplitudeBase;                                   // 0x464

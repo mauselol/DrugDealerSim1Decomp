@@ -79,7 +79,7 @@ ALockpickPuzzle* ALockpickPuzzle_Constructor(ALockpickPuzzle* self)
     self->shakeDuration = 0.0f;
     self->shakeAmplitude = 0.0f;
     self->unknown_454 = 0.0f;
-    self->unknown_458[0] = 0;
+    self->unknown_458 = false;
     self->unknown_45c = 6;
     self->shakeDurationBase = 30.0f;
     self->shakeAmplitudeBase = 2.5f;
