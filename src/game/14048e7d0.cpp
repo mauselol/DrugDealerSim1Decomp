@@ -1,6 +1,5 @@
 // address: 0x14048e7d0
 // name: UCepWeatherComponent::Unknown_14048e7d0
-// attempt: 135 of 2221 bytes right, 178 of 490 instructions match
 // uses: __imp_rand = 0x141ea38b0
 // uses: AWorldTimeAndConditions::GetAnyTimeSunPower = 0x140475930
 // uses: UDayConditionsLogger_UE::SetValueByIndex = 0x14048e5b0
@@ -10,9 +9,14 @@
 
 extern "C" __declspec(dllimport) int32 rand();
 
+static inline float FRand()
+{
+    return (float)rand() * (1.0f / 32767.0f);
+}
+
 static inline float RandRange(float a, float b)
 {
-    return a + (float)rand() * (1.0f / 32767.0f) * (b - a);
+    return a + (b - a) * FRand();
 }
 
 static inline int32 HourToIndex(UDayConditionsLogger_UE* logger, float hour)
@@ -37,8 +41,9 @@ static inline void ClampRange(float& lo, float& hi, float minBound, float maxBou
 {
     if (lo < minBound)
     {
-        hi += minBound - lo;
+        float missing = minBound - lo;
         lo = minBound;
+        hi += missing;
         if (hi > maxBound)
             hi = maxBound;
     }
@@ -50,13 +55,45 @@ static inline void ClampRange(float& lo, float& hi, float minBound, float maxBou
     }
 }
 
+static inline void StartSession(UDayConditionsLogger_UE* logger, float startValue)
+{
+    if (startValue >= 0.0f)
+        logger->startCommitVal = 0.0f;
+    logger->commitingMode = true;
+    logger->lastWriteIndex = -1;
+    logger->firstCommitIndex = -1;
+}
+
+static inline void EndSession(UDayConditionsLogger_UE* logger)
+{
+    logger->commitingMode = false;
+    logger->lastWriteIndex = -1;
+    logger->firstCommitIndex = -1;
+}
+
+static inline float RandAround(float middle, float spread, float minBound, float maxBound)
+{
+    float lo = middle - spread;
+    float hi = middle + spread;
+    ClampRange(lo, hi, minBound, maxBound);
+    return RandRange(lo, hi);
+}
+
+static inline void KeepInYear(int32& day, int32 daysLen)
+{
+    while (day >= daysLen)
+        day -= daysLen;
+}
+
 static inline float EaseOutQuad(float t)
 {
     if (t <= 0.0f)
-        return 0.0f;
-    if (t >= 1.0f)
-        return 1.0f;
-    return t * (1.0f - t + 1.0f);
+        t = 0.0f;
+    else if (t >= 1.0f)
+        t = 1.0f;
+    else
+        t *= 1.0f - t + 1.0f;
+    return t;
 }
 
 void UCepWeatherComponent::Unknown_14048e7d0(int32 day)
@@ -68,7 +105,7 @@ void UCepWeatherComponent::Unknown_14048e7d0(int32 day)
     float diff = dA - dB;
     if (diff < 0.0f)
     {
-        diff = -diff;
+        diff *= -1.0f;
         float tmp = dB;
         dB = dA;
         dA = tmp;
@@ -82,19 +119,18 @@ void UCepWeatherComponent::Unknown_14048e7d0(int32 day)
     if (dB > 1.0f)
     {
         float over = dB - 1.0f;
-        dA -= over;
         dB = 1.0f;
+        dA -= over;
     }
 
     float density = RandRange(dA, dB);
     float rainLenFrac = (density + seasonCalcRainChance.Data[day]) * 0.5f;
     float rainHours = rainLenFrac * 24.0f;
-    float cBase = density * 1.5f;
     float startHour = RandRange(0.0f, 24.0f - rainHours);
-    float endHour = startHour + rainHours;
+    float cBase = density * 1.5f;
 
     seasonRainStartHour.Data[day] = startHour;
-    seasonRainEndHour.Data[day] = endHour;
+    seasonRainEndHour.Data[day] = startHour + rainHours;
     seasonRainDensity.Data[day] = density;
 
     UDayConditionsLogger_UE* clouds = rootHandler->seasonClouds.Data[day];
@@ -102,19 +138,11 @@ void UCepWeatherComponent::Unknown_14048e7d0(int32 day)
     UDayConditionsLogger_UE* heat = rootHandler->seasonHeatProfile.Data[day];
 
     int32 startIdx = HourToIndex(clouds, startHour);
-    int32 endIdx = HourToIndex(clouds, endHour);
+    int32 endIdx = HourToIndex(clouds, startHour + rainHours);
 
-    clouds->commitingMode = true;
-    clouds->lastWriteIndex = -1;
-    clouds->firstCommitIndex = -1;
-
-    rain->commitingMode = true;
-    rain->lastWriteIndex = -1;
-    rain->firstCommitIndex = -1;
-
-    heat->commitingMode = true;
-    heat->lastWriteIndex = -1;
-    heat->firstCommitIndex = -1;
+    StartSession(clouds, -1.0f);
+    StartSession(rain, -1.0f);
+    StartSession(heat, -1.0f);
 
     int32 step = clouds->commitJumps;
     if (step > endIdx - startIdx)
@@ -125,37 +153,27 @@ void UCepWeatherComponent::Unknown_14048e7d0(int32 day)
     float sunCount = 0.0f;
     for (float h = startHour - 16.0f; h < startHour; h += 1.0f)
     {
-        int32 d = day;
+        int32 rainDay = day;
         float wrappedH = h;
         while (wrappedH < 0.0f)
         {
             wrappedH += 24.0f;
-            d--;
+            day--;
         }
-        while (d < 0)
-            d += yearDaysLen;
-        sunSum += rootHandler->GetAnyTimeSunPower(d, wrappedH);
+        while (day < 0)
+            day += yearDaysLen;
+        sunSum += rootHandler->GetAnyTimeSunPower(day, wrappedH);
         sunCount += 1.0f;
+        day = rainDay;
     }
-    float avgSun = sunSum / sunCount;
 
     float lastHeatVal = 0.0f;
     for (int32 idx = startIdx; idx <= endIdx; idx += step)
     {
-        float cMax = cBase + 1.5f;
-        float cMin = cBase + 0.5f;
-        ClampRange(cMin, cMax, 1.25f, 2.5f);
-        float cVal = RandRange(cMin, cMax);
-
-        float rMin = rainLenFrac - 0.3f;
-        float rMax = rainLenFrac + 0.3f;
-        ClampRange(rMin, rMax, 0.2f, 1.0f);
-        float hMin = avgSun - 0.2f;
-        float rVal = RandRange(rMin, rMax);
-
-        float hMax = avgSun + 0.2f;
-        ClampRange(hMin, hMax, 0.1f, 0.5f);
-        lastHeatVal = RandRange(hMin, hMax);
+        float cVal = RandAround(cBase + 1.0f, 0.5f, 1.25f, 2.5f);
+        float rVal = RandAround(rainLenFrac, 0.3f, 0.2f, 1.0f);
+        float avgSun = sunSum / sunCount;
+        lastHeatVal = RandAround(avgSun, 0.2f, 0.1f, 0.5f);
 
         clouds->SetValueByIndex(idx, cVal);
         rain->SetValueByIndex(idx, rVal);
@@ -170,7 +188,7 @@ void UCepWeatherComponent::Unknown_14048e7d0(int32 day)
     int32 prevDay = day;
     bool crossedDay = false;
     UDayConditionsLogger_UE* curHeat = heat;
-    float h = endHour;
+    float h = startHour + rainHours;
     while (remaining > 0.0f)
     {
         offset += step;
@@ -180,21 +198,14 @@ void UCepWeatherComponent::Unknown_14048e7d0(int32 day)
             h -= 24.0f;
             curDay++;
         }
-        while (curDay >= yearDaysLen)
-            curDay -= yearDaysLen;
+        KeepInYear(curDay, yearDaysLen);
         if (curDay != prevDay)
         {
-            curHeat->commitingMode = false;
-            curHeat->lastWriteIndex = -1;
-            curHeat->firstCommitIndex = -1;
+            EndSession(curHeat);
             if (day == prevDay)
                 crossedDay = true;
             curHeat = rootHandler->seasonHeatProfile.Data[curDay];
-            if (lastHeatVal >= 0.0f)
-                curHeat->startCommitVal = 0.0f;
-            curHeat->commitingMode = true;
-            curHeat->lastWriteIndex = -1;
-            curHeat->firstCommitIndex = -1;
+            StartSession(curHeat, lastHeatVal);
             prevDay = curDay;
         }
         float sunPow = rootHandler->GetAnyTimeSunPower(curDay, h);
@@ -202,44 +213,37 @@ void UCepWeatherComponent::Unknown_14048e7d0(int32 day)
         curHeat->SetValueByIndex(HourToIndex(curHeat, h), EaseOutQuad(sunPow));
     }
 
-    clouds->commitingMode = false;
-    clouds->lastWriteIndex = -1;
-    clouds->firstCommitIndex = -1;
+    EndSession(clouds);
     if (startIdx > 0)
     {
         int32 i = (int32)startHour;
         int32 j = (int32)(startHour - 1.0f);
-        clouds->vals.Data[j] = (clouds->vals.Data[i] + clouds->vals.Data[j]) * 0.5f;
+        float value = (clouds->vals.Data[i] + clouds->vals.Data[j]) * 0.5f;
         clouds->curWriteIndex = j;
+        clouds->vals.Data[j] = value;
     }
 
-    rain->commitingMode = false;
-    rain->lastWriteIndex = -1;
-    rain->firstCommitIndex = -1;
+    EndSession(rain);
 
     if (!crossedDay)
     {
-        heat->commitingMode = false;
-        heat->lastWriteIndex = -1;
-        heat->firstCommitIndex = -1;
+        EndSession(heat);
     }
     if (curHeat->commitingMode == 1)
     {
-        curHeat->commitingMode = false;
-        curHeat->lastWriteIndex = -1;
-        curHeat->firstCommitIndex = -1;
+        EndSession(curHeat);
     }
 
     float fogScore = rainHours * density * 2.0f;
     int32 nextDay = day + 1;
-    while (nextDay >= yearDaysLen)
-        nextDay -= yearDaysLen;
+    KeepInYear(nextDay, yearDaysLen);
     float nextSunrise = sunDataSunrises.Data[nextDay];
     float threshold = nextSunrise + 24.0f - seasonRainEndHour.Data[day];
     if (fogScore > threshold)
     {
-        float fogDensity = EaseOutQuad((fogScore - threshold) / (48.0f - (nextSunrise + nextSunrise)));
+        fogScore = (fogScore - threshold) / (48.0f - (nextSunrise + nextSunrise));
+        fogScore = EaseOutQuad(fogScore);
         seasonFogSet.Data[nextDay] = true;
-        seasonFogDensity.Data[nextDay] = fogDensity;
+        seasonFogDensity.Data[nextDay] = fogScore;
     }
 }
