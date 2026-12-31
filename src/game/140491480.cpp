@@ -1,6 +1,5 @@
 // address: 0x140491480
 // name: ALockpickPuzzle::Tick
-// attempt: 1181 of 1195 bytes right, 241 of 242 instructions match
 // uses: ALockpickPuzzle::GetCurrentResistance = 0x140477630
 // uses: ALockpickPuzzle::IsBobbyPinInUnlockZone = 0x14047d590
 // uses: ALockpickPuzzle::Unknown_140482830 = 0x140482830
@@ -11,9 +10,9 @@
 // uses: Unknown_1411954d0 = 0x1411954d0
 #include "types/ALockpickPuzzle.h"
 
-void Unknown_1411954d0(ALockpickPuzzle*, float);
-float InverseLerp(float, float, float, bool);
-float Lerp(float, float, float);
+void Unknown_1411954d0(void* actor, float deltaTime);
+float InverseLerp(float from, float to, float value, bool unbound);
+float Lerp(float from, float to, float amount);
 
 // Mirrors ALockpickPuzzle::GetDifficultyMeta, which the game inlines here.
 static __forceinline float DifficultyMeta(ALockpickPuzzle* self, int32 metaIndex)
@@ -90,7 +89,7 @@ void ALockpickPuzzle::Tick(float deltaTime)
                 }
             }
         }
-        if (unknown_458[0] == 1)
+        if (unknown_458 == true)
         {
             unknown_470 += deltaTime;
             if (screwDriverAngle > 0.f)
@@ -108,7 +107,7 @@ void ALockpickPuzzle::Tick(float deltaTime)
                 if ((unknown_454 += deltaTime) >= releaseDelay)
                 {
                     unknown_454 = 0.f;
-                    unknown_458[0] = 0;
+                    unknown_458 = false;
                     flag440 = false;
                 }
             }
