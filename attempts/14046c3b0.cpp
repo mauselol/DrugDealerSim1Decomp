@@ -1,6 +1,6 @@
 // address: 0x14046c3b0
 // name: sub_14046c3b0
-// attempt: 728 of 1893 bytes right, 353 of 506 instructions match
+// attempt: 1853 of 1893 bytes right, 501 of 506 instructions match
 // uses: FindFirstSetBit = 0x14023f060
 // uses: ResizeBitArray = 0x140245dd0
 // uses: ResizeSetElements = 0x140246e60
@@ -120,8 +120,8 @@ static inline void SeekSetBit(FSetBitIterator& it)
 {
     const FAllocationBits& flags = *it.Array;
     const uint32* words = BitWords(flags);
-    uint32 remaining = words[it.WordIndex] & it.UnvisitedBitMask;
     int32 lastWord = (flags.NumBits - 1) / 32;
+    uint32 remaining = words[it.WordIndex] & it.UnvisitedBitMask;
     while (!remaining)
     {
         ++it.WordIndex;
@@ -148,7 +148,7 @@ static __forceinline FSetBitIterator MakeBitIterator(const FAllocationBits& flag
     it.WordIndex = start >> 5;
     it.Mask = 1u << (start & 31);
     it.Array = &flags;
-    it.UnvisitedBitMask = ~0u << (start & 31);
+    it.UnvisitedBitMask = ~0 << (start & 31);
     it.CurrentBitIndex = start;
     it.BaseBitIndex = start & ~31;
     if (it.CurrentBitIndex != it.Array->NumBits)
@@ -176,7 +176,7 @@ static inline int32 SetCount(const FTriggeredEffectSet& set)
 static __forceinline uint32 HashCombine(uint32 a, uint32 c)
 {
     uint32 b = 0x9e3779b9u;
-    a += 0x9e3779b9;
+    a += b;
     a -= b; a -= c; a ^= (c >> 13);
     b -= c; b -= a; b ^= (a << 8);
     c -= a; c -= b; c ^= (b >> 13);
@@ -191,45 +191,47 @@ static __forceinline uint32 HashCombine(uint32 a, uint32 c)
 
 static __forceinline void RemoveByKey(FTriggeredEffectSet& set, UAbsorbedSubstance* key)
 {
-    if (set.Sparse.NumFreeIndices == set.Sparse.Elements.Num)
-        return;
-
-    int32* secondary = set.Hash.Secondary;
-    int64 mask = (int64)set.HashSize - 1;
-    int32 h = (int32)HashCombine((uint32)((uint64)key >> 4), 0);
-    uint64 hashData = (uint64)secondary;
-    int32* buckets = (int32*)(hashData | (-(int64)!hashData & (uint64)&set.Hash.Inline));
-    int32 id = buckets[h & mask];
-    FSubstanceElement* data = (FSubstanceElement*)set.Sparse.Elements.Data;
-    while (id != -1)
+    if (set.Sparse.Elements.Num - set.Sparse.NumFreeIndices != 0)
     {
-        if (data[id].Ptr == key)
-            break;
-        id = data[id].HashNextId;
-    }
-    if (id == -1)
-        return;
-
-    int32 bucketIdx = (int32)((int64)data[id].HashIndex & mask);
-    int32* link = &buckets[bucketIdx];
-    while (*link != -1)
-    {
-        if (*link == id)
+        int32* secondary = set.Hash.Secondary;
+        int64 mask = (int64)set.HashSize - 1;
+        int32 h = (int32)HashCombine((uint32)((uint64)key >> 4), 0);
+        uint64 hashData = (uint64)secondary;
+        int32* buckets = (int32*)(hashData | (-(int64)!hashData & (uint64)&set.Hash.Inline));
+        int32 id = buckets[h & mask];
+        if (id == -1)
+            return;
+        FSubstanceElement* data = (FSubstanceElement*)set.Sparse.Elements.Data;
+        while (id != -1)
         {
-            *link = data[id].HashNextId;
-            break;
+            if (data[id].Ptr == key)
+                break;
+            id = data[id].HashNextId;
         }
-        link = &data[*link].HashNextId;
+        if (id == -1)
+            return;
+        FSubstanceElement& element = data[id];
+        int32* link = &buckets[(int64)element.HashIndex & mask];
+        while (*link != -1)
+        {
+            if (*link == id)
+            {
+                *link = element.HashNextId;
+                break;
+            }
+            link = &data[*link].HashNextId;
+        }
+        uint32 bitMask = _rotl(1u, id);
+        if (set.Sparse.NumFreeIndices != 0)
+            *(int32*)&((FSubstanceElement*)set.Sparse.Elements.Data)[set.Sparse.FirstFreeIndex] = id;
+        FSubstanceElement* freeData = (FSubstanceElement*)set.Sparse.Elements.Data;
+        *(int32*)&freeData[id] = -1;
+        *((int32*)&freeData[id] + 1) = set.Sparse.NumFreeIndices > 0 ? set.Sparse.FirstFreeIndex : -1;
+        ++set.Sparse.NumFreeIndices;
+        set.Sparse.FirstFreeIndex = id;
+        BitWordsMutable(set.Sparse.Flags)[id / 32] &= ~bitMask;
+        return;
     }
-
-    uint32 bitMask = _rotl(1u, id);
-    if (set.Sparse.NumFreeIndices != 0)
-        *(int32*)&data[set.Sparse.FirstFreeIndex] = id;
-    *(int32*)&data[id] = -1;
-    *((int32*)&data[id] + 1) = set.Sparse.NumFreeIndices > 0 ? set.Sparse.FirstFreeIndex : -1;
-    ++set.Sparse.NumFreeIndices;
-    set.Sparse.FirstFreeIndex = id;
-    BitWordsMutable(set.Sparse.Flags)[id / 32] &= ~bitMask;
 }
 
 static __forceinline void AddPointer(TArray<UAbsorbedSubstance*>* arr, UAbsorbedSubstance* const& item)
@@ -265,8 +267,14 @@ void sub_14046c3b0(void* self, float value)
         return;
 
     float now;
-    if (gNextSingleton->worldAssigned == true && gNextSingleton->WTAC && gNextSingleton->WTAC->timeProfileInstance)
-        now = gNextSingleton->WTAC->timeProfileInstance->dayFloatResult();
+    if (gNextSingleton->worldAssigned == true)
+    {
+        AWorldTimeAndConditions* wtac = gNextSingleton->WTAC;
+        if (wtac && wtac->timeProfileInstance)
+            now = wtac->timeProfileInstance->dayFloatResult();
+        else
+            now = 0.0f;
+    }
     else
         now = 0.0f;
 
