@@ -21,15 +21,28 @@ description: Solve and submit functions of the Drug Dealer Simulator decompilati
    If it calls a method of another class, declare that one in *that* class's file and include its type too.
 6. Write the C++. Use the field names from `src/include/types/<Class>.h`; the comments there give the offsets.
    If the game reads inside an `unknown_` block, see *Unnamed fields* below.
-7. `python dds.py check ADDR`. Lines marked GAME and YOURS are the differences. Change the C++ and repeat.
+7. `python dds.py check ADDR`. By default it prints hints: moved or unpaired calls, changed references or
+   constants, stack slots, register swaps, jumps and source lines (`~line N`). They are estimates. The last line
+   tells how many exact GAME/YOURS lines are hidden; `python dds.py check ADDR --full` shows them. Change one
+   thing and repeat. If every difference is only register choice, stack slots, address form or harmless order, it
+   adds a place-only hint; unwind data, clean source and declarations still have to be checked yourself.
 8. On `MATCH`, read the result once more against *Code quality* and *What counts as a trick* in `AGENTS.md`, and look at
-   `python dds.py quality ADDR`. Then run `python dds.py verify`, and delete `attempts/<address>.cpp` if there is one.
+   `python dds.py quality ADDR`. Then run `python dds.py verify`, and delete its attempt and any
+   `attempts/<address>.equiv` record.
 
 If you give up after your tries, run `python dds.py save ADDR`. It moves your file to `attempts/` for the next solver
 if it is closer than what is there. Keep the header lines it needs and include them and the attempt in your pull request
 (*Submit*). If it is not saved, delete your file and the lines you added for it.
 
 A `MATCH` that needs a trick is not solved: save it as an attempt and say which line it is.
+
+## Equivalent (not solved)
+
+A clean saved draft that only differs in registers, stack slots, address form or harmless instruction order, and
+fits the game's unwind data and solved declarations, may be recorded as equivalent, never as solved. Read
+*Equivalent (not solved)* in AGENTS.md for the rule, the record fields and who may confirm it. Save the draft, run
+`python dds.py equiv ADDR` for the hashes and hint, write `attempts/<address>.equiv` with `state: candidate` and
+stop there; a second agent confirms it.
 
 ## Claim (ask the user first)
 
