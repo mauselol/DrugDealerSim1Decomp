@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT))
 import dds  # noqa: E402
 
 REPO = "https://github.com/mauselol/DrugDealerSim1Decomp.git"
-ALLOWED = re.compile(r"src/game/[0-9a-f]+\.cpp|src/include/(types|methods)/\w+\.h|attempts/[0-9a-f]+\.cpp")
+ALLOWED = re.compile(r"src/game/[0-9a-f]+\.cpp|src/include/(types|methods)/\w+\.h|attempts/[0-9a-f]+\.(?:cpp|equiv)")
 
 
 def git(*args, cwd=ROOT, ok=True):
@@ -82,12 +82,15 @@ def main(what):
                 if mode == "100644":
                     touched.add(path)
                 if path.startswith("attempts/") and ALLOWED.fullmatch(path) and action == "D":
-                    if not (tree / "src" / "game" / Path(path).name).is_file():
+                    if not (tree / "src" / "game" / (Path(path).stem + ".cpp")).is_file():
                         problems.append(f"{path}: deletes the attempt of a function that is not solved")
                 elif not ALLOWED.fullmatch(path) or mode != "100644":
                     problems.append(f"{path}: not a normal solved-function change, needs a careful look by hand")
-                elif path.startswith("attempts/"):
+                elif path.startswith("attempts/") and path.endswith(".cpp"):
                     attempts.append((action, path))
+                elif path.startswith("attempts/"):
+                    # Checked by verify below; they never raise the matched number. Read confirmed ones yourself.
+                    pass
                 elif path.startswith("src/game/") and action != "A":
                     problems.append(f"{path}: changes a solved file, needs a careful look by hand")
                 elif action != "A":

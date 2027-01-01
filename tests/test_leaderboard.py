@@ -228,6 +228,32 @@ class Leaderboard(unittest.TestCase):
         self.assertIn("&lt;b&gt;&amp;&lt;/b&gt;", out2)
         self.assertNotIn("<b>&</b>", out2)
 
+    def test_equivalent_has_its_own_count_and_never_adds_to_matched(self):
+        r = self.repo
+        draft = "// a1 draft\n"
+        r.write("attempts/a1.cpp", draft)
+        digest = hashlib.sha256(draft.encode("utf-8")).hexdigest()
+        r.write("attempts/a1.equiv",
+                f"address: 0xa1\nfunction: x\nstate: confirmed\ndraft: attempts/a1.cpp\n"
+                f"revision: 98750a3\nauthor: first agent\nreviewer: second agent\n"
+                f"draft-sha256: {digest}\ninputs-sha256: {'a' * 64}\nresult-sha256: {'b' * 64}\n"
+                f"differences:\n- one register differs\n")
+        r.commit(ALICE)
+        eq = board.equivalents(r.path, set())
+        self.assertEqual(eq, {"confirmed": ["a1"], "candidates": []})
+        out = board.build(r.path, self.tmp / "out-equiv")[0].read_text("utf-8")
+        self.assertIn("0 of 4", out)
+        self.assertIn("1</b> confirmed equivalent", out)
+        self.assertNotIn("1 of 4", out)
+        # same author as reviewer is not confirmed
+        r.write("attempts/a1.equiv",
+                f"address: 0xa1\nfunction: x\nstate: confirmed\ndraft: attempts/a1.cpp\n"
+                f"revision: 98750a3\nauthor: first agent\nreviewer: first agent\n"
+                f"draft-sha256: {digest}\ninputs-sha256: {'a' * 64}\nresult-sha256: {'b' * 64}\n"
+                f"differences:\n- one register differs\n")
+        r.commit(ALICE)
+        self.assertEqual(board.equivalents(r.path, set()), {"confirmed": [], "candidates": []})
+
     def test_an_empty_project_still_builds(self):
         out = board.build(self.repo.path, self.tmp / "out")[0].read_text("utf-8")
         self.assertIn("0 of 4", out)

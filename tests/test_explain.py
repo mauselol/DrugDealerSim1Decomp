@@ -32,6 +32,11 @@ class Explain(unittest.TestCase):
         self.assertIn("paired destinations", self.explain(game, [Row(0, "jump", edge=7), *tail]))
         self.assertIn("check edge", self.explain(game, [Row(0, "jump", edge=5), *tail]))
 
+    def test_register_renames_do_not_print_bogus_kinds(self):
+        text = self.explain([Row(0, "mov rbx, rax")], [Row(0, "mov rdi, rax")])
+        self.assertIn("Registers YOURS->GAME: rdi->rbx", text)
+        self.assertNotIn("0 (", text)
+
     def test_moved_store(self):
         game = [Row(1, "read"), Row(2, "add"), Row(3, "store")]
         text = self.explain(game, [Row(7, "store"), Row(8, "read"), Row(9, "add")])

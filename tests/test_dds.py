@@ -1414,6 +1414,191 @@ class Quality(unittest.TestCase):
         self.assertIn("Advice only", out.getvalue())
 
 
+class Equivalent(unittest.TestCase):
+    """Equivalent records stay separate from matches and cannot be forged or left stale."""
+
+    ADDR = 0x14046cfd0
+    NAME = "AWorldTimeAndConditions::CalcInteraction"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name) / "repo"
+        (self.root / "src" / "include").mkdir(parents=True)
+        (self.root / "src" / "game").mkdir(parents=True)
+        (self.root / "attempts").mkdir()
+        patch = mock.patch.object(dds, "SRC", self.root / "src")
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.funcs = dds.functions()
+
+    def draft(self, extra=""):
+        text = f'// address: 0x{self.ADDR:x}\n// name: {self.NAME}\n#include "core.h"\nvoid X() {{}}\n{extra}'
+        (self.root / "attempts" / f"{self.ADDR:x}.cpp").write_text(text, "utf-8", newline="\n")
+        return text
+
+    def result(self, compiled=None, hint=True, status="DIFFERENT"):
+        return mock.Mock(ok=False, status=status, hint=hint, hint_known=True, compiled_hash=compiled or "a" * 64)
+
+    def record(self, draft, **over):
+        fields = {
+            "address": f"0x{self.ADDR:x}", "function": self.NAME, "state": "candidate",
+            "draft": f"attempts/{self.ADDR:x}.cpp", "revision": "98750a3", "author": "first agent",
+            "reviewer": "pending", "draft-sha256": dds.text_hash(draft),
+            "inputs-sha256": dds.inputs_hash(draft), "result-sha256": "a" * 64,
+        }
+        fields.update(over)
+        text = "".join(f"{k}: {v}\n" for k, v in fields.items())
+        text += "differences:\n- +14b: register order in one byte compare\n"
+        (self.root / "attempts" / f"{self.ADDR:x}.equiv").write_text(text, "utf-8", newline="\n")
+        return fields
+
+    def info(self, hint=True, **kw):
+        return dds.equiv_info(self.ADDR, self.funcs, self.result(hint=hint, **kw), checked=True)
+
+    @staticmethod
+    def block(game, yours):
+        return (["GAME  " + "  +000  " + x for x in game]
+                + ["YOURS " + "  +000  " + x for x in yours])
+
+    def test_only_place_differences_are_hinted(self):
+        for g, y in (("cmp byte ptr [rsi + rcx], 1", "cmp byte ptr [rcx + rsi], 1"),
+                     ("mov rbx, qword ptr [rcx + 0x470]", "mov rdi, qword ptr [rcx + 0x470]"),
+                     ("mov qword ptr [rsp + 0x40], rsi", "mov qword ptr [rsp + 0x50], rsi")):
+            self.assertTrue(dds.only_place_lines(self.block([g], [y])), (g, y))
+        self.assertFalse(dds.only_place_lines(self.block(["mov eax, 1"], ["mov eax, 2"])))
+        self.assertFalse(dds.only_place_lines(self.block(["call 0x140477b60"], ["call 0x140477b60", "rol rax, 1"])))
+        self.assertFalse(dds.only_place_lines(self.block(["je +020"], ["jne +020"])))
+        for g, y in (("sub rax, rbx", "sub rbx, rax"),
+                     ("movss xmm0, xmm1", "movss xmm1, xmm0")):
+            self.assertFalse(dds.only_place_lines(self.block([g], [y])), (g, y))
+        self.assertFalse(dds.only_place_lines(self.block(
+            ["mov qword ptr [rsp + 8], rax", "mov rbx, qword ptr [rsp + 8]"],
+            ["mov qword ptr [rsp + 8], rax", "mov rbx, qword ptr [rsp + 0x10]"])))
+
+    def test_candidate_and_confirmed_rules(self):
+        draft = self.draft()
+        self.record(draft)
+        self.assertTrue(self.info()["valid"])
+        self.record(draft, state="confirmed", reviewer="second agent")
+        self.assertTrue(self.info()["valid"])
+        self.record(draft, state="confirmed", reviewer="first agent")
+        self.assertIn("reviewer must be a different agent from the author", "; ".join(self.info()["problems"]))
+        for reviewer in ("", "pending", "none"):
+            self.record(draft, state="confirmed", reviewer=reviewer)
+            self.assertFalse(self.info()["valid"], reviewer)
+        self.record(draft, state="proven")
+        self.assertIn("state must be candidate or confirmed", "; ".join(self.info()["problems"]))
+
+    def test_stale_record_invalidates_on_draft_header_or_result_change(self):
+        draft = self.draft()
+        self.record(draft)
+        self.assertTrue(self.info()["valid"])
+        (self.root / "attempts" / f"{self.ADDR:x}.cpp").write_text(draft + "// changed\n", "utf-8")
+        self.assertIn("stale", "; ".join(self.info()["problems"]))
+        draft = self.draft()
+        self.record(draft)
+        (self.root / "src" / "include" / "core.h").write_text("// new header\n", "utf-8")
+        self.assertIn("stale", "; ".join(self.info()["problems"]))
+        draft = self.draft()
+        self.record(draft)
+        info = dds.equiv_info(self.ADDR, self.funcs, self.result(compiled="b" * 64), checked=True)
+        self.assertIn("compiled result changed", "; ".join(info["problems"]))
+
+    def test_wrong_difference_or_tricks_do_not_count(self):
+        draft = self.draft()
+        self.record(draft)
+        info = self.info(hint=False)
+        self.assertIn("not only register/slot/address differences", "; ".join(info["problems"]))
+        bad = self.draft("volatile int x;\n")
+        self.record(bad)
+        self.assertIn("trick", "; ".join(self.info()["problems"]))
+        bad = self.draft("__asm { ret }\n")
+        self.record(bad)
+        self.assertIn("assembly", "; ".join(self.info()["problems"]))
+
+    def test_wrong_target_is_not_an_equivalent_draft(self):
+        draft = self.draft()
+        self.record(draft)
+        self.assertIn("not an equivalent draft", "; ".join(self.info(status="WRONG TARGET")["problems"]))
+        self.assertIn("not an equivalent draft", "; ".join(self.info(status="NOT SUPPORTED")["problems"]))
+
+    def test_solved_function_cannot_keep_an_equivalent_record(self):
+        draft = self.draft()
+        self.record(draft, state="confirmed", reviewer="second agent")
+        (self.root / "src" / "game" / f"{self.ADDR:x}.cpp").write_text(draft, "utf-8")
+        funcs = {self.ADDR: {"address": f"0x{self.ADDR:x}", "size": "10", "name": self.NAME, "kind": "game"}}
+        match = mock.Mock(ok=True, status="MATCH", uses={}, symbol=(self.NAME, 2), refs=[],
+                          detail="", summary="", hint="", hint_known=True, compiled_hash="a" * 64)
+        out = io.StringIO()
+        with mock.patch.object(dds, "check_types", return_value=None), \
+                mock.patch.object(dds, "check_file", return_value=match), \
+                mock.patch.object(dds, "functions", return_value=funcs), \
+                redirect_stdout(out):
+            code = dds.cmd_verify(mock.Mock(ci=True))
+        self.assertEqual(code, 1, out.getvalue())
+        self.assertIn("delete the equivalent record", out.getvalue())
+        self.assertIn("1 problems", out.getvalue())
+
+    def test_review_allows_deleting_a_record_for_a_solved_function(self):
+        sys.path.insert(0, str(ROOT / "tools"))
+        import review_pr
+        def git(*args):
+            subprocess.run(["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@localhost", *args],
+                           check=True, capture_output=True)
+        solved = self.root / "src" / "game" / f"{self.ADDR:x}.cpp"
+        record = self.root / "attempts" / f"{self.ADDR:x}.equiv"
+        solved.write_text("int a;\n", "utf-8")
+        record.write_text("x\n", "utf-8")
+        git("init", "-q", "-b", "main")
+        git("add", "-A")
+        git("commit", "-qm", "base")
+        git("switch", "-qc", "pr")
+        record.unlink()
+        git("commit", "-qam", "delete record")
+        git("switch", "-q", "main")
+        out = io.StringIO()
+        with mock.patch.object(review_pr, "ROOT", self.root), \
+                mock.patch.object(review_pr, "REPO", str(self.root)), \
+                mock.patch.dict(review_pr.git.__kwdefaults__, cwd=self.root), \
+                mock.patch.object(dds, "cmd_verify", return_value=0), redirect_stdout(out):
+            self.assertEqual(review_pr.main("pr"), 0, out.getvalue())
+        self.assertNotIn("deletes the attempt", out.getvalue())
+
+    def test_record_never_changes_matched_number(self):
+        draft = self.draft()
+        self.record(draft, state="confirmed", reviewer="second agent")
+        funcs = {self.ADDR: {"address": f"0x{self.ADDR:x}", "size": "10", "name": self.NAME, "kind": "game"}}
+        out = io.StringIO()
+        with mock.patch.object(dds, "check_types", return_value=None), \
+                mock.patch.object(dds, "check_file", return_value=self.result()), \
+                mock.patch.object(dds, "functions", return_value=funcs), \
+                redirect_stdout(out):
+            code = dds.cmd_verify(mock.Mock(ci=True))
+        self.assertEqual(code, 0, out.getvalue())
+        last = out.getvalue().splitlines()
+        self.assertIn("0 of 1 game functions match", last[-2])
+        self.assertTrue(last[-1].startswith("equivalent (not counted as matches): 1 confirmed, 0 candidate"))
+        self.assertTrue(any("equivalent confirmed (not counted as match)" in x for x in last))
+
+    def test_next_hides_confirmed_unless_asked(self):
+        funcs = {self.ADDR: {"address": f"0x{self.ADDR:x}", "size": "10", "name": self.NAME, "kind": "game"}}
+        draft = self.draft()
+        self.record(draft, state="confirmed", reviewer="second agent")
+        with mock.patch.object(dds, "functions", return_value=funcs), \
+                mock.patch.object(dds, "solved_files", return_value=[]), \
+                mock.patch.object(dds, "open_pr_addresses", return_value=(set(), None)):
+            out = io.StringIO()
+            with redirect_stdout(out):
+                dds.cmd_next(mock.Mock(min=0, max=100, count=8, closest=False))
+            self.assertNotIn(f"0x{self.ADDR:x} ", out.getvalue())
+            out = io.StringIO()
+            with redirect_stdout(out):
+                dds.cmd_next(mock.Mock(min=0, max=100, count=8, closest=False, include_equivalent=True))
+            self.assertIn(f"0x{self.ADDR:x} ", out.getvalue())
+            self.assertIn("equivalent confirmed", out.getvalue())
+
+
 class JumpText(unittest.TestCase):
     def test_a_jump_inside_the_function_shows_the_line_it_goes_to(self):
         code = bytes.fromhex("01c0" "78fc" "7510" "c3")  # add; js to the add; jne out of the function; ret

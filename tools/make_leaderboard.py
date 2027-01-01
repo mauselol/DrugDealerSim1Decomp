@@ -379,6 +379,58 @@ def topic_section(topic_data):
             f'<div class="files"><h3>District files</h3>\n' + "".join(details) + "</div>\n")
 
 
+def equivalents(root, solved_addresses=()):
+    """Confirmed and candidate equivalent records on main. Never added to solved counts."""
+    ref = main_ref(root)
+    out = {"confirmed": [], "candidates": []}
+    rows = csv.DictReader(io.StringIO(git(root, "show", f"{ref}:functions.csv")))
+    game = {r["address"].lower().removeprefix("0x"): r for r in rows if r["kind"] == "game"}
+    solved = {a.lower().removeprefix("0x") for a in solved_addresses}
+    paths = [p for p in git(root, "ls-tree", "-r", "--name-only", ref, "--", "attempts").splitlines()
+             if re.fullmatch(r"attempts/([0-9a-z]+)\.equiv", p)]
+    for path in paths:
+        addr = path.rsplit("/", 1)[1].split(".", 1)[0]
+        if addr not in game or addr in solved:
+            continue
+        text = git(root, "show", f"{ref}:{path}")
+        fields, differences, in_diff = {}, [], False
+        for line in text.replace("\r\n", "\n").replace("\r", "\n").lstrip("\ufeff").split("\n"):
+            if in_diff:
+                if line.strip():
+                    differences.append(line.strip())
+                continue
+            if line.strip() == "differences:":
+                in_diff = True
+                continue
+            m = re.fullmatch(r"([a-z0-9-]+):[ \t]*(.*)", line)
+            if m:
+                fields[m[1]] = m[2].strip()
+        state = fields.get("state")
+        author = fields.get("author", "").strip()
+        reviewer = fields.get("reviewer", "pending").strip()
+        draft = fields.get("draft")
+        if state not in ("candidate", "confirmed") or not author or not differences:
+            continue
+        if not re.fullmatch(r"[0-9a-fA-F]{7,40}", fields.get("revision", "")):
+            continue
+        if state == "confirmed" and (not reviewer or reviewer.lower() in ("pending", "none", "unknown")
+                                     or reviewer.lower() == author.lower()):
+            continue
+        if (draft != f"attempts/{addr}.cpp" or not fields.get("function", "").strip()
+                or fields.get("address", "").lower() != f"0x{addr}"
+                or any(not re.fullmatch(r"[0-9a-f]{64}", fields.get(k, ""))
+                       for k in ("draft-sha256", "inputs-sha256", "result-sha256"))):
+            continue
+        draft_text = git(root, "show", f"{ref}:{draft}", check=False)
+        if draft_text is None:
+            continue
+        draft_text = draft_text.replace("\r\n", "\n").replace("\r", "\n").lstrip("\ufeff")
+        if hashlib.sha256(draft_text.encode("utf-8")).hexdigest() != fields["draft-sha256"]:
+            continue
+        out[state].append(addr)
+    return out
+
+
 def phone(functions, total, total_bytes):
     """A burner phone that texts the current numbers."""
     size = sum(f["size"] for f in functions)
@@ -759,9 +811,15 @@ not affiliated with or endorsed by the makers of the game.</p></footer>
 """
 
 
-def page(functions, total, total_bytes, all_sizes, topic_data=None):
+def page(functions, total, total_bytes, all_sizes, topic_data=None, eq=None):
+    eq = eq or {"confirmed": [], "candidates": []}
+    equiv_note = (f'<p class="equiv"><b>{len(eq["confirmed"]):,}</b> confirmed equivalent '
+                  f'(not counted in matched or the percentage)'
+                  + (f'; {len(eq["candidates"]):,} candidate' if eq["candidates"] else "")
+                  + '</p>\n')
     progress = (meter("Functions", "Packages bagged", len(functions), total)
-                + meter("Bytes", "Weight on the scale", sum(f["size"] for f in functions), total_bytes))
+                + meter("Bytes", "Weight on the scale", sum(f["size"] for f in functions), total_bytes)
+                + equiv_note)
     sizes = table([("Size in bytes", ""), ("Filled", ""), ("Solved", NUMBER), ("%", NUMBER)],
                   [(f'<span class="tag">{PACKAGES[label]}</span><small>{label} B</small>',
                     bar(label, done, n, f"{label} bytes: functions"), f"{done:,} of {n:,}", f"{done / n:.1%}")
@@ -792,13 +850,14 @@ def page(functions, total, total_bytes, all_sizes, topic_data=None):
 
 def build(root, folder):
     functions, total, total_bytes, all_sizes = solved(root)
+    eq = equivalents(root, {f["address"] for f in functions})
     topic_data = topics(root, {f["address"] for f in functions})
     names = {e["address"][2:].lower(): e["name"] for entries in topic_data.values() for e in entries}
     for f in functions:
         f["name"] = f["name"] or names.get(f["address"].lower(), "")
     out = Path(folder) / "index.html"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(page(functions, total, total_bytes, all_sizes, topic_data), "utf-8", newline="\n")
+    out.write_text(page(functions, total, total_bytes, all_sizes, topic_data, eq), "utf-8", newline="\n")
     shutil.copytree(PICTURES, out.parent / "img", ignore=shutil.ignore_patterns("*.md"), dirs_exist_ok=True)
     return out, len(functions), total
 

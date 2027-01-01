@@ -183,7 +183,8 @@ def report(a, b, lines, names, read):
     if counts["shifted calls"] and not (counts["unpaired GAME calls"] or counts["unpaired YOURS calls"]):
         out.append("  Direct call targets agree in order. Same-offset warnings may compare different calls.")
     calls = ("unpaired GAME calls", "unpaired YOURS calls")
-    out += [f"  {counts[k]} {k}: {examples[k]}" for k in sorted(examples, key=lambda k: k not in calls)]
+    out += [f"  {counts[k]} {k}: {examples[k]}"
+            for k in sorted((k for k in counts if k in examples), key=lambda k: k not in calls)]
     if regs:
         top = regs.most_common(3)
         mapping = ", ".join(f"{y}->{x} ({n})" for (y, x), n in top)

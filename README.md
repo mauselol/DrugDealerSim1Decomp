@@ -4,6 +4,11 @@
 
 We are turning the game's own C++ code back into readable source, one function at a time.
 A function counts as solved only when our C++ compiles to **exactly** the same bytes as the game's.
+A separate, smaller **equivalent** state records drafts whose only remaining differences are register choice,
+stack slots, address form or harmless instruction order. A second agent confirms them in `attempts/<address>.equiv`
+after checking the real diff, unwind data, source and declarations. Equivalent records have their own count and are
+never added to the matched number, badge or percentage.
+Run `python dds.py status` to see matched files and the equivalent count side by side.
 
 The target is the game's own module: 635 functions of game logic (about 230 KB). Unreal Engine is not
 part of it, and neither is the code Unreal generated for the game.
@@ -58,6 +63,7 @@ The few functions already in `src/game` are there as examples, and the checker's
 | `functions.csv` | every function we are after: address, size, fingerprint, name |
 | `src/game/<address>.cpp` | one solved function per file |
 | `attempts/<address>.cpp` | unfinished but close, to start from; not counted |
+| `attempts/<address>.equiv` | equivalent candidate/confirmed record; counted separately, never as matched |
 | `src/include/types/` | the game's classes with real field names; you may name unknown parts |
 | `src/include/methods/` | method declarations, added as people solve them |
 | `dds.py` | the tool |
