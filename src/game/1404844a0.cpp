@@ -1,6 +1,5 @@
 // address: 0x1404844a0
 // name: ATS_Manager::PrintConnData
-// attempt: 190 of 886 bytes right, 84 of 219 instructions match
 // uses: TArrayWCharResizeGrow = 0x1402380b0
 // uses: FMemoryCopy = 0x1404d4ff0
 // uses: FStringResize = 0x140246870
@@ -56,7 +55,7 @@ struct IntStringMap
 
     __forceinline FSetElementId FindId(int32 key) const
     {
-        if (Elements.Num - NumFreeIndices > 0)
+        if (Elements.Num - NumFreeIndices)
             for (FSetElementId id = Hash.GetAllocation()[key & (HashSize - 1)]; id.IsValidId();
                  id = Elements.Data[id.Index].HashNextId)
                 if (Elements.Data[id.Index].Pair.Key == key) return id;
@@ -100,16 +99,16 @@ void ATS_Manager::PrintConnData()
                 {
                     int32 num = src->Text.Num;
                     int32 oldMax = nameA.Text.Max;
-                    nameA.Text.Num = num;
                     const wchar_t* text = src->Text.Data;
-                    if (num == 0 && oldMax == 0)
-                        nameA.Text.Max = 0;
-                    else
+                    nameA.Text.Num = num;
+                    if (num != 0 || oldMax != 0)
                     {
                         FStringResize(&nameA.Text, num, oldMax);
                         dataA = nameA.Text.Data;
                         FMemoryMove(dataA, text, (uint64)num + (uint64)num);
                     }
+                    else
+                        nameA.Text.Max = 0;
                 }
             }
             if (reinterpret_cast<const IntStringMap*>(EntrencesReverseIndex_raw)->Contains(conn.EntIndexB))
@@ -121,14 +120,14 @@ void ATS_Manager::PrintConnData()
                     const wchar_t* text = src->Text.Data;
                     int32 oldMax = nameB.Text.Max;
                     nameB.Text.Num = num;
-                    if (num == 0 && oldMax == 0)
-                        nameB.Text.Max = 0;
-                    else
+                    if (num != 0 || oldMax != 0)
                     {
                         FStringResize(&nameB.Text, num, oldMax);
                         dataB = nameB.Text.Data;
                         FMemoryMove(dataB, text, (uint64)num + (uint64)num);
                     }
+                    else
+                        nameB.Text.Max = 0;
                 }
             }
             if (dataB)
