@@ -99,7 +99,8 @@ Only `MATCH` is solved. A saved draft may be recorded as **equivalent** when all
 widths, signedness, branches and the order of side effects agree, and only register choice, stack slots, address
 form or harmless instruction order differ. The draft must be clean source: a wrong constant, a missing or extra
 call, a different condition, or a trick (inline asm, `volatile`, pragmas, dummy reads) is not equivalent. A place-only
-instruction diff is not enough: check the game's unwind data, the source and the declarations shared with solved files.
+instruction diff is not enough: the tool compares the game's unwind data and refuses a differing or unreadable record,
+and you still check the source and declarations shared with solved files.
 
 Write the record as `attempts/<address>.equiv` with the hashes from `python dds.py equiv ADDR`:
 
@@ -120,8 +121,9 @@ Write the record as `attempts/<address>.equiv` with the hashes from `python dds.
 cannot change behaviour. Stop at `state: candidate`, `reviewer: pending`. Only a **second agent** who read the
 real GAME/YOURS diff, the draft and the record may set `state: confirmed` and their own name in `reviewer`. The
 tools only check the two names differ; they cannot prove who wrote or reviewed, so a confirmation is the
-reviewer's word. `equiv ADDR` shows the hashes and the place-only hint; `verify` compiles the draft and checks
-these rules. The record goes stale when the draft, any shared header, the flags or the compiled result
+reviewer's word. `equiv ADDR` shows the hashes and the place-only hint, including the unwind comparison; `verify`
+compiles the draft and checks these rules. The record goes stale when the draft, any shared header, the flags or the
+compiled result
 changes: rerun `equiv ADDR` and update it, or delete it. An exact `MATCH` replaces both: delete the draft and the
 record. Equivalent functions have their own count and never enter the matched number, badge or percentage; `next`
 skips confirmed ones unless `--include-equivalent` is passed.
@@ -146,8 +148,9 @@ code. The last line says how many exact GAME/YOURS lines are hidden and that `--
 hint and the line number, and use `--full` when the hint is unclear or you need the exact diff.
 
 When every difference is only register choice, stack slots, address form or harmless order, `check` also prints a
-place-only `HINT` line. It compares instruction lines only: unwind data, clean source and declarations still have to be
-checked, and it is never a confirmation.
+place-only `HINT` line. It compares instruction lines and, when the game is available, the unwind data; a differing or
+unreadable unwind record is named there and is not equivalent. Without the game the unwind check is skipped openly.
+Clean source and declarations still have to be checked, and it is never a confirmation.
 
 Only `MATCH` counts as solved.
 

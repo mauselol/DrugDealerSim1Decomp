@@ -702,7 +702,7 @@ def score(text, va, funcs, game):
             with dds.symbol_warnings(False):
                 r = dds.check_file(src, funcs, game)
             if r.ok:
-                wrong = unwind_problem(src, va, game, int(funcs[va]["size"]))
+                wrong = dds.unwind_problem(src, va, game, int(funcs[va]["size"]))
                 if wrong:
                     return Verdict(None, f"the bytes match but {wrong}", 0, Counter(), 0)
                 return Verdict((float("inf"),), "MATCH", 0, Counter(), 0)
@@ -714,80 +714,6 @@ def score(text, va, funcs, game):
     problems = -r.score[3]
     kinds["wrong name or constant"] += problems
     return Verdict(r.score, r.summary, cost + GAP * problems, +kinds, hash((r.score, *r.lines)))
-
-
-# ---------------------------------------------------------------- what the checker does not compare
-
-GS_HANDLER = 0x141e39a3c  # __GSHandlerCheck, the only handler any function of the goal has
-
-
-def unwind_info(read, handler, at):
-    """(prologue codes, handler, its data) or (codes, 'chained', None) of the UNWIND_INFO at 'at'."""
-    head = read(at, 4)
-    end = 4 + 2 * (head[2] + 1 & ~1)
-    codes, flags = read(at, 4 + 2 * head[2]), head[0] >> 3
-    if flags & 4:
-        return codes, "chained", None
-    if flags & 3:
-        who = handler(at + end)
-        return codes, who, read(at + end + 4, 4) if who == GS_HANDLER else None
-    return codes, None, None
-
-
-def game_unwind(game, va, length):
-    """[(start, end, info)] of every piece of the function, offsets from its first byte."""
-    start, size = game.pdata
-    table = game.read(dds.BASE + start, size)
-    entry = lambda i: struct.unpack_from("<III", table, 12 * i)  # noqa: E731
-    lo, hi = 0, size // 12
-    while lo < hi:
-        mid = (lo + hi) // 2
-        if entry(mid)[0] and entry(mid)[0] < va - dds.BASE:
-            lo = mid + 1
-        else:
-            hi = mid
-    end = va - dds.BASE + length
-    out = []
-    while lo < size // 12 and va - dds.BASE <= entry(lo)[0] < end:
-        a, b, info = entry(lo)
-        address = lambda at: dds.BASE + struct.unpack("<I", game.read(dds.BASE + at, 4))[0]  # noqa: E731
-        out.append((a + dds.BASE - va, b + dds.BASE - va,
-                    unwind_info(lambda at, n: game.read(dds.BASE + at, n), address, info)))
-        lo += 1
-    return out
-
-
-def object_unwind(obj, name):
-    _, start, sec, _, _ = next(s for s in obj.syms.values()
-                               if s[2] > 0 and s[3] == 0x20 and name in (s[0], dds.plain(s[0])))
-    out = []
-    for i in range(len(obj.secs)):
-        if obj.d[20 + 40 * i:28 + 40 * i].rstrip(b"\0") != b".pdata":
-            continue
-        data, relocs = obj.data(i + 1), {off: obj.syms[sym] for off, sym, _ in obj.secs[i][3]}
-        for at in range(0, len(data) - 11, 12):
-            a, b, info = (relocs[at + k][1] + struct.unpack_from("<I", data, at + k)[0] for k in (0, 4, 8))
-            if relocs[at][2] != sec or a < start:
-                continue
-            x = relocs[at + 8][2]
-            handlers = {off: obj.syms[sym][0] for off, sym, _ in obj.secs[x - 1][3]}
-            handler = lambda at: GS_HANDLER if handlers.get(at) == "__GSHandlerCheck" else handlers.get(at)  # noqa: E731
-            out.append((a - start, b - start, unwind_info(lambda at, n: obj.data(x)[at:at + n], handler, info)))
-    return sorted(out, key=lambda e: e[:2])
-
-
-def unwind_problem(src, va, game, length):
-    """dds.py proves every byte, length and address; this adds the function's exception table entries."""
-    with tempfile.TemporaryDirectory() as tmp:
-        copy = Path(tmp) / src.name
-        copy.write_bytes(src.read_bytes())
-        ok, _ = dds.compile_file(copy, Path(tmp) / "a.obj")
-        if not ok:
-            return "it did not compile a second time"
-        ours = object_unwind(dds.Obj(Path(tmp) / "a.obj"), dds.header(src.read_text("utf-8-sig"))[1])
-    if ours != game_unwind(game, va, length):
-        return "its exception table (prologue, pieces or handler) differs from the game's"
-    return None
 
 
 def prove_compiler(funcs, game):

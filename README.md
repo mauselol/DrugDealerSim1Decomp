@@ -5,9 +5,10 @@
 We are turning the game's own C++ code back into readable source, one function at a time.
 A function counts as solved only when our C++ compiles to **exactly** the same bytes as the game's.
 A separate, smaller **equivalent** state records drafts whose only remaining differences are register choice,
-stack slots, address form or harmless instruction order. A second agent confirms them in `attempts/<address>.equiv`
-after checking the real diff, unwind data, source and declarations. Equivalent records have their own count and are
-never added to the matched number, badge or percentage.
+stack slots, address form or harmless instruction order. `equiv` and `verify` also compare the game's unwind data
+and refuse a different or unreadable record; a second agent confirms the real diff, source and declarations in
+`attempts/<address>.equiv`. Equivalent records have their own count and are never added to the matched number,
+badge or percentage.
 Run `python dds.py status` to see matched files and the equivalent count side by side.
 
 The target is the game's own module: 635 functions of game logic (about 230 KB). Unreal Engine is not

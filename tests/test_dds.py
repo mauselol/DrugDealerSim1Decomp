@@ -1472,7 +1472,8 @@ class Equivalent(unittest.TestCase):
         return text
 
     def result(self, compiled=None, hint=True, status="DIFFERENT"):
-        return mock.Mock(ok=False, status=status, hint=hint, hint_known=True, compiled_hash=compiled or "a" * 64)
+        return mock.Mock(ok=False, status=status, hint=hint, hint_known=True, compiled_hash=compiled or "a" * 64,
+                         unwind_problem=None, unwind_skipped=False)
 
     def record(self, draft, **over):
         fields = {
@@ -1615,6 +1616,76 @@ class Equivalent(unittest.TestCase):
         self.assertIn("0 of 1 game functions match", last[-2])
         self.assertTrue(last[-1].startswith("equivalent (not counted as matches): 1 confirmed, 0 candidate"))
         self.assertTrue(any("equivalent confirmed (not counted as match)" in x for x in last))
+
+    def test_unwind_problem_passes_refuses_and_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "x.cpp"
+            src.write_text("// address: 0x1000\n", "utf-8")
+            same = [(0, 2, (b"", None, None))]
+            with mock.patch.object(dds, "compile_file", return_value=(True, "")), \
+                    mock.patch.object(dds, "Obj", return_value=object()), \
+                    mock.patch.object(dds, "header", return_value=(0x1000, "F", {})), \
+                    mock.patch.object(dds, "object_unwind", return_value=same):
+                with mock.patch.object(dds, "game_unwind", return_value=same):
+                    self.assertIsNone(dds.unwind_problem(src, 0x1000, object(), 2))
+                with mock.patch.object(dds, "game_unwind", return_value=[]):
+                    self.assertIn("exception table", dds.unwind_problem(src, 0x1000, object(), 2))
+                with mock.patch.object(dds, "game_unwind", side_effect=TypeError("missing")):
+                    self.assertIn("unwind data", dds.unwind_problem(src, 0x1000, object(), 2))
+            with mock.patch.object(dds, "compile_file", return_value=(False, "error")):
+                self.assertIn("did not compile", dds.unwind_problem(src, 0x1000, object(), 2))
+
+    def test_place_hint_says_when_unwind_differs_or_cannot_be_compared(self):
+        src = Path("attempts/x.cpp")
+        with mock.patch.object(dds, "unwind_problem", return_value=None):
+            r = dds.Result("DIFFERENT")
+            dds.place_hint(r, src, 0x1000, object(), 10)
+        self.assertIn("unwind data match", r.hint)
+        self.assertIsNone(r.unwind_problem)
+        for why in ("its exception table (prologue, pieces or handler) differs from the game's",
+                    "its unwind data is missing or cannot be compared"):
+            with mock.patch.object(dds, "unwind_problem", return_value=why):
+                r = dds.Result("DIFFERENT")
+                dds.place_hint(r, src, 0x1000, object(), 10)
+            self.assertEqual(r.unwind_problem, why)
+            self.assertIn("not equivalent", r.hint)
+            self.assertIn(why, r.hint)
+            self.assertNotIn("only register/slot/address differences", r.hint)
+
+    def test_unwind_difference_or_missing_data_refuses_equivalent_record(self):
+        draft = self.draft()
+        self.record(draft)
+        self.assertTrue(self.info()["valid"])
+        for why in ("its exception table (prologue, pieces or handler) differs from the game's",
+                    "its unwind data is missing or cannot be compared"):
+            res = self.result(hint=f"not equivalent: unwind data check failed: {why}")
+            res.unwind_problem = why
+            info = dds.equiv_info(self.ADDR, self.funcs, res, checked=True)
+            self.assertFalse(info["valid"])
+            self.assertIn("unwind data differs or cannot be compared", "; ".join(info["problems"]))
+            out = io.StringIO()
+            with mock.patch.object(dds, "load_game", return_value=mock.Mock()), \
+                    mock.patch.object(dds, "check_file", return_value=res), redirect_stdout(out):
+                self.assertEqual(dds.cmd_equiv(mock.Mock(addr=self.ADDR)), 1)
+            self.assertIn("unwind data differs or cannot be compared", out.getvalue())
+
+    def test_no_game_skips_unwind_check_openly(self):
+        draft = self.draft()
+        self.record(draft)
+        res = mock.Mock(ok=False, status="DIFFERENT", hint="", hint_known=False, compiled_hash="a" * 64,
+                        summary="12 bytes, the game has 14", detail="", unwind_problem=None, unwind_skipped=True)
+        out = io.StringIO()
+        with mock.patch.object(dds, "load_game", side_effect=SystemExit("game not set up")), \
+                mock.patch.object(dds, "check_file", return_value=res), redirect_stdout(out):
+            self.assertEqual(dds.cmd_equiv(mock.Mock(addr=self.ADDR)), 0)
+        self.assertIn("unwind data not checked: the game is not set up", out.getvalue())
+        funcs = {self.ADDR: {"address": f"0x{self.ADDR:x}", "size": "10", "name": self.NAME, "kind": "game"}}
+        out = io.StringIO()
+        with mock.patch.object(dds, "check_types", return_value=None), \
+                mock.patch.object(dds, "check_file", return_value=res), \
+                mock.patch.object(dds, "functions", return_value=funcs), redirect_stdout(out):
+            self.assertEqual(dds.cmd_verify(mock.Mock(ci=True)), 0)
+        self.assertIn("unwind data not checked: the game is not set up", out.getvalue())
 
     def test_next_hides_confirmed_unless_asked(self):
         funcs = {self.ADDR: {"address": f"0x{self.ADDR:x}", "size": "10", "name": self.NAME, "kind": "game"}}
