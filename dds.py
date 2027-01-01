@@ -726,9 +726,22 @@ PLACE_STACK = re.compile(r"\[(?:rsp|rbp)(?: (?:[-+] 0x[0-9a-f]+|[-+] \d+))?\]")
 PLACE_MEM = re.compile(r"\[([^\]]+)\]")
 
 
+def _body(line):
+    return re.sub(r"^  \+\w+\s+", "", line).split("   ;")[0].strip()
+
+
+def _sort_mem(s):
+    def mem(m):
+        parts = [x.strip() for x in m[1].split("+")]
+        if any("*" in x for x in parts):
+            return "[" + " + ".join(parts) + "]"
+        return "[" + " + ".join(sorted(parts)) + "]"
+    return PLACE_MEM.sub(mem, s)
+
+
 def _place_line(line):
     """One instruction with register names, stack displacements and bare base+index sums masked."""
-    s = re.sub(r"^  \+\w+\s+", "", line).split("   ;")[0].strip()
+    s = _body(line)
     if not s:
         return ""
     def width(reg):
@@ -737,20 +750,16 @@ def _place_line(line):
         if reg[0] == "r" and len(reg) > 1 and reg[1].isdigit():
             return {"d": 4, "w": 2, "b": 1}.get(reg[-1], 8)
         return 4 if reg[0] == "e" else 1 if reg[-1] in "lh" else 2
-    s = PLACE_STACK.sub("[S]", s)
-    def mem(m):
-        parts = [x.strip() for x in m[1].split("+")]
-        if any("*" in x for x in parts):
-            return "[" + " + ".join(parts) + "]"
-        return "[" + " + ".join(sorted(parts)) + "]"
-    s = PLACE_MEM.sub(mem, s)
+    s = _sort_mem(PLACE_STACK.sub("[S]", s))
     s = PLACE_REG.sub(lambda m: m[0] if m[0] in ("rsp", "rbp", "esp", "ebp") else f"R{width(m[0])}", s)
     return re.sub(r"\s+", " ", s)
 
 
 def only_place_lines(lines):
-    """True if every GAME/YOURS block has paired lines differing only in the masked parts."""
+    """True if every GAME/YOURS block has paired lines differing only in the masked parts.
+    Also rejects reordered register operands (a role swap) and conflicting stack-slot mappings."""
     i, seen = 0, False
+    slots, slots_back = {}, {}
     while i < len(lines):
         if lines[i].startswith("GAME  "):
             game = []
@@ -764,6 +773,16 @@ def only_place_lines(lines):
             for g, y in zip(game, yours):
                 if _place_line(g) != _place_line(y):
                     return False
+                gt = PLACE_REG.findall(_sort_mem(_body(g)))
+                yt = PLACE_REG.findall(_sort_mem(_body(y)))
+                if gt != yt and sorted(gt) == sorted(yt):
+                    return False
+                gs, ys = PLACE_STACK.findall(_body(g)), PLACE_STACK.findall(_body(y))
+                if len(gs) != len(ys):
+                    return False
+                for a, b in zip(gs, ys):
+                    if slots.setdefault(a, b) != b or slots_back.setdefault(b, a) != a:
+                        return False
                 seen = True
         elif lines[i].startswith("YOURS "):
             return False
@@ -1023,10 +1042,12 @@ def equiv_info(addr, funcs, result=None, checked=False):
         else:
             if result.ok:
                 problems.append("draft matches now; move it to src/game and delete this record")
+            elif result.status != "DIFFERENT":
+                problems.append(f"draft is {result.status}, not an equivalent draft")
+            elif getattr(result, "hint_known", False) and not result.hint:
+                problems.append("compiled result is not only register/slot/address differences")
             if fields.get("result-sha256") and fields["result-sha256"] != result.compiled_hash:
                 problems.append("stale: the compiled result changed")
-            if not result.ok and getattr(result, "hint_known", False) and not result.hint:
-                problems.append("compiled result is not only register/slot/address differences")
     info["problems"] = problems
     info["valid"] = not problems
     return info
@@ -1454,6 +1475,7 @@ def cmd_verify(a):
             print(f"attempts/{p.name}: stale, it no longer checks ({r.status}); not counted as a problem")
     eq = equiv_all(funcs, attempt_results, checked=True)
     for addr in eq["solved"]:
+        bad.append(None)
         print(f"attempts/{addr:x}.equiv: this function matches now; delete the equivalent record")
     for addr, info in sorted(eq["invalid"].items()):
         bad.append(None)
@@ -1510,6 +1532,8 @@ def cmd_status(a):
         print(f"  candidate: 0x{info['address']:x} {info['fields'].get('function', '')} (attempts/{info['address']:x}.equiv)")
     for info in eq["invalid"].values():
         print(f"  invalid: 0x{info['address']:x} (attempts/{info['address']:x}.equiv): " + "; ".join(info["problems"]))
+    for addr in eq["solved"]:
+        print(f"  delete: 0x{addr:x} is solved; delete attempts/{addr:x}.equiv")
     return 0
 
 

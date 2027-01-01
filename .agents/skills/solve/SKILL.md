@@ -33,17 +33,10 @@ A `MATCH` that needs a trick is not solved: save it as an attempt and say which 
 
 ## Equivalent (not solved)
 
-You may stop at **equivalent** only when all calls, constants, field offsets, widths, signedness, branches and the
-order of side effects are the same, and the only differences are register choice, stack slots, address form or
-harmless instruction order. The code must be clean source without tricks. A wrong constant, a missing or extra
-call, a different condition, or any unexplained line is not equivalent. Forced matches (inline asm, artificial
-`volatile`, steering pragmas, dummy reads) stay forbidden for both states.
-
-Save the draft, then write `attempts/<address>.equiv` next to it using the hashes printed by
-`python dds.py equiv ADDR`. State every remaining difference and why it cannot change behaviour, plus the
-revision and yourself as author. Keep `state: candidate` and `reviewer: pending` until a **second agent** checks
-the real diff and the record, then sets `state: confirmed` and a different reviewer. Equivalent never counts as
-matched; `next` skips confirmed ones unless `--include-equivalent` is passed.
+A saved draft that only differs in registers, stack slots, address form or harmless instruction order may be
+recorded as equivalent, never as solved. Read *Equivalent (not solved)* in AGENTS.md for the rule, the record
+fields and who may confirm it. Save the draft, run `python dds.py equiv ADDR` for the hashes and hint, write
+`attempts/<address>.equiv` with `state: candidate` and stop there; a second agent confirms it.
 
 ## Claim (ask the user first)
 

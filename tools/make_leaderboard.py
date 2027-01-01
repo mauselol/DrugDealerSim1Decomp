@@ -416,7 +416,10 @@ def equivalents(root, solved_addresses=()):
         if state == "confirmed" and (not reviewer or reviewer.lower() in ("pending", "none", "unknown")
                                      or reviewer.lower() == author.lower()):
             continue
-        if draft != f"attempts/{addr}.cpp" or not re.fullmatch(r"[0-9a-f]{64}", fields.get("draft-sha256", "")):
+        if (draft != f"attempts/{addr}.cpp" or not fields.get("function", "").strip()
+                or fields.get("address", "").lower() != f"0x{addr}"
+                or any(not re.fullmatch(r"[0-9a-f]{64}", fields.get(k, ""))
+                       for k in ("draft-sha256", "inputs-sha256", "result-sha256"))):
             continue
         draft_text = git(root, "show", f"{ref}:{draft}", check=False)
         if draft_text is None:

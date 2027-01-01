@@ -31,7 +31,7 @@ Windows only. Run them in the project folder. Addresses look like `0x14047d610`.
 | `python dds.py equiv ADDR` | Shows the equivalent record and hashes for a saved draft |
 | `python dds.py status` | Shows matched files and confirmed/candidate equivalent records separately |
 | `python dds.py quality [ADDR]` | Lists placeholder names, raw offsets and casts left to fix. Advice only |
-| `python dds.py verify` | Checks every file in `src/game`, the shared headers, that names agree, and that solved files fit together |
+| `python dds.py verify` | Checks every file in `src/game`, the shared headers, that names agree, that solved files fit together, and equivalent records |
 
 If the game is not set up, run `setup`. If it cannot find the game, ask the user where the exe is
 (`python dds.py setup --exe "PATH"`). Do not download or copy game files from anywhere.
@@ -83,19 +83,34 @@ the lines only it needed. When you solve a function, delete its attempt.
 
 ## Equivalent (not solved)
 
-A function still counts as solved only by `MATCH`. For a saved draft in `attempts/`, a separate state
-**equivalent** may be recorded when **all** calls, constants, field offsets, widths, signedness, branches and the
-order of side effects are the same, and the only differences are register choice, stack slots, address form or
-harmless instruction order. The draft must be clean source without tricks. A wrong constant, a missing or extra
-call, a different condition, or any unexplained line is not equivalent. Forced matches (inline asm, artificial
-`volatile`, steering pragmas, dummy reads) stay forbidden for both states.
+Only `MATCH` is solved. A saved draft may be recorded as **equivalent** when all calls, constants, field offsets,
+widths, signedness, branches and the order of side effects agree, and only register choice, stack slots, address
+form or harmless instruction order differ. The draft must be clean source: a wrong constant, a missing or extra
+call, a different condition, or a trick (inline asm, `volatile`, pragmas, dummy reads) is not equivalent.
 
-Put the record next to the draft as `attempts/<address>.equiv`. It must name the revision, the draft and result
-hashes from `python dds.py equiv ADDR`, every remaining difference and why it cannot change behaviour, and the
-author. State `candidate` until a **second agent** checks the real diff and the record, changes state to
-`confirmed` and sets a different `reviewer`. The record becomes invalid when the draft, headers, flags or compiled
-result change. Equivalent functions never count as matches in the matched number, badge or percentage, and are
-listed with their own count. An exact `MATCH` later simply replaces the record.
+Write the record as `attempts/<address>.equiv` with the hashes from `python dds.py equiv ADDR`:
+
+    address: 0x14046cfd0
+    function: AWorldTimeAndConditions::CalcInteraction
+    state: candidate
+    draft: attempts/14046cfd0.cpp
+    revision: 98750a3
+    author: first agent
+    reviewer: pending
+    draft-sha256: ...
+    inputs-sha256: ...
+    result-sha256: ...
+    differences:
+    - +14b: the game compares [rsi + rcx], the draft [rcx + rsi]; both add the same two registers.
+
+`revision` is the short commit hash you started from. `differences` names every remaining difference and why it
+cannot change behaviour. Stop at `state: candidate`, `reviewer: pending`. Only a **second agent** who read the
+real GAME/YOURS diff, the draft and the record may set `state: confirmed` and their own name in `reviewer`. The
+tools only check the two names differ; they cannot prove who wrote or reviewed, so a confirmation is the
+reviewer's word. The record goes stale when the draft, any shared header, the flags or the compiled result
+changes: rerun `equiv ADDR` and update it, or delete it. An exact `MATCH` replaces both: delete the draft and the
+record. Equivalent functions have their own count and never enter the matched number, badge or percentage; `next`
+skips confirmed ones unless `--include-equivalent` is passed.
 
 ## What `check` says
 
