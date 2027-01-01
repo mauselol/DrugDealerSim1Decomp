@@ -1561,6 +1561,7 @@ class Equivalent(unittest.TestCase):
         with mock.patch.object(review_pr, "ROOT", self.root), \
                 mock.patch.object(review_pr, "REPO", str(self.root)), \
                 mock.patch.dict(review_pr.git.__kwdefaults__, cwd=self.root), \
+                mock.patch.object(dds, "load_game", return_value=None), \
                 mock.patch.object(dds, "cmd_verify", return_value=0), redirect_stdout(out):
             self.assertEqual(review_pr.main("pr"), 0, out.getvalue())
         self.assertNotIn("deletes the attempt", out.getvalue())
