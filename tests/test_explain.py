@@ -37,3 +37,20 @@ class Explain(unittest.TestCase):
         text = self.explain(game, [Row(7, "store"), Row(8, "read"), Row(9, "add")])
         self.assertIn("possible moves: store", text)
         self.assertIn("~line 42", text)
+
+    def test_every_kind_of_real_difference_is_reported(self):
+        cases = [
+            ([Row(0, "add eax, 5")], [Row(0, "add eax, 6")], "other GAME"),
+            ([Row(0, "mov rax, qword ptr [rcx + 0x10]")], [Row(0, "mov rax, qword ptr [rcx + 0x14]")],
+             "other GAME"),
+            ([Row(0, "call", 100), Row(5, "call", 200)], [Row(0, "call", 200), Row(5, "call", 100)],
+             "unpaired GAME calls"),
+            ([Row(0, "call", 100)], [Row(0, "call", 100), Row(5, "call", 200)], "unpaired YOURS calls"),
+            ([Row(0, "jg", edge=5), Row(5, "ret")], [Row(0, "ja", edge=5), Row(5, "ret")], "other YOURS"),
+            ([Row(0, "je", edge=5), Row(5, "ret")], [Row(0, "je", edge=7), Row(5, "ret"), Row(7, "ret")],
+             "check edge"),
+            ([Row(0, "mov rbx, qword ptr [rsp + 8]")], [Row(0, "mov rbx, qword ptr [rsp + 16]")], "stack"),
+        ]
+        for game, ours, expected in cases:
+            with self.subTest(expected=expected):
+                self.assertIn(expected, self.explain(game, ours))

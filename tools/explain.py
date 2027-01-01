@@ -182,7 +182,8 @@ def report(a, b, lines, names, read):
     out = ["Hints only: pairing and source lines are estimates; repeated calls can be ambiguous."]
     if counts["shifted calls"] and not (counts["unpaired GAME calls"] or counts["unpaired YOURS calls"]):
         out.append("  Direct call targets agree in order. Same-offset warnings may compare different calls.")
-    out += [f"  {n} {k}: {examples[k]}" for k, n in counts.items() if k in examples]
+    calls = ("unpaired GAME calls", "unpaired YOURS calls")
+    out += [f"  {counts[k]} {k}: {examples[k]}" for k in sorted(examples, key=lambda k: k not in calls)]
     if regs:
         top = regs.most_common(3)
         mapping = ", ".join(f"{y}->{x} ({n})" for (y, x), n in top)

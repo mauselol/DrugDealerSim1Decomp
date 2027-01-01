@@ -460,6 +460,30 @@ class Checker(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertNotIn("twins", out.getvalue())
 
+    def test_check_hides_exact_diff_but_says_how_many_lines(self):
+        r = dds.Result("DIFFERENT", "nope")
+        r.hints = ["Hints only: estimates."]
+        r.lines = ["GAME   +0 a", "YOURS  +0 b", "       +1 c"]
+        for full, shown in ((False, False), (True, True)):
+            out = io.StringIO()
+            with mock.patch.object(dds, "find_source", return_value=Path("fake.cpp")), \
+                    mock.patch.object(dds, "lint_headers", return_value=[]), \
+                    mock.patch.object(dds, "attempts_dir", return_value=Path("no-attempts")), \
+                    mock.patch.object(dds, "functions", return_value={}), \
+                    mock.patch.object(dds, "load_game"), \
+                    mock.patch.object(dds, "check_file", return_value=r), \
+                    redirect_stdout(out):
+                rc = dds.cmd_check(mock.Mock(addr=0x100, full=full))
+            self.assertEqual(rc, 1)
+            text = out.getvalue()
+            self.assertIn("Hints only", text)
+            if shown:
+                self.assertIn("GAME   +0 a", text)
+                self.assertNotIn("hidden", text)
+            else:
+                self.assertIn("3 diff lines hidden; use --full", text)
+                self.assertNotIn("GAME   +0 a", text)
+
     def test_show_prints_twins(self):
         funcs = {0x100: {"address": "0x100", "size": "2", "sha256": "aaa", "name": "A::f", "kind": "game"},
                  0x200: {"address": "0x200", "size": "2", "sha256": "aaa", "name": "A::g", "kind": "game"}}

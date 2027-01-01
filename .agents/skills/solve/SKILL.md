@@ -21,7 +21,10 @@ description: Solve and submit functions of the Drug Dealer Simulator decompilati
    If it calls a method of another class, declare that one in *that* class's file and include its type too.
 6. Write the C++. Use the field names from `src/include/types/<Class>.h`; the comments there give the offsets.
    If the game reads inside an `unknown_` block, see *Unnamed fields* below.
-7. `python dds.py check ADDR`. Lines marked GAME and YOURS are the differences. Change the C++ and repeat.
+7. `python dds.py check ADDR`. By default it prints hints: moved or unpaired calls, changed references or
+   constants, stack slots, register swaps, jumps and source lines (`~line N`). They are estimates. The last line
+   tells how many exact GAME/YOURS lines are hidden; `python dds.py check ADDR --full` shows them. Change one
+   thing and repeat.
 8. On `MATCH`, read the result once more against *Code quality* and *What counts as a trick* in `AGENTS.md`, and look at
    `python dds.py quality ADDR`. Then run `python dds.py verify`, and delete `attempts/<address>.cpp` if there is one.
 

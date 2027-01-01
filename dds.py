@@ -1084,7 +1084,7 @@ def cmd_check(a):
     if r.lines and (a.full or not r.hints):
         print("\n".join(r.lines))
     elif r.lines:
-        print("Use --full for the exact GAME/YOURS diff.")
+        print(f"{len(r.lines)} diff lines hidden; use --full for the exact GAME/YOURS diff.")
     if r.warnings:
         print("\n".join(r.warnings))
     if r.ok:
