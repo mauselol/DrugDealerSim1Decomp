@@ -1600,6 +1600,144 @@ class Equivalent(unittest.TestCase):
             self.assertIn("equivalent confirmed", out.getvalue())
 
 
+class Notes(unittest.TestCase):
+    ADDR = 0x140489f40
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name) / "repo"
+        (self.root / "src" / "include").mkdir(parents=True)
+        (self.root / "src" / "game").mkdir(parents=True)
+        (self.root / "attempts").mkdir()
+        patch = mock.patch.object(dds, "SRC", self.root / "src")
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.note = self.root / "attempts" / f"{self.ADDR:x}.md"
+
+    def put_note(self, text):
+        self.note.write_text(text, "utf-8", newline="\n")
+
+    def good_note(self):
+        return (f"# 0x{self.ADDR:x} SubstanceFloatMapRemove\n- revision: 98750a3\n"
+                "- best clean score: 74/107 instructions\n- real cause: a value kept across a call\n"
+                "- failed idea: editing the first jump\n- next try: move the load\n")
+
+    def test_notes_are_linted_for_format_and_private_text(self):
+        self.put_note(self.good_note())
+        self.assertEqual(dds.lint_attempts(), [])
+        self.assertEqual(dds.find_note(self.ADDR), self.note)
+        self.put_note(self.good_note().replace("98750a3", "C:\\x"))
+        self.assertTrue(any("REFUSED" in x for x in dds.lint_attempts()))
+        self.put_note(self.good_note().replace("- next try: move the load\n", ""))
+        self.assertTrue(any("next try" in x for x in dds.lint_attempts()))
+
+    def test_show_and_next_point_to_note(self):
+        self.put_note(self.good_note())
+        funcs = {self.ADDR: {"address": f"0x{self.ADDR:x}", "size": "10", "sha256": "x",
+                             "name": "SubstanceFloatMapRemove", "kind": "game"}}
+        game = mock.Mock()
+        game.read.return_value = b"\xc3"
+        out = io.StringIO()
+        with mock.patch.object(dds, "functions", return_value=funcs), \
+                mock.patch.object(dds, "load_game", return_value=game), \
+                mock.patch.object(dds, "show_lines", return_value=["  +000  ret"]), \
+                mock.patch.object(dds, "solved_files", return_value=[]), redirect_stdout(out):
+            dds.cmd_show(mock.Mock(addr=[self.ADDR], callers=False))
+        self.assertIn(f"handover note: attempts/{self.ADDR:x}.md", out.getvalue())
+        out = io.StringIO()
+        with mock.patch.object(dds, "functions", return_value=funcs), \
+                mock.patch.object(dds, "solved_files", return_value=[]), \
+                mock.patch.object(dds, "open_pr_addresses", return_value=(set(), None)), redirect_stdout(out):
+            dds.cmd_next(mock.Mock(min=0, max=100, count=8, closest=False))
+        self.assertIn(f"note: attempts/{self.ADDR:x}.md", out.getvalue())
+
+
+class Warnings(unittest.TestCase):
+    """Declaration warnings separate solved conflicts from draft conflicts and never alter results."""
+
+    DRAFT, PROVIDER, EXTERNAL, SHARED, OTHER = 0x140000010, 0x140000001, 0x140000003, 0x140000005, 0x140000020
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name) / "repo"
+        (self.root / "src" / "include").mkdir(parents=True)
+        (self.root / "src" / "game").mkdir(parents=True)
+        (self.root / "attempts").mkdir()
+        patch = mock.patch.object(dds, "SRC", self.root / "src")
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.put(self.root / "attempts" / f"{self.DRAFT:x}.cpp", self.DRAFT, "DraftFn",
+                 ["Helper = 0x140000001", "External = 0x140000003", "Shared = 0x140000005"])
+        self.put(self.root / "src" / "game" / f"{self.PROVIDER:x}.cpp", self.PROVIDER, "Helper")
+        self.put(self.root / "src" / "game" / "140000004.cpp", 0x140000004, "SolvedCaller",
+                 ["External = 0x140000003"])
+        self.put(self.root / "attempts" / f"{self.OTHER:x}.cpp", self.OTHER, "OtherDraft",
+                 ["External = 0x140000003", "Shared = 0x140000005"])
+        self.put(self.root / "attempts" / "140000030.cpp", 0x140000030, "OtherCaller",
+                 ["DraftFn = 0x140000010"])
+        self.records = {
+            self.DRAFT: ("?DraftFn@@YAXXZ", 2, [(0, "?WrongHelper@@YAXXZ", self.PROVIDER),
+                                               (4, "?WrongExternal@@YAXXZ", self.EXTERNAL),
+                                               (8, "?MineShared@@YAXXZ", self.SHARED)]),
+            self.PROVIDER: ("?Helper@@YAXXZ", 2, []),
+            0x140000004: ("?SolvedCaller@@YAXXZ", 2, [(0, "?External@@YAXXZ", self.EXTERNAL)]),
+            self.OTHER: ("?OtherDraft@@YAXXZ", 2, [(0, "?OtherExternal@@YAXXZ", self.EXTERNAL),
+                                                  (4, "?OtherShared@@YAXXZ", self.SHARED)]),
+            0x140000030: ("?OtherCaller@@YAXXZ", 2, [(0, "?WrongCaller@@YAXXZ", self.DRAFT)]),
+        }
+        def fake(path, text, header_digest):
+            ent = self.records.get(int(path.stem, 16))
+            if not ent:
+                return None
+            sym, storage, refs = ent
+            return {"hash": dds._symbol_text_hash(text, header_digest), "va": int(path.stem, 16),
+                    "symbol": sym, "storage": storage, "refs": [list(x) for x in refs]}
+        self.patches = [mock.patch.object(dds, "_compile_symbol_record", side_effect=fake),
+                        mock.patch.object(dds, "_load_symbol_cache", return_value={}),
+                        mock.patch.object(dds, "_save_symbol_cache")]
+        for p in self.patches:
+            p.start()
+            self.addCleanup(p.stop)
+        self.draft = self.root / "attempts" / f"{self.DRAFT:x}.cpp"
+
+    def put(self, path, addr, name, uses=()):
+        text = f"// address: 0x{addr:x}\n// name: {name}\n" + "".join(f"// uses: {u}\n" for u in uses)
+        text += '#include "core.h"\nvoid F() {}\n'
+        path.write_text(text, "utf-8", newline="\n")
+
+    def test_warnings_separate_solved_and_other_drafts(self):
+        r = dds.Result("DIFFERENT", symbol=("?DraftFn@@YAXXZ", 2),
+                       refs=[(0, "?WrongHelper@@YAXXZ", self.PROVIDER),
+                             (4, "?WrongExternal@@YAXXZ", self.EXTERNAL),
+                             (8, "?MineShared@@YAXXZ", self.SHARED)])
+        r.score, r.summary = (1, 1, 0, 0), "test"
+        warnings = dds.draft_symbol_warnings(self.draft, r, dds.functions())
+        text = "\n".join(warnings)
+        self.assertIn("conflicts with solved code", text)
+        self.assertIn("conflicts with other drafts", text)
+        solved_part, draft_part = text.split("conflicts with other drafts", 1)
+        self.assertIn("Helper", solved_part)
+        self.assertIn("solved code uses ?External@@YAXXZ", solved_part)
+        self.assertNotIn("OtherShared", solved_part)
+        self.assertIn("OtherShared", draft_part)
+        self.assertIn("WrongCaller", draft_part)
+        self.assertNotIn("solved code", draft_part)
+        self.assertEqual((r.status, r.score), ("DIFFERENT", (1, 1, 0, 0)))
+
+    def test_warning_does_not_change_status_or_score(self):
+        def fake_compare(*a, **k):
+            r = dds.Result("DIFFERENT", symbol=("?DraftFn@@YAXXZ", 2),
+                           refs=[(0, "?WrongHelper@@YAXXZ", self.PROVIDER)])
+            r.score, r.summary = (1, 2, -3, -4), "unchanged"
+            return r
+        with mock.patch.object(dds, "compare", side_effect=fake_compare):
+            out = dds.check_file(self.draft, dds.functions())
+        self.assertEqual((out.status, out.score, out.summary), ("DIFFERENT", (1, 2, -3, -4), "unchanged"))
+        self.assertTrue(out.warnings)
+
+
 class JumpText(unittest.TestCase):
     def test_a_jump_inside_the_function_shows_the_line_it_goes_to(self):
         code = bytes.fromhex("01c0" "78fc" "7510" "c3")  # add; js to the add; jne out of the function; ret

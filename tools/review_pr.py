@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT))
 import dds  # noqa: E402
 
 REPO = "https://github.com/mauselol/DrugDealerSim1Decomp.git"
-ALLOWED = re.compile(r"src/game/[0-9a-f]+\.cpp|src/include/(types|methods)/\w+\.h|attempts/[0-9a-f]+\.(?:cpp|equiv)")
+ALLOWED = re.compile(r"src/game/[0-9a-f]+\.cpp|src/include/(types|methods)/\w+\.h|attempts/[0-9a-f]+\.(?:cpp|equiv|md)")
 
 
 def git(*args, cwd=ROOT, ok=True):
@@ -44,14 +44,16 @@ def worse_attempts(base, tree, attempts):
     """A pull request may only add an attempt that works, or replace one with a closer one. Run after verify."""
     funcs, game, out = dds.functions(), dds.load_game(), []
     for action, path in attempts:
-        new = dds.check_file(tree / path, funcs, game)
+        with dds.symbol_warnings(False):
+            new = dds.check_file(tree / path, funcs, game)
         if not new.score:
             out.append(f"{path}: not a usable attempt: {new.status}")
         elif action != "A":
             with tempfile.TemporaryDirectory() as tmp:
                 before = Path(tmp) / Path(path).name
                 before.write_text(git("show", f"{base}:{path}"), "utf-8")
-                old = dds.check_file(before, funcs, game)
+                with dds.symbol_warnings(False):
+                    old = dds.check_file(before, funcs, game)
             if old.score and new.score <= old.score:
                 out.append(f"{path}: not closer than the attempt on main ({new.summary}; was {old.summary})")
     return out

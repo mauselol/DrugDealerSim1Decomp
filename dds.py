@@ -16,6 +16,7 @@
   python dds.py verify --ci      the same without the game (checks code bytes only)
 """
 import argparse
+import contextlib
 import csv
 import difflib
 import hashlib
@@ -428,6 +429,27 @@ def attempts_dir():
     return SRC.parent / "attempts"  # beside src, so nothing in src can include it
 
 
+NOTE_LABELS = ("revision", "best clean score", "real cause", "failed idea", "next try")
+
+
+def find_note(addr):
+    p = attempts_dir() / f"{addr:x}.md"
+    return p if p.is_file() else None
+
+
+def note_problems(text, addr):
+    lines = [line.strip() for line in text.lstrip("\ufeff").splitlines() if line.strip()]
+    out = []
+    if not lines or not re.match(rf"^(?:#[ \t]+)?0x{addr:x}\b", lines[0], re.I):
+        out.append(f"the first line must start with '0x{addr:x}' (or '# 0x{addr:x}')")
+    for label in NOTE_LABELS:
+        if not any(re.match(rf"^(?:[-*]\s*)?{re.escape(label)}\s*:", line, re.I) for line in lines):
+            out.append(f"missing '{label}:' line")
+    if len(lines) > 12:
+        out.append("keep the note to about 10 lines (at most 12)")
+    return out
+
+
 def lint_attempts():
     """attempts/ is not compiled into anything, but it is published like a solved file."""
     out, funcs, folder = [], functions(), attempts_dir()
@@ -435,6 +457,19 @@ def lint_attempts():
         if f.is_dir():
             continue
         path = "attempts/" + f.relative_to(folder).as_posix()
+        if re.fullmatch(r"attempts/[0-9a-f]+\.md", path):
+            try:
+                text = f.read_text("utf-8-sig")
+            except UnicodeDecodeError:
+                out.append(f"{path}: BAD FILE not UTF-8")
+                continue
+            addr = int(f.stem, 16)
+            if addr not in funcs:
+                out.append(f"{path}: BAD FILE the file must be called after its address, which is in functions.csv")
+            plain = re.sub(r"(?m)^#[ \t]+", "", text)
+            out += [f"{path}: REFUSED {b}" for b in tricks(plain, missing_ok=True)]
+            out += [f"{path}: BAD FILE {b}" for b in note_problems(text, addr)]
+            continue
         if re.fullmatch(r"attempts/[0-9a-f]+\.equiv", path):
             try:
                 text = f.read_text("utf-8-sig")
@@ -506,10 +541,26 @@ class Result:
         return self.status == "MATCH"
 
 
+SYMBOL_WARNINGS = True
+
+
+@contextlib.contextmanager
+def symbol_warnings(enabled):
+    global SYMBOL_WARNINGS
+    old = SYMBOL_WARNINGS
+    SYMBOL_WARNINGS = enabled
+    try:
+        yield
+    finally:
+        SYMBOL_WARNINGS = old
+
+
 def check_file(src, funcs, game=None, *, explain=False):
     """MATCH only if every byte equals the game's, and every address points at the declared thing."""
     warnings = []
     r = compare(src, funcs, game, warnings, explain=explain)
+    if SYMBOL_WARNINGS and not r.ok and r.symbol:
+        warnings += draft_symbol_warnings(src, r, funcs)
     r.warnings = warnings
     return r
 
@@ -601,6 +652,7 @@ def compare(src, funcs, game, warnings, *, explain=False):
 
     def finished(result):
         result.compiled_hash = compiled_hash
+        result.symbol, result.refs, result.uses = (hits[0][0], hits[0][4]), refs, uses
         return result
 
     match = Result("MATCH", uses=uses, symbol=(hits[0][0], hits[0][4]), refs=refs)
@@ -898,7 +950,8 @@ def attempt_note(va, funcs, game):
     if lint_headers() or lint_attempts():  # nothing is compiled then
         score = "not measured: run 'python dds.py verify'"
     else:
-        r = check_file(p, funcs, game)
+        with symbol_warnings(False):
+            r = check_file(p, funcs, game)
         score = r.summary or ("matches" if r.ok else f"stale: {r.status}")
         if r.status == "WRONG TARGET":
             score += ", but a call, global, constant or name is wrong"
@@ -1136,6 +1189,314 @@ def print_twins(funcs, va):
         print("twins with no file yet: " + ", ".join(f"0x{v:x}" for v in t[:8]) + more)
 
 
+# ---------------------------------------------------------------- declaration warnings (advice only)
+
+def _shown_path(p):
+    try:
+        return p.resolve().relative_to(ROOT.resolve()).as_posix()
+    except (ValueError, OSError):
+        return p.name
+
+
+def _symbol_header_digest():
+    h = hashlib.sha256()
+    inc = SRC / "include"
+    if inc.is_dir():
+        for p in sorted(inc.rglob("*.h")):
+            if p.is_file():
+                h.update(p.relative_to(inc).as_posix().encode("utf-8") + b"\0")
+                h.update(norm_text(p.read_text("utf-8-sig", errors="replace")).encode("utf-8") + b"\0")
+    h.update(" ".join(FLAGS).encode("utf-8"))
+    return h.hexdigest()
+
+
+def _symbol_text_hash(text, header_digest):
+    return hashlib.sha256(norm_text(text).encode("utf-8") + b"\0" + header_digest.encode("utf-8")).hexdigest()
+
+
+def _load_symbol_cache():
+    try:
+        data = json.loads((LOCAL / "symbol-cache.json").read_text("utf-8"))
+    except (OSError, ValueError, TypeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _save_symbol_cache(cache):
+    try:
+        LOCAL.mkdir(exist_ok=True)
+        tmp = LOCAL / "symbol-cache.json.tmp"
+        tmp.write_text(json.dumps(cache), "utf-8")
+        os.replace(tmp, LOCAL / "symbol-cache.json")
+    except OSError:
+        pass
+
+
+def _compile_symbol_record(path, text, header_digest):
+    """The linker-facing symbol and external references of one source, or None on failure."""
+    try:
+        va, name, uses = header(text)
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / path.name
+            copy.write_bytes(path.read_bytes())
+            ok, _ = compile_file(copy, Path(tmp) / "a.obj")
+            if not ok:
+                return None
+            obj = Obj(Path(tmp) / "a.obj")
+    except (Exception, SystemExit):
+        return None
+    hits = [s for s in obj.syms.values() if s[2] > 0 and s[3] == 0x20 and name in (s[0], plain(s[0]))]
+    if len(hits) != 1:
+        return None
+    symbol, start, sec, _, storage = hits[0]
+    refs = []
+    for off, isym, typ in obj.secs[sec - 1][3]:
+        if off < start or typ == 3:
+            continue
+        s = obj.syms[isym]
+        if s[2] == 0 and s[0] not in RUNTIME:
+            target = uses.get(s[0], uses.get(plain(s[0])))
+            if target is not None:
+                refs.append([off - start, s[0], target])
+    return {"hash": _symbol_text_hash(text, header_digest), "va": va, "symbol": symbol,
+            "storage": storage, "refs": refs}
+
+
+def _decl_signatures(text):
+    """{name: {normalized prototype or extern line}} for local declarations; used only to skip safe compiles."""
+    out = {}
+    code = strip(text, strings=True)
+    for line in code.splitlines():
+        s = " ".join(line.split())
+        if not s.endswith(";"):
+            continue
+        s = re.sub(r'^extern "C" ', "", s)
+        m = re.match(r"^(?:extern\s+)?([A-Za-z_][\w:<>,\s*&]*?)\s+([A-Za-z_]\w*)\s*\(([^;{}]*)\)\s*;$", s)
+        if m and not any(x in m[1] for x in "=()."):
+            ret = re.sub(r"\s+", "", re.sub(r"\b(class|struct)\b", "", m[1].replace("extern", "").strip()))
+            out.setdefault(m[2], set()).add(f"fn:{ret}({','.join(signature(m[3]))})")
+            continue
+        m = re.match(r"^extern\s+(.*?)\s+([A-Za-z_]\w*)\s*;$", s)
+        if m and not any(x in m[1] for x in "=()."):
+            typ = re.sub(r"\s+", "", re.sub(r"\b(class|struct)\b", "", m[1]))
+            out.setdefault(m[2], set()).add(f"var:{typ}")
+    return out
+
+
+def _label_at(uses, target):
+    return next((label for label, addr in uses.items() if addr == target), None)
+
+
+def _same_declaration(draft_text, draft_uses, sigs, other_text, other_uses, other_sigs, target):
+    a, b = _label_at(draft_uses, target), _label_at(other_uses, target)
+    if not a or not b:
+        return False
+    a, b = a.split("::")[-1], b.split("::")[-1]
+    if a != b or not re.fullmatch(r"[A-Za-z_]\w*", a):
+        return False
+    sa, sb = sigs.get(a), other_sigs.get(b)
+    return bool(sa and sb and sa == sb)
+
+
+def _source_index(exclude):
+    solved_paths, attempt_paths = solved_files(), attempt_files()
+    solved_set = set(p.resolve() for p in solved_paths)
+    meta, by_addr_solved, by_addr_attempt = {}, {}, {}
+    uses_solved, uses_attempt = {}, {}
+    for p in solved_paths + attempt_paths:
+        if exclude and p.resolve() == exclude.resolve():
+            continue
+        try:
+            text = p.read_text("utf-8-sig")
+            va, name, uses = header(text)
+        except (SystemExit, OSError, UnicodeDecodeError):
+            continue
+        meta[p] = (va, name, uses, text)
+        is_solved = p.resolve() in solved_set
+        (by_addr_solved if is_solved else by_addr_attempt).setdefault(va, p)
+        index = uses_solved if is_solved else uses_attempt
+        for addr in set(uses.values()):
+            index.setdefault(addr, []).append(p)
+    return meta, by_addr_solved, by_addr_attempt, uses_solved, uses_attempt
+
+
+def draft_symbol_warnings(src, result, funcs):
+    """Warnings when a draft's declarations or references disagree with solved code or other drafts."""
+    try:
+        draft_text = src.read_text("utf-8-sig")
+        draft_va, draft_name, draft_uses = header(draft_text)
+    except (SystemExit, OSError, UnicodeDecodeError):
+        return []
+    if not result.symbol:
+        return []
+    draft_refs = [(off, sym, target) for off, sym, target in result.refs if target is not None]
+    header_digest = _symbol_header_digest()
+    cache = _load_symbol_cache()
+    meta, by_addr_solved, by_addr_attempt, uses_solved, uses_attempt = _source_index(src)
+    targets = sorted({target for _, _, target in draft_refs})
+    sig_cache = {}
+
+    def sigs_for(p):
+        if p not in sig_cache:
+            sig_cache[p] = _decl_signatures(meta[p][3])
+        return sig_cache[p]
+
+    def cache_entry(p):
+        text = meta[p][3]
+        h = _symbol_text_hash(text, header_digest)
+        ent = cache.get(str(p.resolve()))
+        return ent if isinstance(ent, dict) and ent.get("hash") == h and "symbol" in ent else None
+
+    draft_sigs = _decl_signatures(draft_text)
+    needed = set()
+
+    def may_differ(p, target):
+        ent = cache_entry(p)
+        if ent:
+            return True
+        return not _same_declaration(draft_text, draft_uses, draft_sigs, meta[p][3], meta[p][2], sigs_for(p), target)
+
+    # References to providers, with consumers on the other side of the link.
+    for target in targets:
+        if target in by_addr_solved:
+            needed.add(by_addr_solved[target])
+        elif target in by_addr_attempt:
+            needed.add(by_addr_attempt[target])
+            for p in uses_solved.get(target, []):
+                needed.add(p)
+        else:
+            solved_refs = uses_solved.get(target, [])
+            if solved_refs:
+                if any(cache_entry(p) for p in solved_refs):
+                    needed.update(p for p in solved_refs if cache_entry(p))
+                else:
+                    pick = next((p for p in sorted(solved_refs)
+                                 if not _same_declaration(draft_text, draft_uses, draft_sigs,
+                                                          meta[p][3], meta[p][2], sigs_for(p), target)),
+                                next((p for p in sorted(solved_refs) if sigs_for(p)), solved_refs[0]))
+                    if may_differ(pick, target):
+                        needed.add(pick)
+            else:
+                for p in uses_attempt.get(target, []):
+                    if p not in (src,):
+                        if may_differ(p, target):
+                            needed.add(p)
+    # Files that refer to this draft's own address.
+    for p in uses_solved.get(draft_va, []) + uses_attempt.get(draft_va, []):
+        needed.add(p)
+
+    records = {}
+    missing = []
+    for p in needed:
+        ent = cache_entry(p)
+        if ent:
+            records[p] = ent
+        else:
+            missing.append(p)
+    if missing:
+        def work(p):
+            return p, _compile_symbol_record(p, meta[p][3], header_digest)
+        if len(missing) > 1:
+            with ThreadPoolExecutor(2) as ex:
+                done = list(ex.map(work, missing))
+        else:
+            done = [work(missing[0])]
+        for p, ent in done:
+            if ent:
+                records[p] = ent
+                cache[str(p.resolve())] = ent
+    if missing and any(p in records for p, _ in done):
+        _save_symbol_cache(cache)
+
+    draft_rel = _shown_path(src)
+    draft_sym = result.symbol[0]
+    solved_lines, draft_lines = [], []
+
+    def add(lines, text):
+        if text not in lines:
+            lines.append(text)
+
+    def by_symbol(pairs):
+        out = {}
+        for off, sym in pairs:
+            out.setdefault(sym, []).append(off)
+        return out
+
+    def offsets(offs):
+        return ", ".join(f"+{off:x}" for off in sorted(set(offs)))
+
+    for target in targets:
+        draft_at = [(off, sym) for off, sym, t in draft_refs if t == target]
+        if target in by_addr_solved:
+            p = by_addr_solved[target]
+            rec = records.get(p)
+            if rec:
+                for sym, offs in by_symbol(draft_at).items():
+                    if rec["storage"] != 2 or rec["symbol"] != sym:
+                        add(solved_lines, f"{draft_rel}: 0x{target:x} is {rec['symbol']} in {_shown_path(p)}\n"
+                                           f"    but {sym} here, at {offsets(offs)}")
+        elif target in by_addr_attempt:
+            p = by_addr_attempt[target]
+            rec = records.get(p)
+            if rec:
+                for sym, offs in by_symbol(draft_at).items():
+                    if rec["storage"] != 2 or rec["symbol"] != sym:
+                        add(draft_lines, f"{draft_rel}: 0x{target:x} is {rec['symbol']} in {_shown_path(p)}\n"
+                                         f"    but {sym} here, at {offsets(offs)}")
+        else:
+            solved_refs = uses_solved.get(target, [])
+            if solved_refs:
+                for p in solved_refs:
+                    rec = records.get(p)
+                    if not rec:
+                        continue
+                    other = [(off, sym) for off, sym, t in rec["refs"] if t == target]
+                    if other:
+                        for omap_sym, ooffs in by_symbol(other).items():
+                            for dsym, doffs in by_symbol(draft_at).items():
+                                if omap_sym != dsym:
+                                    add(solved_lines, f"0x{target:x}: solved code uses {omap_sym} in "
+                                                      f"{_shown_path(p)} at {offsets(ooffs)}, but {draft_rel} "
+                                                      f"uses {dsym} at {offsets(doffs)}")
+                        break  # solved files agree; one witness is enough
+            else:
+                variants = {}
+                for p in uses_attempt.get(target, []):
+                    rec = records.get(p)
+                    if not rec:
+                        continue
+                    for off, sym, t in rec["refs"]:
+                        if t == target:
+                            variants.setdefault(sym, set()).add(_shown_path(p))
+                if variants:
+                    draft_variants = {sym for _, sym in draft_at}
+                    if any(sym not in draft_variants for sym in variants) or len(draft_variants) > 1:
+                        pieces = [f"{sym} in {', '.join(sorted(files))}" for sym, files in sorted(variants.items())]
+                        draft_offs = offsets([off for off, _ in draft_at])
+                        add(draft_lines, f"0x{target:x}: drafts disagree: {draft_rel} uses "
+                                         f"{', '.join(sorted(draft_variants))} ({draft_offs}); " + "; ".join(pieces))
+
+    for p in uses_solved.get(draft_va, []) + uses_attempt.get(draft_va, []):
+        rec = records.get(p)
+        if not rec:
+            continue
+        other = [(off, sym) for off, sym, target in rec["refs"] if target == draft_va]
+        for sym, offs in by_symbol(other).items():
+            if result.symbol[1] != 2 or sym != draft_sym:
+                line = (f"{_shown_path(p)}: 0x{draft_va:x} is {draft_sym} in {draft_rel}\n"
+                        f"    but {sym} here, at {offsets(offs)}")
+                add(solved_lines if p in uses_solved.get(draft_va, []) else draft_lines, line)
+
+    out = []
+    if solved_lines:
+        out.append("WARNING: declaration conflicts with solved code (warning only; status and score unchanged):")
+        out += ["  " + line.replace("\n", "\n  ") for line in solved_lines]
+    if draft_lines:
+        out.append("WARNING: declaration conflicts with other drafts (warning only; status and score unchanged):")
+        out += ["  " + line.replace("\n", "\n  ") for line in draft_lines]
+    return out
+
+
 # ---------------------------------------------------------------- commands
 
 def cmd_setup(a):
@@ -1236,7 +1597,14 @@ def cmd_next(a):
                 left[r["address"]] = n
         for r in sorted((r for r in todo if r["address"] in left), key=lambda r: left[r["address"]])[:a.count]:
             va = int(r["address"], 16)
-            tag = "  (equivalent confirmed)" if va in confirmed_eq else "  (equivalent candidate)" if va in candidate_eq else ""
+            tags = []
+            if find_note(va):
+                tags.append(f"note: attempts/{va:x}.md")
+            if va in confirmed_eq:
+                tags.append("equivalent confirmed")
+            elif va in candidate_eq:
+                tags.append("equivalent candidate")
+            tag = f"  ({', '.join(tags)})" if tags else ""
             print(f"{r['address']}  {r['size']:>5} bytes  {left[r['address']]:>3} instructions off  "
                   f"{r['name'] or '(no name known)'}{tag}")
         if skipped:
@@ -1250,6 +1618,8 @@ def cmd_next(a):
         marks = []
         if find_attempt(va):
             marks.append("attempt saved")
+        if find_note(va):
+            marks.append(f"note: attempts/{va:x}.md")
         if va in confirmed_eq:
             marks.append("equivalent confirmed")
         elif va in candidate_eq:
@@ -1337,6 +1707,9 @@ def cmd_show(a):
         note = attempt_note(va, funcs, game)
         if note:
             print(note)
+        handover = find_note(va)
+        if handover:
+            print(f"handover note: attempts/{handover.name}")
         eq = equiv_info(va, funcs)
         if eq:
             print(equiv_line(eq))
@@ -1416,10 +1789,13 @@ def cmd_save(a):
         die("not saved: it matches, so the function is solved. Keep the file in src/game")
     if not r.score:
         die(f"not saved: {r.status}: {r.detail}")
+    if r.warnings:
+        print("\n".join(r.warnings))
     kept = attempts_dir() / f"{a.addr:x}.cpp"
     name = f"attempts/{kept.name}"
     if kept.exists():
-        old = check_file(kept, funcs, game)
+        with symbol_warnings(False):
+            old = check_file(kept, funcs, game)
         if old.ok:
             die(f"not saved: {name} already matches. Copy it to src/game and check it")
         if old.score and r.score <= old.score:
@@ -1446,7 +1822,7 @@ def cmd_verify(a):
         return 1
     broken = check_types()
     files = solved_files()
-    with ThreadPoolExecutor(4) as ex:
+    with symbol_warnings(False), ThreadPoolExecutor(4) as ex:
         results = list(ex.map(lambda p: check_file(p, funcs, game), files))
     bad = [(p, r) for p, r in zip(files, results) if not r.ok]
     for p, r in bad:
@@ -1473,18 +1849,19 @@ def cmd_verify(a):
     print("\n".join(unlinkable + [summary] * bool(summary)), end="\n" if unlinkable else "")
     # Attempts are only reported: they never count, and a header change may leave one behind.
     attempt_results = {}
-    for p in attempt_files():
-        addr = int(p.stem, 16)
-        if addr in good:
-            print(f"attempts/{p.name}: this function is solved now; delete the attempt")
-            continue
-        r = check_file(p, funcs, game)
-        attempt_results[addr] = r
-        if r.ok:
-            print(f"attempts/{p.name}: " + ("the code bytes match; check it with the game" if a.ci else
-                                            "it matches; move it to src/game"))
-        elif r.status not in ("DIFFERENT", "WRONG TARGET"):
-            print(f"attempts/{p.name}: stale, it no longer checks ({r.status}); not counted as a problem")
+    with symbol_warnings(False):
+        for p in attempt_files():
+            addr = int(p.stem, 16)
+            if addr in good:
+                print(f"attempts/{p.name}: this function is solved now; delete the attempt")
+                continue
+            r = check_file(p, funcs, game)
+            attempt_results[addr] = r
+            if r.ok:
+                print(f"attempts/{p.name}: " + ("the code bytes match; check it with the game" if a.ci else
+                                                "it matches; move it to src/game"))
+            elif r.status not in ("DIFFERENT", "WRONG TARGET"):
+                print(f"attempts/{p.name}: stale, it no longer checks ({r.status}); not counted as a problem")
     eq = equiv_all(funcs, attempt_results, checked=True)
     for addr in eq["solved"]:
         bad.append(None)
@@ -1516,7 +1893,8 @@ def cmd_equiv(a):
         game = load_game()
     except SystemExit:
         game = None
-    r = check_file(draft, funcs, game)
+    with symbol_warnings(False):
+        r = check_file(draft, funcs, game)
     info = equiv_info(a.addr, funcs, r, checked=True)
     print(equiv_line(info) if info else "no equivalent record yet")
     print(f"draft: attempts/{draft.name}  {r.status}  {r.summary or r.detail}")
