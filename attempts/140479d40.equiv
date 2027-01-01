@@ -1,0 +1,14 @@
+address: 0x140479d40
+function: AHumanoidActor::GetToleranceDataFactor
+state: candidate
+draft: attempts/140479d40.cpp
+revision: 98750a3
+author: workbuddy
+reviewer: pending
+draft-sha256: 8980d6b9ff8a2200a3c286997777977a6f433e73407b5e40534446f353bfa610
+inputs-sha256: 568047c342d8fef41e66586e3188b634cade6717c2f7e218a3867da97b619e73
+result-sha256: 7910a8e561d9005c1d1a6d1ac0d72ba4698f4ece7cadc2e5fd84f044ab084d43
+differences:
+- +00a and +011: the game loads SAEptr ([rcx + 0x470]) into rbx and copies the index argument (edx) into edi; the draft loads SAEptr into rdi and copies the index into ebx. Both rbx and rdi are the two nonvolatile registers saved in the identical prologue (`mov [rsp + 8], rbx; push rdi`) and restored in the identical epilogue (`mov rbx, [rsp + 0x70]; pop rdi`), so neither choice can change behaviour or the unwind records.
+- +035/+037 and +05b/+05d: before each call to ASubstancesAndEffects::GetSubstanceByIndex, the game moves index from edi to edx and SAEptr from rbx to rcx; the draft moves them from ebx and rdi respectively. The same two argument values reach the same callee in the same order (rcx = SAEptr, edx = index), and no other live value uses rbx or rdi in between.
+- All 53 other instructions, all four call targets (UAddictionComp::GetDataLevel, both GetSubstanceByIndex calls, InverseLerp and Lerp), all constants (100.0f, 0.7f, 1.0f), field offsets (0x470, 0x3b8, 0x3c8, 0x3cc), comparisons, branches, side-effect order and the full unwind record agree.
