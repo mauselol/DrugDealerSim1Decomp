@@ -1,6 +1,6 @@
 // address: 0x14048a800
 // name: UNextSingleton::ResearchWorld
-// attempt: 102 of 2108 bytes right, 283 of 532 instructions match
+// attempt: 115 of 2108 bytes right, 283 of 532 instructions match
 // uses: ??0FSearchState@@QEAA@PEAVUWorld@@U?$TSubclassOf@UAActor@@@@@Z = 0x1402e0ad0
 // uses: StepToNextActor = 0x1402e14f0
 // uses: Unknown_1402396a0 = 0x1402396a0
@@ -112,11 +112,16 @@ FLevelCollection* GetActiveCollection(const UWorld* world);
 void Unknown_141766e40(void* object, FDelegateHandle value);
 void FMemoryFree(void* memory);
 
-void Unknown_1402ff420(void* arr, int32 prevNum);
+struct FActorArray;
+void Unknown_1402ff420(FActorArray* arr, int32 prevNum);
 
-struct FActorArray : TArray<AActor*>
+struct FActorArray
 {
-    __forceinline FActorArray() : TArray<AActor*>{nullptr, 0, 0} {}
+    AActor** Data;
+    int32 Num;
+    int32 Max;
+
+    __forceinline FActorArray() : Data(nullptr), Num(0), Max(0) {}
     __forceinline ~FActorArray()
     {
         if (Data)
@@ -124,7 +129,7 @@ struct FActorArray : TArray<AActor*>
     }
 };
 
-static inline void Add(FActorArray& actors, AActor* actor)
+static __forceinline void Add(FActorArray& actors, AActor* actor)
 {
     const int32 index = actors.Num++;
     if (actors.Num > actors.Max)
@@ -300,14 +305,19 @@ struct FActorSearch : FActorSearchBase
     }
 };
 
-static __forceinline void CollectActors(UWorld* world, TSubclassOf<AActor> type, FActorArray& actors)
+static __forceinline int32 CollectActors(UWorld* world, TSubclassOf<AActor> type, FActorArray& actors)
 {
     FActorSearch search(world, type);
     while (search)
     {
-        Add(actors, *search);
+        AActor* actor = *search;
+        const int32 index = actors.Num++;
+        if (actors.Num > actors.Max)
+            Unknown_1402ff420(&actors, index);
+        actors.Data[index] = actor;
         search.Advance();
     }
+    return actors.Num;
 }
 
 UClass* sub_1404b0730();
@@ -435,18 +445,18 @@ void UNextSingleton::ResearchWorld()
         return;
     }
     FActorArray wtacActors;
-    CollectActors(static_cast<UWorld*>(loadData_0e0), {sub_1404b0730()}, wtacActors);
+    const int32 wtacCount = CollectActors(static_cast<UWorld*>(loadData_0e0), {sub_1404b0730()}, wtacActors);
 
-    if (wtacActors.Num > 0)
+    if (wtacCount > 0)
     {
         WTAC = CastObject<AWorldTimeAndConditions>(wtacActors.Data[0], sub_1404b0730);
         hasWTAC = true;
     }
 
     FActorArray saeActors;
-    CollectActors(static_cast<UWorld*>(loadData_0e0), {sub_1404a5940()}, saeActors);
+    const int32 saeCount = CollectActors(static_cast<UWorld*>(loadData_0e0), {sub_1404a5940()}, saeActors);
 
-    if (saeActors.Num > 0)
+    if (saeCount > 0)
     {
         SAE = CastObject<ASubstancesAndEffects>(saeActors.Data[0], sub_1404a5940);
         SAEOperational = true;
