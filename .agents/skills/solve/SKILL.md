@@ -31,6 +31,20 @@ if it is closer than what is there. Keep the header lines it needs and include t
 
 A `MATCH` that needs a trick is not solved: save it as an attempt and say which line it is.
 
+## Equivalent (not solved)
+
+You may stop at **equivalent** only when all calls, constants, field offsets, widths, signedness, branches and the
+order of side effects are the same, and the only differences are register choice, stack slots, address form or
+harmless instruction order. The code must be clean source without tricks. A wrong constant, a missing or extra
+call, a different condition, or any unexplained line is not equivalent. Forced matches (inline asm, artificial
+`volatile`, steering pragmas, dummy reads) stay forbidden for both states.
+
+Save the draft, then write `attempts/<address>.equiv` next to it using the hashes printed by
+`python dds.py equiv ADDR`. State every remaining difference and why it cannot change behaviour, plus the
+revision and yourself as author. Keep `state: candidate` and `reviewer: pending` until a **second agent** checks
+the real diff and the record, then sets `state: confirmed` and a different reviewer. Equivalent never counts as
+matched; `next` skips confirmed ones unless `--include-equivalent` is passed.
+
 ## Claim (ask the user first)
 
 A claim tells other solvers what you are working on, so you don't do the same work twice. It is a draft pull request

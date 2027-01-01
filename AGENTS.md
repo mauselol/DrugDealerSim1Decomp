@@ -28,6 +28,8 @@ Windows only. Run them in the project folder. Addresses look like `0x14047d610`.
 | `python dds.py class NAME` | Lists the functions of that class, without the generated ones |
 | `python dds.py field OFFSET` | Which classes have a known field at that offset |
 | `python dds.py save ADDR` | Moves your unfinished file to `attempts/` for the next solver |
+| `python dds.py equiv ADDR` | Shows the equivalent record and hashes for a saved draft |
+| `python dds.py status` | Shows matched files and confirmed/candidate equivalent records separately |
 | `python dds.py quality [ADDR]` | Lists placeholder names, raw offsets and casts left to fix. Advice only |
 | `python dds.py verify` | Checks every file in `src/game`, the shared headers, that names agree, and that solved files fit together |
 
@@ -78,6 +80,22 @@ solved. **Before you start**, look: `next` marks such functions and `show` gives
 rule and is closer than the attempt already there (more matching instructions, then more right bytes). Keep the header
 lines it needs and include both in your pull request. If `save` refuses it, or keeps the old one, delete your file and
 the lines only it needed. When you solve a function, delete its attempt.
+
+## Equivalent (not solved)
+
+A function still counts as solved only by `MATCH`. For a saved draft in `attempts/`, a separate state
+**equivalent** may be recorded when **all** calls, constants, field offsets, widths, signedness, branches and the
+order of side effects are the same, and the only differences are register choice, stack slots, address form or
+harmless instruction order. The draft must be clean source without tricks. A wrong constant, a missing or extra
+call, a different condition, or any unexplained line is not equivalent. Forced matches (inline asm, artificial
+`volatile`, steering pragmas, dummy reads) stay forbidden for both states.
+
+Put the record next to the draft as `attempts/<address>.equiv`. It must name the revision, the draft and result
+hashes from `python dds.py equiv ADDR`, every remaining difference and why it cannot change behaviour, and the
+author. State `candidate` until a **second agent** checks the real diff and the record, changes state to
+`confirmed` and sets a different `reviewer`. The record becomes invalid when the draft, headers, flags or compiled
+result change. Equivalent functions never count as matches in the matched number, badge or percentage, and are
+listed with their own count. An exact `MATCH` later simply replaces the record.
 
 ## What `check` says
 
@@ -194,7 +212,7 @@ An honest 99% is worth more than a match nobody can trust.
 | Path | Rule |
 |---|---|
 | `src/game/` | Add files that match. Do not rewrite or delete existing ones without being asked: tests use them |
-| `attempts/` | Written by `save`. Delete one when its function is solved. Same rules as solved files |
+| `attempts/` | Written by `save`, plus optional `.equiv` records. Delete one when its function is solved. Same rules as solved files |
 | `src/include/methods/` | Add declarations, no function bodies, `typedef`, `using`, `namespace` or `enum` |
 | `src/include/types/` | Only split `unknown_` blocks to name new fields. Known fields and `static_assert` lines stay |
 | `src/include/core.h` | Only if a function really needs a missing Unreal type. Tell the user, because it affects every file |
