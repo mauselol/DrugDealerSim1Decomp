@@ -38,10 +38,11 @@ if it is closer than what is there. Keep the header lines it needs and include t
 
 Every new or improved saved attempt needs `attempts/<address>.md` updated in the same pull request. `save` creates the
 note from a template with revision, score, size, difference summary, cause estimate, differing calls and declaration
-conflicts already filled in. Fill in every TODO: what the function does (2-3 sentences), what is certain and what is
-guessed, the real cause, every idea tried as one line `idea -> score before -> score after`, next ideas in order of
-promise, and related functions. Keep it to about 40 lines; add history and remove only what is proven wrong. No local
-paths, people's names or listings. `show` prints the note. Old attempts without a note stay valid until touched.
+conflicts already filled in. Fill in every TODO: what the function does (a line or two), what is certain and what is
+guessed, the real cause, every idea tried as one line `idea -> what happened` (scores when measured), next ideas in
+order of promise, and related functions. Keep it short: at most 40 lines, and a few honest lines are enough. Add
+history and remove only what is proven wrong. No local paths, people's names or listings. `show` prints the note. Old
+attempts without a note stay valid until touched.
 
 A `MATCH` that needs a trick is not solved. Do not save or submit it as a match; restore the clean draft, save that
 if useful, and say which line it is.
@@ -76,8 +77,8 @@ If you claimed the functions, use that branch and pull request: do steps 1, 2 an
 2. `git config user.email` must end in `@users.noreply.github.com`, because commits are public. If not, ask the user for
    their address of that kind (GitHub, Settings, Emails) and set it for this folder only.
 3. Make a branch named after the address: `git switch -c solve-14047d620`.
-4. Add only the new `src/game` files, your `attempts` files (also deleted ones) and the changed files in
-   `src/include`. Read `git diff --cached` before committing.
+4. Add only the new `src/game` files, your `attempts` files (including `.md` notes and deleted ones) and the
+   changed files in `src/include`. Read `git diff --cached` before committing.
 5. Push the branch to the user's own copy: `git push -u origin HEAD`.
 6. Open a pull request into `main` of `mauselol/DrugDealerSim1Decomp`, with the addresses in the title. With the GitHub
    command line: `gh pr create --repo mauselol/DrugDealerSim1Decomp --base main`. Without it, give the user the link

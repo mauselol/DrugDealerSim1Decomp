@@ -63,7 +63,7 @@ The few functions already in `src/game` are there as examples, and the checker's
 | `functions.csv` | every function we are after: address, size, fingerprint, name |
 | `src/game/<address>.cpp` | one solved function per file |
 | `attempts/<address>.cpp` | unfinished but close, to start from; not counted |
-| `attempts/<address>.md` | required handover note for every saved attempt; not counted |
+| `attempts/<address>.md` | handover note, required for new or improved saved attempts; not counted |
 | `attempts/<address>.equiv` | equivalent candidate/confirmed record; counted separately, never as matched |
 | `src/include/types/` | the game's classes with real field names; you may name unknown parts |
 | `src/include/methods/` | method declarations, added as people solve them |

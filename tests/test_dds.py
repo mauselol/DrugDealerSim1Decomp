@@ -1757,8 +1757,9 @@ class NoteReview(unittest.TestCase):
             self.assertEqual(self.review_pr.note_requirement_problems(tree, [("M", cpp), ("M", md)]), [])
             # Template placeholders or missing fields in a changed note fail.
             (tree / md).write_text(self.note(self.ADDR).replace("- guessed: none", "- guessed: TODO"), "utf-8")
-            self.assertTrue(any("TODO" in x for x in
-                                self.review_pr.note_requirement_problems(tree, [("M", cpp), ("M", md)])))
+            problems = self.review_pr.note_requirement_problems(tree, [("M", cpp), ("M", md)])
+            self.assertTrue(any("TODO" in x for x in problems))
+            self.assertTrue(all("fill in" in x or "TODO" in x for x in problems))
             (tree / md).write_text(self.note(self.ADDR).replace("- next: try the other width\n", ""), "utf-8")
             self.assertTrue(any("'next:'" in x for x in
                                 self.review_pr.note_requirement_problems(tree, [("M", cpp), ("M", md)])))

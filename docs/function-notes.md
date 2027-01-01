@@ -3,7 +3,7 @@
 Short descriptions of solved functions, written and checked by AI (Nemotron Super VL). They may contain mistakes, and some names may be out of date. The source in src/game is what counts.
 
 This is a partial snapshot. Search by address, then check the current source, its callers and the type header.
-Every saved attempt has a handover note `attempts/<address>.md`; `show` prints it.
+Every new or improved saved attempt has a handover note `attempts/<address>.md`; `show` prints it.
 
 ## 14045e5d0.cpp
 

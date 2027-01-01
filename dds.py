@@ -448,16 +448,16 @@ def note_problems(text, addr):
     if any(NOTE_TODO.search(line) for line in lines):
         out.append("fill in or remove every TODO template placeholder")
     if len(lines) > 40:
-        out.append("keep the note to about 40 lines (at most 40)")
+        out.append("keep the note short: at most 40 lines")
     for label in NOTE_LABELS:
         pat = re.compile(rf"^(?:[-*]\s*)?{re.escape(label)}\s*:\s*(.*)$", re.I)
         vals = [m.group(1).strip() for line in lines if (m := pat.match(line))]
         if not vals:
             out.append(f"missing '{label}:' line")
         elif any(not v for v in vals):
-            out.append(f"'{label}:' is empty")
+            out.append(f"fill in the empty '{label}:' line")
         elif label == "tried" and any("->" not in v for v in vals):
-            out.append("each 'tried:' line needs 'idea -> score before -> score after'")
+            out.append("each 'tried:' line needs 'idea -> what happened' (score before -> after when measured)")
     return out
 
 
@@ -496,8 +496,7 @@ def _note_calls(r):
         if line.startswith(("GAME", "YOURS")) and re.search(r"\bcall\b", line):
             out.append(re.sub(r"^(?:GAME|YOURS)\s+", "", line).strip())
     if out:
-        extra = [f"... {len(out) - 8} more call lines"] if len(out) > 8 else []
-        return out[:8] + extra
+        return out[:5] + ([f"... {len(out) - 5} more call lines (see check output)"] if len(out) > 5 else [])
     if r.status == "WRONG TARGET" and "call" in (r.detail or "").lower():
         return (r.detail or "").splitlines()[:3]
     return ["none found"]
@@ -513,8 +512,8 @@ def _note_conflicts(r):
                 out.append(line.strip())
     if not out:
         return ["none found"]
-    if len(out) > 10:
-        return out[:10] + [f"... {len(out) - 10} more conflict lines (see check output)"]
+    if len(out) > 5:
+        return out[:5] + [f"... {len(out) - 5} more conflict lines (see check output)"]
     return out
 
 
@@ -544,7 +543,7 @@ def note_template(addr, funcs, r):
     lines.append(f"- real cause: TODO: replace this estimate after checking: {_note_cause_estimate(r)}")
     lines += [f"- calls that differ: {x}" for x in _note_calls(r)]
     lines += [f"- declaration conflicts: {x}" for x in _note_conflicts(r)]
-    lines += ["- tried: TODO: idea -> score before -> score after",
+    lines += ["- tried: TODO: idea -> what happened (or scores before -> after)",
               "- next: TODO: most promising idea first",
               "- related: TODO: related functions with the same pattern, or 'none known'"]
     return "\n".join(lines) + "\n"
