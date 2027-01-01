@@ -2,6 +2,9 @@
 
 Short descriptions of solved functions, written and checked by AI (Nemotron Super VL). They may contain mistakes, and some names may be out of date. The source in src/game is what counts.
 
+This is a partial snapshot. Search by address, then check the current source, its callers and the type header.
+For a failed attempt, look for a handover note `attempts/<address>.md` from the last solver.
+
 ## 14045e5d0.cpp
 
 `sub_14045e5d0` initializes an `AActiveSubstance`. It calls `Unknown_141174200(self)`, clears bit 1 of the byte at offset `0x34`, and sets the object's vtable pointer to `VTable_141fa1968`. It then resets scalar fields: `substanceName` to an empty `FName`, `innerIndex` to 0, `neutralPurityPoint` to 0.5f, `goodPurityPoint` to 0.85f, `neutralQualityPoint` to 0.5f, `goodQualityPoint` to 0.85f, `fullToleranceAchiveIn` to 100.0f, `maxToleranceFactor` to 0.7f, `fullAddictionAchiveIn` to 100.0f, `toleranceRecoveryDays` to 5.0f, `addictionRecoveryDays` to 10.0f, and `pruityDebug`/`qualityDebug` to 0.0f. Finally it creates 16 impact subobjects, each only if not already set, (BaseFactors, Body/Spirit/Perception/BrainFuncs/Physical Fast/Addiction/Excretion Impact) through `CreateImpact`, each using its corresponding static class, and returns `self`. The purpose of `Unknown_141174200` and the exact role of the vtable swap are not clear from this file alone.

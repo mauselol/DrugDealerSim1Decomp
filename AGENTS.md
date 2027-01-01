@@ -73,7 +73,11 @@ If the game is not set up, run `setup`. If it cannot find the game, ask the user
 - A command fails for a reason you do not understand (compiler, game file, download): tell the user. Do not work around it.
 
 When you give up, run `save ADDR`, run `verify`, and tell the user what you tried and what still differs. Then offer
-another function. An honest "not solved" is a fine result.
+another function. For a hard attempt, leave a short handover note `attempts/<address>.md` next to the saved attempt,
+so the next solver sees it too. Use at most about 10 lines: revision, best clean score, real cause, failed idea, next
+try. Put real findings in a short source comment only when they explain a source choice, and keep local paths,
+people's names and listings out of notes. `save` keeps the note; delete it with the attempt when the function is
+solved.
 
 ## Attempts
 
@@ -82,7 +86,8 @@ solved. **Before you start**, look: `next` marks such functions and `show` gives
 `new` then starts from the attempt. **When you give up**, `save ADDR` moves your file there if it compiles, breaks no
 rule and is closer than the attempt already there (more matching instructions, then more right bytes). Keep the header
 lines it needs and include both in your pull request. If `save` refuses it, or keeps the old one, delete your file and
-the lines only it needed. When you solve a function, delete its attempt.
+the lines only it needed. A handover note for a hard attempt goes in `attempts/<address>.md`; `show` and `next` point
+to it when it exists. When you solve a function, delete its attempt and its note.
 
 ## Equivalent (not solved)
 
@@ -122,7 +127,7 @@ skips confirmed ones unless `--include-equivalent` is passed.
 | Result | Meaning | What to do |
 |---|---|---|
 | `MATCH` | Solved | Read it once more for names and types |
-| `DIFFERENT` | Other machine code | Fix the first GAME/YOURS difference (`check --full`), then check again. Also do any message listed under it |
+| `DIFFERENT` | Other machine code | Read *Getting from close to MATCH* in the solve skill; use `check --full` when hints are unclear. Check targets against the corresponding calls |
 | `WRONG TARGET` | The code fits, but a call, global, constant or name is wrong or undeclared | Do what the message says |
 | `REFUSED` | The file uses something forbidden | Remove it; do not look for a way around it |
 | `BAD FILE` | The first lines, file name or function name are wrong | Compare with the example below |
@@ -187,7 +192,8 @@ void ABU_UpgradeLineActor::RefreshDetails()
 ## Code quality
 
 A match is not enough. Ask: **would the game's programmer have typed this, and can a reader understand it without the
-disassembly?** **No tricks are allowed:** if it only matches with a trick, it is not solved. Save it as an attempt.
+disassembly?** **No tricks are allowed:** if it only matches with a trick, it is not solved. Do not save or submit it
+as a match; restore the clean draft and save that if useful.
 
 - **A placeholder beats a guess.** `Unknown_<address>`, or bytes left in an `unknown_` block, is honest; a
   confident name without evidence misleads. Names the game gives are kept as written, even odd or misspelled ones.
@@ -196,8 +202,10 @@ disassembly?** **No tricks are allowed:** if it only matches with a trick, it is
 - **One declaration per function.** Before declaring a function that other files already call, copy their
   declaration. If it looks wrong, tell the user. If the function itself is solved, `verify` insists: the return type,
   every parameter type, `const` and `*` or `&` must be the same as in its own file, because they are part of the
-  symbol a linker looks for. Fix the types, or cast the argument where you call. `check` looks at one file and does
-  not see this, so solving a function can also bring up a wrong declaration in an older file.
+  symbol a linker looks for. Fix the types, or cast the argument where you call. `check` and `save` print a
+  `WARNING` when a draft disagrees with solved code or with another draft; it is advice and never changes status or
+  score. Treat solved-code conflicts first; do not mass-edit headers. Solving a function can also bring up a wrong
+  declaration in an older file.
 - **One local, one meaning**, named for what it holds.
 - **No filler code**: unused or dummy locals, `volatile`, empty blocks, `do { } while (0)`, `x = x`, casts to the
   same type. When only such a thing matches, something real is missing: often a wrong type or an inline helper.
@@ -234,15 +242,15 @@ ordinary code.
 
 Some older files still break these rules. They are not an example to copy.
 
-**Not sure?** Do not submit it as solved. Save it as an attempt, or submit it and say exactly which line you doubt.
-An honest 99% is worth more than a match nobody can trust.
+**Not sure?** Do not submit it as solved. Restore the clean draft, save that if useful, and tell the user which line
+you doubt. `save` refuses a `MATCH`. An honest 99% is worth more than a match nobody can trust.
 
 ## What you may change
 
 | Path | Rule |
 |---|---|
 | `src/game/` | Add files that match. Do not rewrite or delete existing ones without being asked: tests use them |
-| `attempts/` | Written by `save`, plus optional `.equiv` records. Delete one when its function is solved. Same rules as solved files |
+| `attempts/` | Written by `save`, plus optional `.md` handover notes and `.equiv` records. Delete them when the function is solved. Same rules as solved files |
 | `src/include/methods/` | Add declarations, no function bodies, `typedef`, `using`, `namespace` or `enum` |
 | `src/include/types/` | Only split `unknown_` blocks to name new fields. Known fields and `static_assert` lines stay |
 | `src/include/core.h` | Only if a function really needs a missing Unreal type. Tell the user, because it affects every file |
