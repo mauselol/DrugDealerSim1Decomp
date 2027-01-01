@@ -27,6 +27,15 @@ small functions or the attempts named below. A large function can behave differe
 No effect in these tests, so do not spend tries on it: swapping the two sides of `+` or `*` (locals or fields), `const`
 on a local, and `inline` on a small `static` function.
 
+## Before trying a rewrite
+
+- For two saved registers in the wrong slots, first check whether a parameter is used by address. The rule
+  for two same-sized local structs does not predict where saved registers go.
+- For a repeated mismatch, look at sibling attempts. `ReopenEntrance` and `ValidateActorIndex` share an empty
+  string copy branch. Test a change on both before treating it as a general rule.
+- Treat compiler-library suggestions as hypotheses. Check the version, flags, and shape of the example;
+  keep the project flags fixed. Skip changes that would break the source rules.
+
 ## Measured on large attempts
 
 - **Missing both bit scans (`SaveDataSnapshot`):** check for calls to the iterator builder. With `inline`,

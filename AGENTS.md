@@ -25,7 +25,7 @@ Windows only. Run them in the project folder. Addresses look like `0x14047d610`.
 | `python dds.py show ADDR` | The game's code for a function, also for engine functions it calls; takes several |
 | `python dds.py show ADDR --callers` | The same, plus the listed functions that refer to it |
 | `python dds.py new ADDR` | Creates `src/game/<address>.cpp` |
-| `python dds.py check ADDR` | Compiles your file and compares it with the game |
+| `python dds.py check ADDR` | Compiles your file and compares it with the game (hints by default; `--full` shows the exact GAME/YOURS diff) |
 | `python dds.py class NAME` | Lists the functions of that class, without the generated ones |
 | `python dds.py field OFFSET` | Which classes have a known field at that offset |
 | `python dds.py save ADDR` | Moves your unfinished file to `attempts/` for the next solver |
@@ -64,16 +64,23 @@ If the game is not set up, run `setup`. If it cannot find the game, ask the user
 
 ## When to stop
 
-- **About 10 tries** on one function without getting closer: stop. "Closer" means fewer GAME/YOURS lines or more
-  matching instructions.
+- **About 10 tries** on one function without getting closer: stop. "Closer" means more matching instructions or
+  bytes in the right place (the check score).
 - `NOT SUPPORTED`: stop at once and pick another function.
 - The only way left is a forbidden trick, or a change to the checker: stop.
 - The diff is only register choice, stack slots, address form or harmless instruction order: you may stop and record
   it as equivalent (below).
 - A command fails for a reason you do not understand (compiler, game file, download): tell the user. Do not work around it.
 
-When you give up, run `save ADDR`, run `verify`, and tell the user what you tried and what still differs. Then offer
-another function. An honest "not solved" is a fine result.
+When you give up, run `save ADDR`, fill in the handover note it creates, run `verify`, and tell the user what you tried and what still differs. Then offer
+another function. **Every new or improved saved attempt needs `attempts/<address>.md` in the same pull request.**
+`save` creates the note from a template with revision, score, size, difference summary, cause estimate, differing
+calls and declaration conflicts already filled in. Fill in every TODO: what the function does (2-3 sentences), what
+is certain and what is guessed (types, fields, names, inlined helpers), the real cause, every idea tried as one line
+with its score before and after, the next ideas in order of promise, and related functions with the same pattern.
+Keep it to about 40 lines, add to the history and remove only what is proven wrong, and keep local paths, people's
+names and listings out. `show` prints the note. An old attempt without a note stays valid until someone touches it;
+delete the attempt and its note when the function is solved.
 
 ## Attempts
 
@@ -82,7 +89,9 @@ solved. **Before you start**, look: `next` marks such functions and `show` gives
 `new` then starts from the attempt. **When you give up**, `save ADDR` moves your file there if it compiles, breaks no
 rule and is closer than the attempt already there (more matching instructions, then more right bytes). Keep the header
 lines it needs and include both in your pull request. If `save` refuses it, or keeps the old one, delete your file and
-the lines only it needed. When you solve a function, delete its attempt.
+the lines only it needed. Every saved attempt has a handover note `attempts/<address>.md`; `show` prints it and
+`next` points to it. When you improve an attempt, update the note in the same pull request. When you solve a function,
+delete its attempt and its note.
 
 ## Equivalent (not solved)
 
@@ -116,13 +125,14 @@ these rules. The record goes stale when the draft, any shared header, the flags 
 changes: rerun `equiv ADDR` and update it, or delete it. An exact `MATCH` replaces both: delete the draft and the
 record. Equivalent functions have their own count and never enter the matched number, badge or percentage; `next`
 skips confirmed ones unless `--include-equivalent` is passed.
+A saved equivalent draft keeps its required handover note updated like any other attempt.
 
 ## What `check` says
 
 | Result | Meaning | What to do |
 |---|---|---|
 | `MATCH` | Solved | Read it once more for names and types |
-| `DIFFERENT` | Other machine code | Fix the first GAME/YOURS difference (`check --full`), then check again. Also do any message listed under it |
+| `DIFFERENT` | Other machine code | Read *Getting from close to MATCH* in the solve skill; use `check --full` when hints are unclear. Check targets against the corresponding calls |
 | `WRONG TARGET` | The code fits, but a call, global, constant or name is wrong or undeclared | Do what the message says |
 | `REFUSED` | The file uses something forbidden | Remove it; do not look for a way around it |
 | `BAD FILE` | The first lines, file name or function name are wrong | Compare with the example below |
@@ -187,7 +197,8 @@ void ABU_UpgradeLineActor::RefreshDetails()
 ## Code quality
 
 A match is not enough. Ask: **would the game's programmer have typed this, and can a reader understand it without the
-disassembly?** **No tricks are allowed:** if it only matches with a trick, it is not solved. Save it as an attempt.
+disassembly?** **No tricks are allowed:** if it only matches with a trick, it is not solved. Do not save or submit it
+as a match; restore the clean draft and save that if useful.
 
 - **A placeholder beats a guess.** `Unknown_<address>`, or bytes left in an `unknown_` block, is honest; a
   confident name without evidence misleads. Names the game gives are kept as written, even odd or misspelled ones.
@@ -196,8 +207,10 @@ disassembly?** **No tricks are allowed:** if it only matches with a trick, it is
 - **One declaration per function.** Before declaring a function that other files already call, copy their
   declaration. If it looks wrong, tell the user. If the function itself is solved, `verify` insists: the return type,
   every parameter type, `const` and `*` or `&` must be the same as in its own file, because they are part of the
-  symbol a linker looks for. Fix the types, or cast the argument where you call. `check` looks at one file and does
-  not see this, so solving a function can also bring up a wrong declaration in an older file.
+  symbol a linker looks for. Fix the types, or cast the argument where you call. `check` and `save` print a
+  `WARNING` when a draft disagrees with solved code or with another draft; it is advice and never changes status or
+  score. Treat solved-code conflicts first; do not mass-edit headers. Solving a function can also bring up a wrong
+  declaration in an older file.
 - **One local, one meaning**, named for what it holds.
 - **No filler code**: unused or dummy locals, `volatile`, empty blocks, `do { } while (0)`, `x = x`, casts to the
   same type. When only such a thing matches, something real is missing: often a wrong type or an inline helper.
@@ -234,15 +247,15 @@ ordinary code.
 
 Some older files still break these rules. They are not an example to copy.
 
-**Not sure?** Do not submit it as solved. Save it as an attempt, or submit it and say exactly which line you doubt.
-An honest 99% is worth more than a match nobody can trust.
+**Not sure?** Do not submit it as solved. Restore the clean draft, save that if useful, and tell the user which line
+you doubt. `save` refuses a `MATCH`. An honest 99% is worth more than a match nobody can trust.
 
 ## What you may change
 
 | Path | Rule |
 |---|---|
 | `src/game/` | Add files that match. Do not rewrite or delete existing ones without being asked: tests use them |
-| `attempts/` | Written by `save`, plus optional `.equiv` records. Delete one when its function is solved. Same rules as solved files |
+| `attempts/` | Saved drafts with their required `.md` handover note, plus optional `.equiv` records. Delete them when the function is solved. Same rules as solved files |
 | `src/include/methods/` | Add declarations, no function bodies, `typedef`, `using`, `namespace` or `enum` |
 | `src/include/types/` | Only split `unknown_` blocks to name new fields. Known fields and `static_assert` lines stay |
 | `src/include/core.h` | Only if a function really needs a missing Unreal type. Tell the user, because it affects every file |

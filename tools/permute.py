@@ -699,7 +699,8 @@ def score(text, va, funcs, game):
         src = Path(tmp) / f"{va:x}.cpp"
         src.write_text(text, "utf-8", newline="\n")
         try:
-            r = dds.check_file(src, funcs, game)
+            with dds.symbol_warnings(False):
+                r = dds.check_file(src, funcs, game)
             if r.ok:
                 wrong = unwind_problem(src, va, game, int(funcs[va]["size"]))
                 if wrong:
