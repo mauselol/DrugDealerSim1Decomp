@@ -10,7 +10,7 @@
 // uses: FMemory_Malloc = 0x1404f6660
 // uses: QuatRotator = 0x1405533d0
 // uses: SpawnActor = 0x141444250
-// uses: InitSpawnParameters = 0x141752890
+// uses: ??0FActorSpawnParameters@@QEAA@XZ = 0x141752890
 // uses: ZeroVector = 0x142ddaac0
 // uses: ZeroRotator = 0x142ddaad0
 #include "types/AWorldTimeAndConditions.h"
@@ -28,13 +28,15 @@ class UClass
     FClassBaseChain Chain;
 };
 struct FUObjectBase { void* VTable; int32 Flags, Index; UClass* Class; FName Name; };
-struct SpawnParameters
+struct FActorSpawnParameters
 {
     FName Name;
     void *Template, *Owner, *Instigator, *OverrideLevel;
     uint8 CollisionHandling;
     uint16 Flags;
     uint32 ObjectFlags;
+
+    FActorSpawnParameters();
 };
 // Own constructors, as in Unreal: a plain struct of floats on the stack would get a /GS cookie.
 namespace {
@@ -68,8 +70,7 @@ UClass* sub_14049aa30();
 UClass* sub_1404a7190();
 void sub_1404b15e0(AWorldTimeAndConditions*);
 FRotatorValue* QuatRotator(const __m128*, FRotatorValue*);
-void InitSpawnParameters(SpawnParameters*);
-FUObjectBase* SpawnActor(void*, UClass*, const FVector*, const FRotator*, const SpawnParameters&);
+FUObjectBase* SpawnActor(void*, UClass*, const FVector*, const FRotator*, const FActorSpawnParameters&);
 
 static inline auto samplesResult(TArray<float>& samples)
 {
@@ -102,7 +103,7 @@ static __forceinline UClass* ProfileClass(const TSubclassOf<T>& type, UClass* ba
 
 template<class T>
 static __forceinline T* SpawnProfile(void* world, UClass* cls, const FVector& location, const FRotator& rotation,
-const SpawnParameters& params, UClass* (*base)())
+const FActorSpawnParameters& params, UClass* (*base)())
 {
     auto actor = SpawnActor(world, cls, &location, &rotation, params);
     if (!actor) return nullptr;
@@ -164,8 +165,7 @@ void AWorldTimeAndConditions::PureInit()
     unknown_508 = -1;
     using GetWorld = void* (*)(AWorldTimeAndConditions*);
     void* world = (*(GetWorld**)this)[0x140 / sizeof(void*)](this);
-    SpawnParameters params;
-    InitSpawnParameters(&params);
+    FActorSpawnParameters params;
     params.Owner = this;
     params.CollisionHandling = 1;
     actorLocation = Location(RootComponent);

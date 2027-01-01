@@ -5,13 +5,13 @@
 // uses: FStringResize = 0x140246870
 // uses: FCString_Stricmp = 0x1402e0990
 // uses: FMemoryFree = 0x1404ec100
-// uses: memcpy = 0x141e3e34a
+// uses: FMemoryMove = 0x141e3e34a
 #include "types/ATS_Manager.h"
 
 uint32 StrihashDeprecated(const wchar_t* text);
 int32 FCString_Stricmp(const wchar_t* a, const wchar_t* b);
 void FStringResize(TArray<wchar_t>* arr, int32 newNum, int32 oldMax);
-extern "C" void* memcpy(void* dst, const void* src, size_t size);
+void* FMemoryMove(void* dst, const void* src, uint64 size);
 void FMemoryFree(void* ptr);
 
 namespace
@@ -43,7 +43,7 @@ struct FStringValue
         {
             FStringResize(&Copy, Num, 0);
             wchar_t* Dest = Copy.Data;
-            memcpy(Dest, Data, (uint64)Num + (uint64)Num);
+            FMemoryMove(Dest, Data, (uint64)Num + (uint64)Num);
             Copy.Data = Dest;
         }
         Text.Data = Copy.Data;

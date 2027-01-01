@@ -9,7 +9,7 @@
 // uses: ATS_Manager::ValidateActorIndex = 0x140493dd0
 // uses: FMemoryCopy = 0x1404d4ff0
 // uses: FMemoryFree = 0x1404ec100
-// uses: memcpy = 0x141e3e34a
+// uses: FMemoryMove = 0x141e3e34a
 #include "types/ATS_Manager.h"
 
 void TArrayWCharResizeGrow(TArray<wchar_t>* arr, int32 prevNum);
@@ -19,7 +19,7 @@ int32 FCString_Stricmp(const wchar_t* a, const wchar_t* b);
 FString* Unknown_1402e0e40(FString* dst, const FString* src);
 void* FMemoryCopy(void* dst, const void* src, uint64 size);
 void FMemoryFree(void* ptr);
-extern "C" void* memcpy(void* dst, const void* src, size_t size);
+void* FMemoryMove(void* dst, const void* src, uint64 size);
 
 namespace
 {
@@ -46,7 +46,7 @@ struct FStringValue
         {
             FStringResize(&Copy, Num, 0);
             wchar_t* Dest = Copy.Data;
-            memcpy(Dest, Data, (uint64)Num + (uint64)Num);
+            FMemoryMove(Dest, Data, (uint64)Num + (uint64)Num);
             Copy.Data = Dest;
         }
         Text.Data = Copy.Data;

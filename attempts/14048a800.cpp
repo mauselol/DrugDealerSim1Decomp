@@ -113,7 +113,7 @@ void Unknown_141766e40(void* object, FDelegateHandle value);
 void FMemoryFree(void* memory);
 
 struct FActorArray;
-void Unknown_1402ff420(FActorArray* arr, int32 prevNum);
+void Unknown_1402ff420(void* arr, int32 prevNum);
 
 struct FActorArray
 {

@@ -6,7 +6,7 @@
 // uses: Unknown_1402396a0 = 0x1402396a0
 // uses: TArrayFloatResizeGrow = 0x1402468e0
 // uses: Unknown_14027e480 = 0x14027e480
-// uses: ResizeGrow = 0x1402ff420
+// uses: Unknown_1402ff420 = 0x1402ff420
 // uses: Unknown_14045dd40 = 0x14045dd40
 // uses: Unknown_140465a60 = 0x140465a60
 // uses: sub_1404a5d80 = 0x1404a5d80
@@ -123,7 +123,7 @@ void Unknown_141766e40(void* object, FDelegateHandle value);
 void FMemoryFree(void* memory);
 
 struct FActorArray;
-void ResizeGrow(FActorArray* arr, int32 prevNum);
+void Unknown_1402ff420(void* arr, int32 prevNum);
 
 struct FActorArray
 {
@@ -144,7 +144,7 @@ static inline int32 AddUninitialized(FActorArray& arr, int32 count = 1)
 {
     const int32 oldNum = arr.Num;
     if ((arr.Num += count) > arr.Max)
-        ResizeGrow(&arr, oldNum);
+        Unknown_1402ff420(&arr, oldNum);
     return oldNum;
 }
 
