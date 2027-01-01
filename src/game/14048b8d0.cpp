@@ -18,7 +18,8 @@ static inline void Reallocate(void*& data, int32 newMax)
         data = FMemory_Realloc(data, (uint64)newMax * sizeof(FElem12), 0);
 }
 
-void TArray12ResizeGrow(TArray<FElem12>* arr)
+// Game callers pass the old count; this growth path reads only Num.
+void TArray12ResizeGrow(TArray<FElem12>* arr, int32 oldNum)
 {
     uint64 grow = 4;
     uint64 num = (int64)arr->Num;
