@@ -1,6 +1,6 @@
 // address: 0x140491930
 // name: ASubstancesAndEffects::Tick
-// attempt: 3879 of 3912 bytes right, 1001 of 1006 instructions match
+// attempt: 3881 of 3912 bytes right, 1002 of 1006 instructions match
 // uses: FindFirstSetBit = 0x14023f060
 // uses: Unknown_14045a650 = 0x14045a650
 // uses: Unknown_14045dca0 = 0x14045dca0
@@ -381,7 +381,8 @@ static __forceinline FTriggeredEffectElement* ConstructElement(const FAllocation
 static __forceinline bool ConditionalRehash(FTriggeredEffectSet& set, int32 count)
 {
     int32 desired = (uint32)count >= 4 ? RoundUpToPowerOfTwo((uint32)count / 2 + 8) : 1;
-    if (count > 0 && (!set.HashSize || set.HashSize < desired))
+    int32 hashSize = set.HashSize;
+    if (count > 0 && (!hashSize || hashSize < desired))
     {
         set.HashSize = desired;
         Rehash(set);
