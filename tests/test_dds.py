@@ -1738,6 +1738,64 @@ class Warnings(unittest.TestCase):
         self.assertTrue(out.warnings)
 
 
+
+class WarningCache(unittest.TestCase):
+    DRAFT, PROVIDER = 0x140000010, 0x140000001
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name) / "repo"
+        (self.root / "src" / "include" / "types").mkdir(parents=True)
+        (self.root / "src" / "game").mkdir()
+        (self.root / "attempts").mkdir()
+        self.header = self.root / "src" / "include" / "types" / "A.h"
+        self.header.write_text("struct A { int x; };\n", "utf-8")
+        self.provider = self.root / "src" / "game" / f"{self.PROVIDER:x}.cpp"
+        self.put(self.provider, self.PROVIDER, "Helper")
+        self.draft = self.root / "attempts" / f"{self.DRAFT:x}.cpp"
+        self.put(self.draft, self.DRAFT, "DraftFn", ["Helper = 0x140000001"])
+        for patch in (mock.patch.object(dds, "SRC", self.root / "src"),
+                      mock.patch.object(dds, "LOCAL", self.root / ".local")):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.calls = []
+
+        def fake(path, text, header_digest):
+            self.calls.append(path.name)
+            return {"hash": dds._symbol_text_hash(text, header_digest), "va": int(path.stem, 16),
+                    "symbol": "?WrongHelper@@YAXXZ" if path == self.provider else "?DraftFn@@YAXXZ",
+                    "storage": 2, "refs": []}
+
+        patch = mock.patch.object(dds, "_compile_symbol_record", side_effect=fake)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.result = dds.Result("DIFFERENT", symbol=("?DraftFn@@YAXXZ", 2),
+                                 refs=[(0, "?WrongHelper@@YAXXZ", self.PROVIDER)])
+
+    def put(self, path, addr, name, uses=()):
+        text = f"// address: 0x{addr:x}\n// name: {name}\n" + "".join(f"// uses: {u}\n" for u in uses)
+        text += '#include "core.h"\nvoid F() {}\n'
+        path.write_text(text, "utf-8", newline="\n")
+
+    def test_cache_reuses_and_invalidates_on_header_or_provider_change(self):
+        first = dds.draft_symbol_warnings(self.draft, self.result, {})
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(dds.draft_symbol_warnings(self.draft, self.result, {}), first)
+        self.assertEqual(len(self.calls), 1)
+        self.header.write_text("struct A { int y; };\n", "utf-8")
+        dds.draft_symbol_warnings(self.draft, self.result, {})
+        self.assertEqual(len(self.calls), 2)
+        self.provider.write_text(self.provider.read_text("utf-8") + "// changed\n", "utf-8")
+        dds.draft_symbol_warnings(self.draft, self.result, {})
+        self.assertEqual(len(self.calls), 3)
+
+    def test_warnings_do_not_depend_on_a_warm_cache(self):
+        dds.draft_symbol_warnings(self.draft, self.result, {})
+        warm = dds.draft_symbol_warnings(self.draft, self.result, {})
+        (self.root / ".local" / "symbol-cache.json").unlink()
+        self.assertEqual(dds.draft_symbol_warnings(self.draft, self.result, {}), warm)
+
 class JumpText(unittest.TestCase):
     def test_a_jump_inside_the_function_shows_the_line_it_goes_to(self):
         code = bytes.fromhex("01c0" "78fc" "7510" "c3")  # add; js to the add; jne out of the function; ret

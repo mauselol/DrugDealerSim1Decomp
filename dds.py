@@ -1291,8 +1291,11 @@ def _same_declaration(draft_text, draft_uses, sigs, other_text, other_uses, othe
     a, b = _label_at(draft_uses, target), _label_at(other_uses, target)
     if not a or not b:
         return False
-    a, b = a.split("::")[-1], b.split("::")[-1]
-    if a != b or not re.fullmatch(r"[A-Za-z_]\w*", a):
+    if a != b or not re.fullmatch(r"[A-Za-z_]\w*(?:::\w+)*", a):
+        return False
+    # Anonymous namespace types get a different mangled tag in every source file.
+    if re.search(r"\bnamespace\s*\{", strip(draft_text, strings=True)) or \
+       re.search(r"\bnamespace\s*\{", strip(other_text, strings=True)):
         return False
     sa, sb = sigs.get(a), other_sigs.get(b)
     return bool(sa and sb and sa == sb)
@@ -1351,9 +1354,6 @@ def draft_symbol_warnings(src, result, funcs):
     needed = set()
 
     def may_differ(p, target):
-        ent = cache_entry(p)
-        if ent:
-            return True
         return not _same_declaration(draft_text, draft_uses, draft_sigs, meta[p][3], meta[p][2], sigs_for(p), target)
 
     # References to providers, with consumers on the other side of the link.
@@ -1367,15 +1367,12 @@ def draft_symbol_warnings(src, result, funcs):
         else:
             solved_refs = uses_solved.get(target, [])
             if solved_refs:
-                if any(cache_entry(p) for p in solved_refs):
-                    needed.update(p for p in solved_refs if cache_entry(p))
-                else:
-                    pick = next((p for p in sorted(solved_refs)
-                                 if not _same_declaration(draft_text, draft_uses, draft_sigs,
-                                                          meta[p][3], meta[p][2], sigs_for(p), target)),
-                                next((p for p in sorted(solved_refs) if sigs_for(p)), solved_refs[0]))
-                    if may_differ(pick, target):
-                        needed.add(pick)
+                pick = next((p for p in sorted(solved_refs)
+                             if not _same_declaration(draft_text, draft_uses, draft_sigs,
+                                                      meta[p][3], meta[p][2], sigs_for(p), target)),
+                            next((p for p in sorted(solved_refs) if sigs_for(p)), solved_refs[0]))
+                if may_differ(pick, target):
+                    needed.add(pick)
             else:
                 for p in uses_attempt.get(target, []):
                     if p not in (src,):

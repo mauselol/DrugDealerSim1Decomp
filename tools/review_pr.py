@@ -84,8 +84,8 @@ def main(what):
                 if mode == "100644":
                     touched.add(path)
                 if path.startswith("attempts/") and ALLOWED.fullmatch(path) and action == "D":
-                    if not (tree / "src" / "game" / (Path(path).stem + ".cpp")).is_file():
-                        problems.append(f"{path}: deletes the attempt of a function that is not solved")
+                    if not (tree / "src" / "game" / f"{Path(path).stem}.cpp").is_file():
+                        problems.append(f"{path}: deletes the attempt record of a function that is not solved")
                 elif not ALLOWED.fullmatch(path) or mode != "100644":
                     problems.append(f"{path}: not a normal solved-function change, needs a careful look by hand")
                 elif path.startswith("attempts/") and path.endswith(".cpp"):
