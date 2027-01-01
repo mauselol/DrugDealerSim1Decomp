@@ -1,6 +1,6 @@
 // address: 0x140468c30
 // name: ATS_Manager::AddNewEntrence
-// attempt: 1052 of 1624 bytes right, 302 of 433 instructions match
+// attempt: 1062 of 1624 bytes right, 317 of 433 instructions match
 // uses: StrihashDeprecated = 0x14023a210
 // uses: FStringResize = 0x140246870
 // uses: FCString_Stricmp = 0x1402e0990
@@ -126,6 +126,7 @@ namespace {
 
     __forceinline void CopyString(FString& dest, const FString& src)
     {
+        if (&dest == &src) return;
         int32 n = src.Text.Num;
         const wchar_t* data = src.Text.Data;
         int32 oldMax = dest.Text.Max;
@@ -236,7 +237,7 @@ int32 ATS_Manager::AddNewEntrence(ATS_TunnelEntrence* const& entranceActor)
     else
     {
         FString& dest = (*reinterpret_cast<FReverseIndex*>(EntrencesReverseIndex_raw))[index];
-        if (&dest != &name) CopyString(dest, name);
+        CopyString(dest, name);
     }
     FEntranceData data;
 
