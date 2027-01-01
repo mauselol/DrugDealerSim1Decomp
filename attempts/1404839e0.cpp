@@ -1,6 +1,6 @@
 // address: 0x1404839e0
 // name: ATS_Manager::PrepareDataForSave
-// attempt: 154 of 1927 bytes right, 237 of 407 instructions match
+// attempt: 457 of 1927 bytes right, 330 of 407 instructions match
 // uses: TArrayFloatResizeGrow = 0x1402468e0
 // uses: TArray8ResizeTo = 0x1403092a0
 // uses: FMemoryMove = 0x141e3e34a
@@ -15,9 +15,8 @@ void FMemoryFree(void* ptr);
 void FreeUpgradeIndex(void* map);
 
 template <class T>
-static inline TArray<T> CopyArray8(const TArray<T>& src)
+static inline void CopyArray8(TArray<T>& dst, const TArray<T>& src)
 {
-    TArray<T> dst;
     dst.Data = nullptr;
     int32 num = src.Num;
     T* srcData = src.Data;
@@ -25,11 +24,10 @@ static inline TArray<T> CopyArray8(const TArray<T>& src)
     if (!num)
     {
         dst.Max = 0;
-        return dst;
+        return;
     }
     TArray8ResizeTo(&dst, num, 0);
     FMemoryMove(dst.Data, srcData, (uint64)num * sizeof(T));
-    return dst;
 }
 
 static inline void FreeArrayData(void* data)
@@ -47,12 +45,17 @@ static inline void AddFloat(TArray<float>& arr, float value)
     arr.Data[index] = value;
 }
 
+struct FLocalIntMapBits
+{
+    uint32 Words[4];
+};
+
 struct FLocalIntMap
 {
     void* Data;
     int32 Num;
     int32 Max;
-    uint32 InlineBits[4];
+    FLocalIntMapBits InlineBits;
     uint32* SecondaryBits;
     int32 NumBits;
     int32 MaxBits;
@@ -66,21 +69,17 @@ struct FLocalIntMap
 
 static inline void InitIntMap(FLocalIntMap& m)
 {
+    m.InlineHash = nullptr;
+    m.Unknown4C = 0;
     m.Data = nullptr;
     m.Num = 0;
     m.Max = 0;
-    m.InlineBits[0] = 0;
-    m.InlineBits[1] = 0;
-    m.InlineBits[2] = 0;
-    m.InlineBits[3] = 0;
     m.SecondaryBits = nullptr;
     m.NumBits = 0;
     m.MaxBits = 0;
     m.FirstFreeIndex = -1;
     m.NumFreeIndices = 0;
-    m.InlineHash = nullptr;
     m.Hash = nullptr;
-    m.Unknown4C = 0;
 }
 
 static inline void DestroyIntMap(FLocalIntMap& m)
@@ -89,45 +88,6 @@ static inline void DestroyIntMap(FLocalIntMap& m)
     FreeUpgradeIndex(&m);
 }
 
-static __forceinline void CopyConnection(FTS_ConnectionData& dst, const FTS_ConnectionData& src)
-{
-    dst.ConnectionIndex = src.ConnectionIndex;
-    dst.EntIndexA = src.EntIndexA;
-    dst.EntIndexB = src.EntIndexB;
-    dst.TotalDistance = src.TotalDistance;
-    dst.DugDistance = src.DugDistance;
-    dst.MoneyForDig = src.MoneyForDig;
-    dst.MoneySpend = src.MoneySpend;
-    dst.CurrentDigSpeedPerHour = src.CurrentDigSpeedPerHour;
-    dst.CurrentHourCost = src.CurrentHourCost;
-    dst.CurrentMeterCost = src.CurrentMeterCost;
-    dst.CurrentWorkersWalkSpeed = src.CurrentWorkersWalkSpeed;
-    dst.CurrentWorkDigTime = src.CurrentWorkDigTime;
-    dst.CurrentDEASeekSpeedFactor = src.CurrentDEASeekSpeedFactor;
-    dst.CurrentWorkersEffieciency = src.CurrentWorkersEffieciency;
-    dst.BaseWorkersCount = src.BaseWorkersCount;
-    dst.CreationTime = src.CreationTime;
-    dst.PayLog = CopyArray8(src.PayLog);
-    dst.UpgradesLog = CopyArray8(src.UpgradesLog);
-    dst.Done = src.Done;
-    dst.RaidedCount = src.RaidedCount;
-    dst.LastReportedProgress = src.LastReportedProgress;
-    dst.NextProgressReport = src.NextProgressReport;
-    dst.LastReportedRaidProgress = src.LastReportedRaidProgress;
-    dst.NextRaidProgressReport = src.NextRaidProgressReport;
-    dst.BeeingRaided = src.BeeingRaided;
-    dst.RaidedDistance = src.RaidedDistance;
-    dst.RaidedPerc = src.RaidedPerc;
-    dst.RaidedEntranceA = src.RaidedEntranceA;
-    dst.RaidedEntranceB = src.RaidedEntranceB;
-    dst.RaidTime = src.RaidTime;
-    dst.DoubleRaidTime = src.DoubleRaidTime;
-    dst.DoubleRaidProgress = src.DoubleRaidProgress;
-    dst.EndRaidTime = src.EndRaidTime;
-    dst.RaidChainIndex = src.RaidChainIndex;
-    dst.OldConnectionIndex = src.OldConnectionIndex;
-    dst.RaidLeftTime = src.RaidLeftTime;
-}
 
 void ATS_Manager::PrepareDataForSave()
 {
@@ -152,10 +112,10 @@ void ATS_Manager::PrepareDataForSave()
             AddFloat(SaveSpace0, 0.0f);
     }
 
-    FLocalIntMap mapA;
-    InitIntMap(mapA);
     FLocalIntMap mapB;
     InitIntMap(mapB);
+    FLocalIntMap mapA;
+    InitIntMap(mapA);
 
     SaveSpace0.Data[1] = (float)raidDifficultyLevel;
     SaveSpace0.Data[2] = LastMoneyTake;
@@ -167,12 +127,49 @@ void ATS_Manager::PrepareDataForSave()
     SaveSpace0.Data[8] = (float)LastRaidUpgradeLoss;
     SaveSpace0.Data[15] = (float)numConnections;
     SaveSpace0.Data[16] = (float)numRaidLog;
+    mapB.InlineBits = FLocalIntMapBits{};
+    mapA.InlineBits = FLocalIntMapBits{};
     SaveSpace0.Data[17] = (float)numRaidedEntrances;
 
     for (int32 i = 0; i < numConnections; ++i)
     {
+        const FTS_ConnectionData& source = EntConnections.Data[i];
         FTS_ConnectionData conn;
-        CopyConnection(conn, EntConnections.Data[i]);
+        conn.ConnectionIndex = source.ConnectionIndex;
+        conn.EntIndexA = source.EntIndexA;
+        conn.EntIndexB = source.EntIndexB;
+        conn.TotalDistance = source.TotalDistance;
+        conn.DugDistance = source.DugDistance;
+        conn.MoneyForDig = source.MoneyForDig;
+        conn.MoneySpend = source.MoneySpend;
+        conn.CurrentDigSpeedPerHour = source.CurrentDigSpeedPerHour;
+        conn.CurrentHourCost = source.CurrentHourCost;
+        conn.CurrentMeterCost = source.CurrentMeterCost;
+        conn.CurrentWorkersWalkSpeed = source.CurrentWorkersWalkSpeed;
+        conn.CurrentWorkDigTime = source.CurrentWorkDigTime;
+        conn.CurrentDEASeekSpeedFactor = source.CurrentDEASeekSpeedFactor;
+        conn.CurrentWorkersEffieciency = source.CurrentWorkersEffieciency;
+        conn.BaseWorkersCount = source.BaseWorkersCount;
+        conn.CreationTime = source.CreationTime;
+        CopyArray8(conn.PayLog, source.PayLog);
+        void* payData = conn.PayLog.Data;
+        CopyArray8(conn.UpgradesLog, source.UpgradesLog);
+        void* upgradesData = conn.UpgradesLog.Data;
+        const bool done = source.Done;
+        const int32 raidedCount = source.RaidedCount;
+        const float lastReportedProgress = source.LastReportedProgress;
+        const float lastReportedRaidProgress = source.LastReportedRaidProgress;
+        const bool beeingRaided = source.BeeingRaided;
+        const float raidedDistance = source.RaidedDistance;
+        const float raidedPerc = source.RaidedPerc;
+        const bool raidedEntranceA = source.RaidedEntranceA;
+        const bool raidedEntranceB = source.RaidedEntranceB;
+        const float raidTime = source.RaidTime;
+        const float doubleRaidTime = source.DoubleRaidTime;
+        const float doubleRaidProgress = source.DoubleRaidProgress;
+        const float endRaidTime = source.EndRaidTime;
+        const int32 raidChainIndex = source.RaidChainIndex;
+        const int32 oldConnectionIndex = source.OldConnectionIndex;
         int32 base = 25 + conn.ConnectionIndex * 50;
         SaveSpace0.Data[base] = (float)conn.ConnectionIndex;
         SaveSpace0.Data[base + 1] = (float)conn.EntIndexA;
@@ -190,30 +187,30 @@ void ATS_Manager::PrepareDataForSave()
         SaveSpace0.Data[base + 13] = conn.CurrentDEASeekSpeedFactor;
         SaveSpace0.Data[base + 14] = conn.CurrentWorkersEffieciency;
         SaveSpace0.Data[base + 15] = conn.CreationTime;
-        if (conn.Done == true)
+        if (done == true)
             SaveSpace0.Data[base + 16] = 1.0f;
-        SaveSpace0.Data[base + 17] = (float)conn.RaidedCount;
-        SaveSpace0.Data[base + 18] = conn.LastReportedProgress;
-        SaveSpace0.Data[base + 19] = conn.LastReportedRaidProgress;
-        if (conn.BeeingRaided == true)
+        SaveSpace0.Data[base + 17] = (float)raidedCount;
+        SaveSpace0.Data[base + 18] = lastReportedProgress;
+        SaveSpace0.Data[base + 19] = lastReportedRaidProgress;
+        if (beeingRaided == true)
             SaveSpace0.Data[base + 20] = 1.0f;
-        SaveSpace0.Data[base + 21] = conn.RaidedDistance;
-        SaveSpace0.Data[base + 22] = conn.RaidedPerc;
-        if (conn.RaidedEntranceA == true)
+        SaveSpace0.Data[base + 21] = raidedDistance;
+        SaveSpace0.Data[base + 22] = raidedPerc;
+        if (raidedEntranceA == true)
             SaveSpace0.Data[base + 23] = 1.0f;
-        if (conn.RaidedEntranceB == true)
+        if (raidedEntranceB == true)
             SaveSpace0.Data[base + 24] = 1.0f;
-        SaveSpace0.Data[base + 25] = conn.RaidTime;
-        SaveSpace0.Data[base + 26] = conn.DoubleRaidTime;
-        SaveSpace0.Data[base + 27] = conn.DoubleRaidProgress;
-        SaveSpace0.Data[base + 28] = conn.EndRaidTime;
-        SaveSpace0.Data[base + 29] = (float)conn.RaidChainIndex;
-        SaveSpace0.Data[base + 30] = (float)conn.OldConnectionIndex;
+        SaveSpace0.Data[base + 25] = raidTime;
+        SaveSpace0.Data[base + 26] = doubleRaidTime;
+        SaveSpace0.Data[base + 27] = doubleRaidProgress;
+        SaveSpace0.Data[base + 28] = endRaidTime;
+        SaveSpace0.Data[base + 29] = (float)raidChainIndex;
+        SaveSpace0.Data[base + 30] = (float)oldConnectionIndex;
 
-        FreeArrayData(conn.UpgradesLog.Data);
-        FreeArrayData(conn.PayLog.Data);
+        FreeArrayData(upgradesData);
+        FreeArrayData(payData);
     }
 
-    DestroyIntMap(mapB);
     DestroyIntMap(mapA);
+    DestroyIntMap(mapB);
 }
