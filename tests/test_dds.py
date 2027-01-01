@@ -64,7 +64,7 @@ bool HasAllUpgrades(Line* line)
 
 
 class Checker(unittest.TestCase):
-    def check(self, addr, *swaps, ci=False):
+    def check(self, addr, *swaps, ci=False, explain=False):
         text = (dds.SRC / "game" / f"{addr}.cpp").read_text("utf-8")
         for old, new in swaps:
             self.assertIn(old, text)
@@ -72,7 +72,7 @@ class Checker(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             f = Path(tmp) / f"{addr}.cpp"
             f.write_text(text, "utf-8")
-            return dds.check_file(f, dds.functions(), None if ci else GAME).status
+            return dds.check_file(f, dds.functions(), None if ci else GAME, explain=explain).status
 
     def test_right_answers_match_without_the_game(self):
         for addr in (CALLS, CONSTANT, SIMPLE):
@@ -460,6 +460,30 @@ class Checker(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertNotIn("twins", out.getvalue())
 
+    def test_check_hides_exact_diff_but_says_how_many_lines(self):
+        r = dds.Result("DIFFERENT", "nope")
+        r.hints = ["Hints only: estimates."]
+        r.lines = ["GAME   +0 a", "YOURS  +0 b", "       +1 c"]
+        for full, shown in ((False, False), (True, True)):
+            out = io.StringIO()
+            with mock.patch.object(dds, "find_source", return_value=Path("fake.cpp")), \
+                    mock.patch.object(dds, "lint_headers", return_value=[]), \
+                    mock.patch.object(dds, "attempts_dir", return_value=Path("no-attempts")), \
+                    mock.patch.object(dds, "functions", return_value={}), \
+                    mock.patch.object(dds, "load_game"), \
+                    mock.patch.object(dds, "check_file", return_value=r), \
+                    redirect_stdout(out):
+                rc = dds.cmd_check(mock.Mock(addr=0x100, full=full))
+            self.assertEqual(rc, 1)
+            text = out.getvalue()
+            self.assertIn("Hints only", text)
+            if shown:
+                self.assertIn("GAME   +0 a", text)
+                self.assertNotIn("hidden", text)
+            else:
+                self.assertIn("3 diff lines hidden; use --full", text)
+                self.assertNotIn("GAME   +0 a", text)
+
     def test_show_prints_twins(self):
         funcs = {0x100: {"address": "0x100", "size": "2", "sha256": "aaa", "name": "A::f", "kind": "game"},
                  0x200: {"address": "0x200", "size": "2", "sha256": "aaa", "name": "A::g", "kind": "game"}}
@@ -819,6 +843,15 @@ struct Guard {
     def test_right_answers_match_the_game(self):
         for addr in (CALLS, CONSTANT, SIMPLE):
             self.assertEqual(self.check(addr), "MATCH")
+
+    @unittest.skipUnless(GAME, "needs the game")
+    def test_explanation_keeps_exact_verdicts(self):
+        funcs = dds.functions()
+        for src in dds.solved_files():
+            r = dds.check_file(src, funcs, GAME, explain=True)
+            self.assertEqual((r.status, r.hints), ("MATCH", []), src.name)
+        self.assertEqual(self.check(CALLS, ("0x1404848c0", "0x1404848c1"), explain=True), "WRONG TARGET")
+        self.assertEqual(self.check(CONSTANT, ("60.0f", "61.0f"), explain=True), "WRONG TARGET")
 
     @unittest.skipUnless(GAME, "needs the game")
     def test_wrong_call_target(self):

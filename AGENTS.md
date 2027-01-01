@@ -84,12 +84,18 @@ the lines only it needed. When you solve a function, delete its attempt.
 | Result | Meaning | What to do |
 |---|---|---|
 | `MATCH` | Solved | Read it once more for names and types |
-| `DIFFERENT` | Other machine code | Fix the first GAME/YOURS difference, then check again. Also do any message listed under it |
+| `DIFFERENT` | Other machine code | Fix the first GAME/YOURS difference (`check --full`), then check again. Also do any message listed under it |
 | `WRONG TARGET` | The code fits, but a call, global, constant or name is wrong or undeclared | Do what the message says |
 | `REFUSED` | The file uses something forbidden | Remove it; do not look for a way around it |
 | `BAD FILE` | The first lines, file name or function name are wrong | Compare with the example below |
 | `DOES NOT COMPILE` | Compiler error | Fix the C++ |
 | `NOT SUPPORTED` | The checker cannot compare this kind of function, for example one with a jump table | Pick another function |
+
+The default output of `check` is a short explanation: shifted or unpaired calls, changed references and
+constants, stack slots, register swaps, jumps whose destinations move, and the source line of the first changed
+instruction (`~line N`). These hints are estimates from an alignment; they never change the status, score or exit
+code. The last line says how many exact GAME/YOURS lines are hidden and that `--full` shows them. Start from the
+hint and the line number, and use `--full` when the hint is unclear or you need the exact diff.
 
 Only `MATCH` counts.
 

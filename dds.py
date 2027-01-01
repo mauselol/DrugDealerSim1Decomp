@@ -463,14 +463,14 @@ def check_types():
     return None if ok else out
 
 
-def compile_file(src, obj):
+def compile_file(src, obj, *extra):
     sys.path.insert(0, str(ROOT / "tools"))
     import get_compiler
     cl = get_compiler.find_cl()
     if not cl:
         die("compiler not installed. Run: python dds.py setup")
     inc = cl.parents[3] / "include"
-    r = subprocess.run([str(cl), *FLAGS, "/X", f"/I{SRC / 'include'}", f"/I{inc}",
+    r = subprocess.run([str(cl), *FLAGS, *extra, "/X", f"/I{SRC / 'include'}", f"/I{inc}",
                         f"/I{ROOT / 'tools' / 'stub'}",
                         f"/Fo{obj}", str(src)], capture_output=True, text=True, errors="replace", timeout=120)
     return r.returncode == 0, (r.stdout + r.stderr).strip()
@@ -485,21 +485,22 @@ class Result:
         self.warnings = []
         # Only for a file that compiles but does not match, checked with the game: the higher 'score', the closer.
         self.score, self.summary = None, ""
+        self.hints = []
 
     @property
     def ok(self):
         return self.status == "MATCH"
 
 
-def check_file(src, funcs, game=None):
+def check_file(src, funcs, game=None, *, explain=False):
     """MATCH only if every byte equals the game's, and every address points at the declared thing."""
     warnings = []
-    r = compare(src, funcs, game, warnings)
+    r = compare(src, funcs, game, warnings, explain=explain)
     r.warnings = warnings
     return r
 
 
-def compare(src, funcs, game, warnings):
+def compare(src, funcs, game, warnings, *, explain=False):
     data = src.read_bytes()
     try:
         text = data.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
@@ -669,6 +670,12 @@ def compare(src, funcs, game, warnings):
         same = sum(x == y for x, y in zip(cand, want))
         result.score = (matching, same, -abs(len(cand) - size), -len(problems))
         result.summary = f"{same} of {size} bytes right, {matching} of {len(a)} instructions match"
+        if explain:
+            try:
+                from tools.explain import hints
+                result.hints = hints(game, funcs, va, want, want_fields, obj, hits[0], uses, data, src.name)
+            except (Exception, SystemExit) as exc:  # even a failed listing must leave the exact diff available
+                warnings.append(f"Hints unavailable: {exc}")
         return result
 
     if bytes(cand) == want:
@@ -1070,10 +1077,14 @@ def cmd_check(a):
         print("\n".join(headers))
         return 1
     funcs = functions()
-    r = check_file(src, funcs, load_game())
+    r = check_file(src, funcs, load_game(), explain=True)
     print(r.status + (f": {r.detail}" if r.detail else ""))
-    if r.lines:
+    if r.hints:
+        print("\n".join(r.hints))
+    if r.lines and (a.full or not r.hints):
         print("\n".join(r.lines))
+    elif r.lines:
+        print(f"{len(r.lines)} diff lines hidden; use --full for the exact GAME/YOURS diff.")
     if r.warnings:
         print("\n".join(r.warnings))
     if r.ok:
@@ -1313,6 +1324,7 @@ def main():
     s.add_argument("--callers", action="store_true"); s.set_defaults(fn=cmd_show)
     s = sub.add_parser("new"); s.add_argument("addr", **addr); s.set_defaults(fn=cmd_new)
     s = sub.add_parser("check"); s.add_argument("addr", **addr); s.set_defaults(fn=cmd_check)
+    s.add_argument("--full", action="store_true", help="also print the full GAME/YOURS diff")
     s = sub.add_parser("save"); s.add_argument("addr", **addr); s.set_defaults(fn=cmd_save)
     s = sub.add_parser("verify"); s.add_argument("--ci", action="store_true"); s.set_defaults(fn=cmd_verify)
     s = sub.add_parser("class"); s.add_argument("name"); s.set_defaults(fn=cmd_class)
