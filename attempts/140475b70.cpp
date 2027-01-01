@@ -21,7 +21,7 @@ void FStringCopyConstruct(FString* out, const FString& source);
 void TArray12ResizeForCopy(TArray<FElem12>* arr, int32 newMax, int32 prevMax);
 void TArray12ResizeGrow(TArray<FElem12>* arr, int32 oldNum);
 void FMemoryFree(void* ptr);
-extern "C" void* FMemoryMove(void* dest, const void* source, uint64 size);
+void* FMemoryMove(void* dest, const void* source, uint64 size);
 
 static __forceinline void AddDestination(TArray<FTS_AvailableDestinations>& list, int32 start, int32 end, float length)
 {

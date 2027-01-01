@@ -1,6 +1,6 @@
 // address: 0x14047a100
 // name: ABU_ManagerActor::GetUnseenData
-// attempt: 330 of 3174 bytes right, 229 of 755 instructions match
+// attempt: 345 of 3174 bytes right, 229 of 755 instructions match
 // uses: StrihashDeprecated = 0x14023a210
 // uses: FindFirstSetBit = 0x14023f060
 // uses: FStringResize = 0x140246870
@@ -24,6 +24,14 @@
 #include <intrin.h>
 
 struct FSet;
+struct FElem24
+{
+    uint8 Data[0x18];
+};
+struct FElem32
+{
+    uint8 Data[0x20];
+};
 struct FElem160
 {
     uint8 Data[0xa0];
@@ -42,7 +50,7 @@ struct Unknown_1404635b0_Type
     TArray<FEntry> Items;
     int32 Value;
 
-    Unknown_1404635b0_Type* Unknown_1404635b0(const Unknown_1404635b0_Type* other);
+    Unknown_1404635b0_Type* Unknown_1404635b0(const Unknown_1404635b0_Type& other);
 };
 
 uint32 StrihashDeprecated(const wchar_t* text);
@@ -52,13 +60,13 @@ void FreeStringIntMap(void* map, int32 slack);
 int32 FCString_Stricmp(const wchar_t* a, const wchar_t* b);
 void Unknown_14045dca0(FAllocationBits* bits, bool value, int32 numBits);
 void DestroyEffectSetElements(void* elements);
-void Unknown_1404665c0(TArray<Unknown_1404635b0_Type>* outData, const TArray<Unknown_1404635b0_Type>* src);
+TArray<Unknown_1404635b0_Type>* Unknown_1404665c0(TArray<Unknown_1404635b0_Type>* outData, const TArray<Unknown_1404635b0_Type>* src);
 FSet* sub_140466cc0(FSet* to, const FSet* from);
 void TArray160ResizeForCopy(TArray<FElem160>* arr, int32 newMax, int32 prevMax);
-void TArray24ResizeGrow(TArray<FEntry>* arr, int32 prevNum);
-void TArray32ResizeGrow(TArray<Unknown_1404635b0_Type>* arr, int32 prevNum);
+void TArray24ResizeGrow(TArray<FElem24>* arr);
+void TArray32ResizeGrow(TArray<FElem32>* arr);
 void FMemoryFree(void* ptr);
-void FNameToString(const FName* name, FString* out);
+FString* FNameToString(const FName* name, FString* out);
 void* FMemoryMove(void* dst, const void* src, uint64 size);
 
 struct UObjectName
@@ -395,8 +403,8 @@ bool ABU_ManagerActor::GetUnseenData(TArray<Unknown_1404635b0_Type>* outData)
                                     int32 newNum = prevNum + 1;
                                     result.Num = newNum;
                                     if (newNum > result.Max)
-                                        TArray32ResizeGrow(&result, prevNum);
-                                    result.Data[prevNum].Unknown_1404635b0(&group);
+                                        TArray32ResizeGrow(reinterpret_cast<TArray<FElem32>*>(&result));
+                                    result.Data[prevNum].Unknown_1404635b0(group);
 
                                     FEntry* items = group.Items.Data;
                                     for (int32 i = group.Items.Num; i; --i, ++items)
@@ -416,7 +424,7 @@ bool ABU_ManagerActor::GetUnseenData(TArray<Unknown_1404635b0_Type>* outData)
                                     int32 newItems = prevItems + 1;
                                     target.Items.Num = newItems;
                                     if (newItems > target.Items.Max)
-                                        TArray24ResizeGrow(&target.Items, prevItems);
+                                        TArray24ResizeGrow(reinterpret_cast<TArray<FElem24>*>(&target.Items));
                                     FEntry& dstEntry = target.Items.Data[prevItems];
                                     CopyString(&dstEntry.Text, entry.Text);
                                     dstEntry.A = entry.A;

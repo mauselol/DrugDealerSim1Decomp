@@ -13,7 +13,7 @@
 #include "types/UEB_Physical.h"
 #include "methods/AHumanoidActor.h"
 
-extern "C" void* FMemory_Malloc(uint64 count, uint32 alignment);
+void* FMemory_Malloc(uint64 count, uint32 alignment);
 
 struct FTriggerCheckState
 {

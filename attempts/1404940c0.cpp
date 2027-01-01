@@ -23,11 +23,11 @@ void FindFirstSetBit(FSetBitIterator* it);
 void FStringResize(TArray<wchar_t>* arr, int32 newNum, int32 oldMax);
 void Unknown_1402469e0(void* arr, int32 prevNum);
 int32 FCString_Stricmp(const wchar_t* a, const wchar_t* b);
-int32 BitArrayAdd(FAllocationBits* bits, bool value);
+void BitArrayAdd(FAllocationBits* bits, bool value);
 void FMemoryFree(void* ptr);
 void* FMemory_Realloc(void* ptr, uint64 size, uint32 alignment);
-void FNameToString(const FName* name, FString* out);
-void* FMemory_Memcpy(void* dst, const void* src, uint64 size);
+FString* FNameToString(const FName* name, FString* out);
+void FMemory_Memcpy(void* dst, const void* src, uint64 size);
 void* FMemoryMove(void* dst, const void* src, uint64 size);
 
 namespace
