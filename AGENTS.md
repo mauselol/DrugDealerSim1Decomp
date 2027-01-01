@@ -25,7 +25,7 @@ Windows only. Run them in the project folder. Addresses look like `0x14047d610`.
 | `python dds.py show ADDR` | The game's code for a function, also for engine functions it calls; takes several |
 | `python dds.py show ADDR --callers` | The same, plus the listed functions that refer to it |
 | `python dds.py new ADDR` | Creates `src/game/<address>.cpp` |
-| `python dds.py check ADDR` | Compiles your file and compares it with the game |
+| `python dds.py check ADDR` | Compiles your file and compares it with the game (hints by default; `--full` shows the exact GAME/YOURS diff) |
 | `python dds.py class NAME` | Lists the functions of that class, without the generated ones |
 | `python dds.py field OFFSET` | Which classes have a known field at that offset |
 | `python dds.py save ADDR` | Moves your unfinished file to `attempts/` for the next solver |
@@ -64,20 +64,23 @@ If the game is not set up, run `setup`. If it cannot find the game, ask the user
 
 ## When to stop
 
-- **About 10 tries** on one function without getting closer: stop. "Closer" means fewer GAME/YOURS lines or more
-  matching instructions.
+- **About 10 tries** on one function without getting closer: stop. "Closer" means more matching instructions or
+  bytes in the right place (the check score).
 - `NOT SUPPORTED`: stop at once and pick another function.
 - The only way left is a forbidden trick, or a change to the checker: stop.
 - The diff is only register choice, stack slots, address form or harmless instruction order: you may stop and record
   it as equivalent (below).
 - A command fails for a reason you do not understand (compiler, game file, download): tell the user. Do not work around it.
 
-When you give up, run `save ADDR`, run `verify`, and tell the user what you tried and what still differs. Then offer
-another function. For a hard attempt, leave a short handover note `attempts/<address>.md` next to the saved attempt,
-so the next solver sees it too. Use at most about 10 lines: revision, best clean score, real cause, failed idea, next
-try. Put real findings in a short source comment only when they explain a source choice, and keep local paths,
-people's names and listings out of notes. `save` keeps the note; delete it with the attempt when the function is
-solved.
+When you give up, run `save ADDR`, fill in the handover note it creates, run `verify`, and tell the user what you tried and what still differs. Then offer
+another function. **Every new or improved saved attempt needs `attempts/<address>.md` in the same pull request.**
+`save` creates the note from a template with revision, score, size, difference summary, cause estimate, differing
+calls and declaration conflicts already filled in. Fill in every TODO: what the function does (2-3 sentences), what
+is certain and what is guessed (types, fields, names, inlined helpers), the real cause, every idea tried as one line
+with its score before and after, the next ideas in order of promise, and related functions with the same pattern.
+Keep it to about 40 lines, add to the history and remove only what is proven wrong, and keep local paths, people's
+names and listings out. `show` prints the note. An old attempt without a note stays valid until someone touches it;
+delete the attempt and its note when the function is solved.
 
 ## Attempts
 
@@ -86,8 +89,9 @@ solved. **Before you start**, look: `next` marks such functions and `show` gives
 `new` then starts from the attempt. **When you give up**, `save ADDR` moves your file there if it compiles, breaks no
 rule and is closer than the attempt already there (more matching instructions, then more right bytes). Keep the header
 lines it needs and include both in your pull request. If `save` refuses it, or keeps the old one, delete your file and
-the lines only it needed. A handover note for a hard attempt goes in `attempts/<address>.md`; `show` and `next` point
-to it when it exists. When you solve a function, delete its attempt and its note.
+the lines only it needed. Every saved attempt has a handover note `attempts/<address>.md`; `show` prints it and
+`next` points to it. When you improve an attempt, update the note in the same pull request. When you solve a function,
+delete its attempt and its note.
 
 ## Equivalent (not solved)
 
@@ -121,6 +125,7 @@ these rules. The record goes stale when the draft, any shared header, the flags 
 changes: rerun `equiv ADDR` and update it, or delete it. An exact `MATCH` replaces both: delete the draft and the
 record. Equivalent functions have their own count and never enter the matched number, badge or percentage; `next`
 skips confirmed ones unless `--include-equivalent` is passed.
+A saved equivalent draft keeps its required handover note updated like any other attempt.
 
 ## What `check` says
 
@@ -250,7 +255,7 @@ you doubt. `save` refuses a `MATCH`. An honest 99% is worth more than a match no
 | Path | Rule |
 |---|---|
 | `src/game/` | Add files that match. Do not rewrite or delete existing ones without being asked: tests use them |
-| `attempts/` | Written by `save`, plus optional `.md` handover notes and `.equiv` records. Delete them when the function is solved. Same rules as solved files |
+| `attempts/` | Saved drafts with their required `.md` handover note, plus optional `.equiv` records. Delete them when the function is solved. Same rules as solved files |
 | `src/include/methods/` | Add declarations, no function bodies, `typedef`, `using`, `namespace` or `enum` |
 | `src/include/types/` | Only split `unknown_` blocks to name new fields. Known fields and `static_assert` lines stay |
 | `src/include/core.h` | Only if a function really needs a missing Unreal type. Tell the user, because it affects every file |

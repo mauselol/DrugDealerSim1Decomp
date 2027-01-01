@@ -1028,9 +1028,18 @@ class Attempts(unittest.TestCase):
         far = self.kept.read_text("utf-8")
         self.assertNotIn("999", far)  # the score is measured, not read
         self.assertRegex(far, r"// name: \S+\n// attempt: \d+ of \d+ bytes right, \d+ of \d+ instructions match\n")
+        note = self.root / "attempts" / f"{SIMPLE}.md"
+        self.assertTrue(note.is_file())
+        templ = note.read_text("utf-8")
+        for label in dds.NOTE_LABELS:
+            self.assertIn(f"- {label}:", templ)
+        self.assertIn("function size", templ)
+        self.assertIn("TODO", templ)
+        note.write_text(templ + "- tried: a human tried this -> 1 -> 2\n", "utf-8")
         code, out = self.save(self.near)
         self.assertEqual(code, 0)
         self.assertIn("yours is better", out)
+        self.assertIn("a human tried this", note.read_text("utf-8"))
         near = self.kept.read_text("utf-8")
         self.assertIn(" + ", near)
         self.assertEqual(near.count("// attempt:"), 1)
@@ -1120,13 +1129,37 @@ class Attempts(unittest.TestCase):
             self.assertEqual(code, 0, out)
             git("merge", "-q", "--ff-only", "pr")
 
+        note = self.root / "attempts" / f"{SIMPLE}.md"
+        def note_text(trial):
+            return (f"# 0x{int(SIMPLE, 16):x} GetValuesLength\n- revision: abc\n"
+                    "- best clean score: 1 of 2 bytes right, 1 of 1 instructions match; function size 2 bytes\n"
+                    "- function: returns a length.\n- certain: the expression.\n- guessed: none\n"
+                    "- differences: DIFFERENT\n- real cause: wrong order\n"
+                    "- calls that differ: none found\n- declaration conflicts: none found\n"
+                    f"- tried: {trial} -> 1/1 -> 1/1\n- next: try again\n- related: none known\n")
+        def change_attempt(text, trial):
+            self.put(self.kept, text)
+            if note.exists():
+                note.write_text(note.read_text("utf-8") + f"- tried: {trial} -> 1/1 -> 1/1\n", "utf-8")
+            else:
+                note.write_text(note_text(trial), "utf-8")
+
         git("init", "-q", "-b", "main")
         git("add", "-A")
         git("commit", "-qm", "base")
-        merged(lambda: self.put(self.kept, self.far))     # adds
-        merged(lambda: self.put(self.kept, self.near))    # improves
-        for change, why in ((lambda: self.put(self.kept, self.far), "not closer"),
-                            (lambda: self.put(self.kept, self.solved), "not a usable attempt"),
+        code, out = review(lambda: self.put(self.kept, self.far))  # no note
+        self.assertEqual(code, 1, out)
+        self.assertIn("missing required handover note", out)
+        merged(lambda: change_attempt(self.far, "first"))     # adds attempt and note
+        # Updating the attempt without updating the note fails.
+        def stale_note():
+            self.put(self.kept, self.near)
+        code, out = review(stale_note)
+        self.assertEqual(code, 1, out)
+        self.assertIn("not updated", out)
+        merged(lambda: change_attempt(self.near, "second"))   # improves
+        for change, why in ((lambda: change_attempt(self.far, "third"), "not closer"),
+                            (lambda: change_attempt(self.solved, "fourth"), "not a usable attempt"),
                             (self.kept.unlink, "not solved")):
             code, out = review(change)
             self.assertEqual(code, 1, out)
@@ -1134,6 +1167,7 @@ class Attempts(unittest.TestCase):
 
         def solve():
             self.kept.unlink()
+            note.unlink()
             self.put(self.mine, self.solved)
 
         merged(solve)
@@ -1620,8 +1654,14 @@ class Notes(unittest.TestCase):
 
     def good_note(self):
         return (f"# 0x{self.ADDR:x} SubstanceFloatMapRemove\n- revision: 98750a3\n"
-                "- best clean score: 74/107 instructions\n- real cause: a value kept across a call\n"
-                "- failed idea: editing the first jump\n- next try: move the load\n")
+                "- best clean score: 74 of 107 instructions, 40 of 349 bytes right; function size 349 bytes\n"
+                "- function: removes one substance key from a float map and returns 1 when found, 0 otherwise.\n"
+                "- certain: the lookup loop and the removal call.\n- guessed: the local map layout.\n"
+                "- differences: DIFFERENT: 40 of 349 bytes right, 74 of 107 instructions match\n"
+                "- real cause: a return value kept across a call.\n- calls that differ: none found\n"
+                "- declaration conflicts: none found\n"
+                "- tried: edit the first jump -> 40/349 -> 40/349, no change\n"
+                "- next: move the return value load across the call\n- related: none known\n")
 
     def test_notes_are_linted_for_format_and_private_text(self):
         self.put_note(self.good_note())
@@ -1629,8 +1669,34 @@ class Notes(unittest.TestCase):
         self.assertEqual(dds.find_note(self.ADDR), self.note)
         self.put_note(self.good_note().replace("98750a3", "C:\\x"))
         self.assertTrue(any("REFUSED" in x for x in dds.lint_attempts()))
-        self.put_note(self.good_note().replace("- next try: move the load\n", ""))
-        self.assertTrue(any("next try" in x for x in dds.lint_attempts()))
+        self.put_note(self.good_note().replace("- next: move the return value load across the call\n", ""))
+        self.assertTrue(any("'next:'" in x for x in dds.lint_attempts()))
+        self.put_note(self.good_note().replace("- guessed: the local map layout.", "- guessed: TODO"))
+        self.assertTrue(any("TODO" in x for x in dds.lint_attempts()))
+        self.put_note(self.good_note().replace("- next: move the return value load across the call", "- next: "))
+        self.assertTrue(any("empty" in x for x in dds.lint_attempts()))
+        self.put_note(self.good_note().replace("edit the first jump -> 40/349 -> 40/349, no change", "edit the first jump, no change"))
+        self.assertTrue(any("->" in x for x in dds.lint_attempts()))
+        self.put_note(self.good_note() + "".join(f"- tried: extra {i} -> 1 -> 2\n" for i in range(40)))
+        self.assertTrue(any("40 lines" in x for x in dds.lint_attempts()))
+
+    def test_note_template_fills_what_the_tool_knows(self):
+        r = dds.Result("DIFFERENT", "12 bytes, the game has 14\n  0x1: wrong thing")
+        r.summary = "10 of 12 bytes right, 3 of 4 instructions match"
+        r.hints = ["Hints only: estimates", "  1 shifted calls: Foo: GAME +0, YOURS +4 (~line 7)",
+                   "  Registers YOURS->GAME: rdi->rbx (1)"]
+        r.warnings = ["WARNING: declaration conflicts with solved code (warning only; status and score unchanged):",
+                      "  x.cpp: 0x10 is A but B here, at +4"]
+        r.lines = ["GAME   +0 call 0x10", "YOURS +4 call 0x10"]
+        funcs = {self.ADDR: {"address": f"0x{self.ADDR:x}", "size": "12", "name": "SubstanceFloatMapRemove"}}
+        text = dds.note_template(self.ADDR, funcs, r)
+        for label in dds.NOTE_LABELS:
+            self.assertIn(f"- {label}:", text)
+        self.assertIn("10 of 12 bytes right, 3 of 4 instructions match; function size 12 bytes", text)
+        self.assertIn("1 shifted calls", text)
+        self.assertIn("declaration conflicts with solved code", text)
+        self.assertIn("TODO", text)
+        self.assertEqual(dds.note_problems(text, self.ADDR), ["fill in or remove every TODO template placeholder"])
 
     def test_show_and_next_point_to_note(self):
         self.put_note(self.good_note())
@@ -1645,6 +1711,7 @@ class Notes(unittest.TestCase):
                 mock.patch.object(dds, "solved_files", return_value=[]), redirect_stdout(out):
             dds.cmd_show(mock.Mock(addr=[self.ADDR], callers=False))
         self.assertIn(f"handover note: attempts/{self.ADDR:x}.md", out.getvalue())
+        self.assertIn("removes one substance key", out.getvalue())
         out = io.StringIO()
         with mock.patch.object(dds, "functions", return_value=funcs), \
                 mock.patch.object(dds, "solved_files", return_value=[]), \
@@ -1652,6 +1719,83 @@ class Notes(unittest.TestCase):
             dds.cmd_next(mock.Mock(min=0, max=100, count=8, closest=False))
         self.assertIn(f"note: attempts/{self.ADDR:x}.md", out.getvalue())
 
+
+
+class NoteReview(unittest.TestCase):
+    ADDR = 0x140000010
+
+    def setUp(self):
+        sys.path.insert(0, str(ROOT / "tools"))
+        import review_pr
+        self.review_pr = review_pr
+
+    def note(self, addr, **over):
+        text = (f"# 0x{addr:x} Fn\n- revision: abc\n- best clean score: 1 of 2 bytes right, 1 of 1 instructions match;"
+                " function size 2 bytes\n- function: does a thing.\n- certain: the call.\n- guessed: none\n"
+                "- differences: DIFFERENT: 1 of 2 bytes right\n- real cause: wrong width\n"
+                "- calls that differ: none found\n- declaration conflicts: none found\n"
+                "- tried: change width -> 1/1 -> 1/1\n- next: try the other width\n- related: none known\n")
+        for k, v in over.items():
+            text = text.replace(f"- {k}: {v[0]}", f"- {k}: {v[1]}")
+        return text
+
+    def test_changed_attempt_needs_an_updated_complete_note(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = Path(tmp)
+            (tree / "attempts").mkdir()
+            cpp = f"attempts/{self.ADDR:x}.cpp"
+            md = f"attempts/{self.ADDR:x}.md"
+            # Old untouched attempts and solved files are not checked here.
+            self.assertEqual(self.review_pr.note_requirement_problems(Path(tmp), [("M", "src/game/1.cpp")]), [])
+            # A new or improved attempt without a note fails.
+            self.assertTrue(any("missing required handover note" in x for x in
+                                self.review_pr.note_requirement_problems(tree, [("A", cpp)])))
+            (tree / md).write_text(self.note(self.ADDR), "utf-8")
+            # The note must be updated in the same pull request.
+            self.assertTrue(any("not updated" in x for x in
+                                self.review_pr.note_requirement_problems(tree, [("M", cpp)])))
+            self.assertEqual(self.review_pr.note_requirement_problems(tree, [("M", cpp), ("M", md)]), [])
+            # Template placeholders or missing fields in a changed note fail.
+            (tree / md).write_text(self.note(self.ADDR).replace("- guessed: none", "- guessed: TODO"), "utf-8")
+            self.assertTrue(any("TODO" in x for x in
+                                self.review_pr.note_requirement_problems(tree, [("M", cpp), ("M", md)])))
+            (tree / md).write_text(self.note(self.ADDR).replace("- next: try the other width\n", ""), "utf-8")
+            self.assertTrue(any("'next:'" in x for x in
+                                self.review_pr.note_requirement_problems(tree, [("M", cpp), ("M", md)])))
+            # Deleting a note when the function is solved is allowed (solved-file deletion is checked in main).
+            (tree / md).write_text(self.note(self.ADDR), "utf-8")
+            self.assertEqual(self.review_pr.note_requirement_problems(tree, [("D", md)]), [])
+
+    def test_notes_only_compares_base_and_head(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def git(*args):
+                subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@localhost", *args],
+                               check=True, capture_output=True)
+
+            git("init", "-q", "-b", "main")
+            (root / "x.txt").write_text("base\n", "utf-8")
+            git("add", ".")
+            git("commit", "-qm", "base")
+            git("switch", "-qc", "pr")
+            (root / "attempts").mkdir()
+            cpp = f"attempts/{self.ADDR:x}.cpp"
+            md = f"attempts/{self.ADDR:x}.md"
+            (root / cpp).write_text("// attempt\n", "utf-8")
+            git("add", ".")
+            git("commit", "-qm", "attempt without note")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                self.assertEqual(self.review_pr.notes_only("main", "HEAD", root=root), 1)
+            self.assertIn("missing required handover note", out.getvalue())
+            (root / md).write_text(self.note(self.ADDR), "utf-8")
+            git("add", ".")
+            git("commit", "-qm", "add note")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                self.assertEqual(self.review_pr.notes_only("main", "HEAD", root=root), 0)
+            self.assertIn("OK, notes complete", out.getvalue())
 
 class Warnings(unittest.TestCase):
     """Declaration warnings separate solved conflicts from draft conflicts and never alter results."""
@@ -1760,6 +1904,7 @@ class WarningCache(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
         self.calls = []
+        self.real_compile_record = dds._compile_symbol_record
 
         def fake(path, text, header_digest):
             self.calls.append(path.name)
@@ -1795,6 +1940,14 @@ class WarningCache(unittest.TestCase):
         warm = dds.draft_symbol_warnings(self.draft, self.result, {})
         (self.root / ".local" / "symbol-cache.json").unlink()
         self.assertEqual(dds.draft_symbol_warnings(self.draft, self.result, {}), warm)
+
+    def test_missing_compiler_and_missing_local_are_harmless(self):
+        local = self.root / "no-local-yet"
+        with mock.patch.object(dds, "LOCAL", local), \
+                mock.patch.object(dds, "_compile_symbol_record", side_effect=self.real_compile_record), \
+                mock.patch.object(dds, "compile_file", side_effect=SystemExit("compiler not installed")):
+            self.assertEqual(dds.draft_symbol_warnings(self.draft, self.result, {}), [])
+        self.assertFalse(local.exists())
 
 class JumpText(unittest.TestCase):
     def test_a_jump_inside_the_function_shows_the_line_it_goes_to(self):

@@ -36,6 +36,13 @@ If you give up after your tries, run `python dds.py save ADDR`. It moves your fi
 if it is closer than what is there. Keep the header lines it needs and include them and the attempt in your pull request
 (*Submit*). If it is not saved, delete your file and the lines you added for it.
 
+Every new or improved saved attempt needs `attempts/<address>.md` updated in the same pull request. `save` creates the
+note from a template with revision, score, size, difference summary, cause estimate, differing calls and declaration
+conflicts already filled in. Fill in every TODO: what the function does (2-3 sentences), what is certain and what is
+guessed, the real cause, every idea tried as one line `idea -> score before -> score after`, next ideas in order of
+promise, and related functions. Keep it to about 40 lines; add history and remove only what is proven wrong. No local
+paths, people's names or listings. `show` prints the note. Old attempts without a note stay valid until touched.
+
 A `MATCH` that needs a trick is not solved. Do not save or submit it as a match; restore the clean draft, save that
 if useful, and say which line it is.
 
@@ -43,9 +50,9 @@ if useful, and say which line it is.
 
 A clean saved draft that only differs in registers, stack slots, address form or harmless instruction order, and
 fits the game's unwind data and solved declarations, may be recorded as equivalent, never as solved. Read
-*Equivalent (not solved)* in AGENTS.md for the rule, the record fields and who may confirm it. Save the draft, run
-`python dds.py equiv ADDR` for the hashes and hint, write `attempts/<address>.equiv` with `state: candidate` and
-stop there; a second agent confirms it.
+*Equivalent (not solved)* in AGENTS.md for the rule, the record fields and who may confirm it. Keep its required
+handover note updated, save the draft, run `python dds.py equiv ADDR` for the hashes and hint, write
+`attempts/<address>.equiv` with `state: candidate` and stop there; a second agent confirms it.
 
 ## Claim (ask the user first)
 
@@ -134,9 +141,11 @@ there. Use a bare offset only if no class fits, and say why in a comment.
 
 Start with one question: does the draft do the same work?
 
-1. Compare calls, constants, fields and branch conditions in the corresponding blocks. On `DIFFERENT`, a call
-   at another position can appear unnamed or be paired with a different call. Check `show`, the declarations
-   and the surrounding code before editing `// uses:`. Resolve every target error before claiming a match.
+1. Compare calls, constants, fields and branch conditions in the corresponding blocks. The hints name shifted or
+   unpaired calls, changed references and constants, stack slots, register swaps and source lines; they are
+   estimates. On `DIFFERENT`, a call at another position can appear unnamed or be paired with a different call.
+   Check `show`, the declarations and the surrounding code before editing `// uses:`. Resolve every target error
+   before claiming a match.
 2. A changed jump distance or a different register save at entry can follow from a later edit. Find the first
    different operation in the body. For missing code, check helper calls, real types, copies and cleanup first.
 3. If the operations line up, follow the first changed value from its definition to its last use. For a stack
@@ -144,7 +153,8 @@ Start with one question: does the draft do the same work?
    and writes. See [codegen.md](codegen.md) for tested examples and edits that did nothing.
 4. If one small rewrite looks useful, try it and record the result. Optional short search:
    `python tools/permute.py ADDR --time 30 --jobs 2 --fresh`. Review each change for meaning. Stop after repeated
-   identical results; keep the best clean draft and leave a handover note `attempts/<address>.md` as in `AGENTS.md`.
+   identical results; keep the best clean draft and update the required handover note `attempts/<address>.md` as in
+   `AGENTS.md`.
 
 More tested patterns, such as clamps, loops and stack layout: [codegen.md](codegen.md).
 

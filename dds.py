@@ -429,7 +429,10 @@ def attempts_dir():
     return SRC.parent / "attempts"  # beside src, so nothing in src can include it
 
 
-NOTE_LABELS = ("revision", "best clean score", "real cause", "failed idea", "next try")
+NOTE_LABELS = ("revision", "best clean score", "function", "certain", "guessed",
+               "differences", "real cause", "calls that differ", "declaration conflicts",
+               "tried", "next", "related")
+NOTE_TODO = re.compile(r"\bTODO\b|<fill\b", re.I)
 
 
 def find_note(addr):
@@ -442,15 +445,112 @@ def note_problems(text, addr):
     out = []
     if not lines or not re.match(rf"^(?:#[ \t]+)?0x{addr:x}\b", lines[0], re.I):
         out.append(f"the first line must start with '0x{addr:x}' (or '# 0x{addr:x}')")
+    if any(NOTE_TODO.search(line) for line in lines):
+        out.append("fill in or remove every TODO template placeholder")
+    if len(lines) > 40:
+        out.append("keep the note to about 40 lines (at most 40)")
     for label in NOTE_LABELS:
-        if not any(re.match(rf"^(?:[-*]\s*)?{re.escape(label)}\s*:", line, re.I) for line in lines):
+        pat = re.compile(rf"^(?:[-*]\s*)?{re.escape(label)}\s*:\s*(.*)$", re.I)
+        vals = [m.group(1).strip() for line in lines if (m := pat.match(line))]
+        if not vals:
             out.append(f"missing '{label}:' line")
-    if len(lines) > 12:
-        out.append("keep the note to about 10 lines (at most 12)")
+        elif any(not v for v in vals):
+            out.append(f"'{label}:' is empty")
+        elif label == "tried" and any("->" not in v for v in vals):
+            out.append("each 'tried:' line needs 'idea -> score before -> score after'")
     return out
 
 
-def lint_attempts():
+def _git_revision():
+    try:
+        r = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"],
+                           capture_output=True, text=True, timeout=10)
+        return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else "unknown"
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+
+
+def _note_hints(r):
+    return [h.strip() for h in (getattr(r, "hints", None) or []) if h and h.strip()]
+
+
+def _note_differences(r):
+    out = [f"{r.status}: {r.detail.splitlines()[0]}" if r.detail else r.status]
+    hints = [h for h in _note_hints(r) if not h.startswith("Hints only:")]
+    if hints:
+        out += hints
+    else:
+        diff = [x for x in (r.lines or []) if x.startswith(("GAME", "YOURS"))]
+        if diff:
+            out.append(f"{len(diff)} GAME/YOURS diff lines; use check --full for the exact lines")
+    return out
+
+
+def _note_calls(r):
+    hints = [h for h in _note_hints(r)
+             if re.search(r"\bcalls?\b", h, re.I) and not h.startswith("Direct call targets agree")]
+    if hints:
+        return hints
+    out = []
+    for line in r.lines or []:
+        if line.startswith(("GAME", "YOURS")) and re.search(r"\bcall\b", line):
+            out.append(re.sub(r"^(?:GAME|YOURS)\s+", "", line).strip())
+    if out:
+        extra = [f"... {len(out) - 8} more call lines"] if len(out) > 8 else []
+        return out[:8] + extra
+    if r.status == "WRONG TARGET" and "call" in (r.detail or "").lower():
+        return (r.detail or "").splitlines()[:3]
+    return ["none found"]
+
+
+def _note_conflicts(r):
+    out = []
+    for w in r.warnings or []:
+        for line in w.splitlines():
+            if line.startswith("WARNING: declaration conflicts"):
+                out.append(line.strip())
+            elif out and line.startswith("  "):
+                out.append(line.strip())
+    if not out:
+        return ["none found"]
+    if len(out) > 10:
+        return out[:10] + [f"... {len(out) - 10} more conflict lines (see check output)"]
+    return out
+
+
+def _note_cause_estimate(r):
+    if getattr(r, "hint", ""):
+        return r.hint
+    for h in _note_hints(r):
+        if not h.startswith("Hints only:") and not h.startswith("Direct call targets agree"):
+            return h
+    if r.detail:
+        return r.detail.splitlines()[0]
+    return "inspect the exact diff with check --full"
+
+
+def note_template(addr, funcs, r):
+    row = funcs.get(addr, {})
+    name = row.get("name") or "Unknown"
+    score = r.summary or r.status
+    lines = [f"# 0x{addr:x} {name}".rstrip(),
+             f"- revision: {_git_revision()}",
+             f"- best clean score: {score}; function size {row.get('size', '?')} bytes "
+             f"(attempts/{addr:x}.cpp)",
+             "- function: TODO: what it does in 2-3 sentences",
+             "- certain: TODO: types, fields, names and inlined helpers you are sure of",
+             "- guessed: TODO: what is guessed, or 'none'"]
+    lines += [f"- differences: {x}" for x in _note_differences(r)]
+    lines.append(f"- real cause: TODO: replace this estimate after checking: {_note_cause_estimate(r)}")
+    lines += [f"- calls that differ: {x}" for x in _note_calls(r)]
+    lines += [f"- declaration conflicts: {x}" for x in _note_conflicts(r)]
+    lines += ["- tried: TODO: idea -> score before -> score after",
+              "- next: TODO: most promising idea first",
+              "- related: TODO: related functions with the same pattern, or 'none known'"]
+    return "\n".join(lines) + "\n"
+
+
+def lint_attempts(strict_notes=True):
     """attempts/ is not compiled into anything, but it is published like a solved file."""
     out, funcs, folder = [], functions(), attempts_dir()
     for f in sorted(folder.rglob("*")):
@@ -468,7 +568,8 @@ def lint_attempts():
                 out.append(f"{path}: BAD FILE the file must be called after its address, which is in functions.csv")
             plain = re.sub(r"(?m)^#[ \t]+", "", text)
             out += [f"{path}: REFUSED {b}" for b in tricks(plain, missing_ok=True)]
-            out += [f"{path}: BAD FILE {b}" for b in note_problems(text, addr)]
+            if strict_notes:
+                out += [f"{path}: BAD FILE {b}" for b in note_problems(text, addr)]
             continue
         if re.fullmatch(r"attempts/[0-9a-f]+\.equiv", path):
             try:
@@ -947,7 +1048,7 @@ def attempt_note(va, funcs, game):
     p = find_attempt(va)
     if not p:
         return None
-    if lint_headers() or lint_attempts():  # nothing is compiled then
+    if lint_headers() or lint_attempts(strict_notes=False):  # nothing is compiled then
         score = "not measured: run 'python dds.py verify'"
     else:
         with symbol_warnings(False):
@@ -1707,6 +1808,9 @@ def cmd_show(a):
         handover = find_note(va)
         if handover:
             print(f"handover note: attempts/{handover.name}")
+            text = handover.read_text("utf-8-sig", errors="replace").rstrip()
+            if text:
+                print(text)
         eq = equiv_info(va, funcs)
         if eq:
             print(equiv_line(eq))
@@ -1752,7 +1856,7 @@ def cmd_new(a):
 
 def cmd_check(a):
     src = find_source(a.addr) or die("no source file yet. Run: python dds.py new ADDR")
-    headers = lint_headers() + lint_attempts()
+    headers = lint_headers() + lint_attempts(strict_notes=False)
     if headers:  # nothing is compiled: an error message could show what a bad header pulls in
         print("\n".join(headers))
         return 1
@@ -1776,12 +1880,12 @@ def cmd_check(a):
 
 def cmd_save(a):
     src = find_source(a.addr) or die(f"no src/game/{a.addr:x}.cpp to save")
-    problems = lint_headers() + lint_attempts()
+    problems = lint_headers() + lint_attempts(strict_notes=False)
     if problems:
         print("\n".join(problems))
         return 1
     funcs, game = functions(), load_game()
-    r = check_file(src, funcs, game)
+    r = check_file(src, funcs, game, explain=True)
     if r.ok:
         die("not saved: it matches, so the function is solved. Keep the file in src/game")
     if not r.score:
@@ -1807,6 +1911,12 @@ def cmd_save(a):
     kept.write_text(text, "utf-8", newline="\n")
     src.unlink()
     print(f"saved {name}: {r.summary}")
+    note = attempts_dir() / f"{a.addr:x}.md"
+    if note.is_file():
+        print(f"kept attempts/{note.name}; update it for this draft")
+    else:
+        note.write_text(note_template(a.addr, funcs, r), "utf-8", newline="\n")
+        print(f"created attempts/{note.name}; fill in every TODO before committing")
 
 
 def cmd_verify(a):
