@@ -64,7 +64,7 @@ bool HasAllUpgrades(Line* line)
 
 
 class Checker(unittest.TestCase):
-    def check(self, addr, *swaps, ci=False):
+    def check(self, addr, *swaps, ci=False, explain=False):
         text = (dds.SRC / "game" / f"{addr}.cpp").read_text("utf-8")
         for old, new in swaps:
             self.assertIn(old, text)
@@ -72,7 +72,7 @@ class Checker(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             f = Path(tmp) / f"{addr}.cpp"
             f.write_text(text, "utf-8")
-            return dds.check_file(f, dds.functions(), None if ci else GAME).status
+            return dds.check_file(f, dds.functions(), None if ci else GAME, explain=explain).status
 
     def test_right_answers_match_without_the_game(self):
         for addr in (CALLS, CONSTANT, SIMPLE):
@@ -819,6 +819,15 @@ struct Guard {
     def test_right_answers_match_the_game(self):
         for addr in (CALLS, CONSTANT, SIMPLE):
             self.assertEqual(self.check(addr), "MATCH")
+
+    @unittest.skipUnless(GAME, "needs the game")
+    def test_explanation_keeps_exact_verdicts(self):
+        funcs = dds.functions()
+        for src in dds.solved_files():
+            r = dds.check_file(src, funcs, GAME, explain=True)
+            self.assertEqual((r.status, r.hints), ("MATCH", []), src.name)
+        self.assertEqual(self.check(CALLS, ("0x1404848c0", "0x1404848c1"), explain=True), "WRONG TARGET")
+        self.assertEqual(self.check(CONSTANT, ("60.0f", "61.0f"), explain=True), "WRONG TARGET")
 
     @unittest.skipUnless(GAME, "needs the game")
     def test_wrong_call_target(self):
