@@ -26,8 +26,9 @@ description: Solve and submit functions of the Drug Dealer Simulator decompilati
    tells how many exact GAME/YOURS lines are hidden and `python dds.py check ADDR --full` shows them. Change one
    thing and repeat. A `WARNING` about declarations is advice only: check conflicts with solved code before
    conflicts with other drafts, and do not mass-edit headers. If every difference is only register choice, stack
-   slots, address form or harmless order, it adds a place-only hint; unwind data, clean source and declarations
-   still have to be checked yourself.
+   slots, address form or harmless order, it adds a place-only hint and compares the game's unwind data; a
+   differing or unreadable unwind record is named there, and without the game that check is skipped openly. Clean
+   source and declarations still have to be checked yourself.
 8. On `MATCH`, read the result once more against *Code quality* and *What counts as a trick* in `AGENTS.md`, and look at
    `python dds.py quality ADDR`. Then run `python dds.py verify`, and delete its attempt, its `.md` note and any
    `attempts/<address>.equiv` record.
@@ -50,10 +51,11 @@ if useful, and say which line it is.
 ## Equivalent (not solved)
 
 A clean saved draft that only differs in registers, stack slots, address form or harmless instruction order, and
-fits the game's unwind data and solved declarations, may be recorded as equivalent, never as solved. Read
-*Equivalent (not solved)* in AGENTS.md for the rule, the record fields and who may confirm it. Keep its required
-handover note updated, save the draft, run `python dds.py equiv ADDR` for the hashes and hint, write
-`attempts/<address>.equiv` with `state: candidate` and stop there; a second agent confirms it.
+fits the game's unwind data and solved declarations, may be recorded as equivalent, never as solved. `equiv` and
+`verify` compare the game's unwind data and refuse a different or unreadable record. Read *Equivalent (not solved)* in
+AGENTS.md for the rule, the record fields and who may confirm it. Keep its required handover note updated, save the
+draft, run `python dds.py equiv ADDR` for the hashes and hint, write `attempts/<address>.equiv` with
+`state: candidate` and stop there; a second agent confirms it.
 
 ## Claim (ask the user first)
 

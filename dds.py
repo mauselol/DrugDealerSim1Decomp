@@ -635,10 +635,15 @@ class Result:
         self.hints = []
         # Hash of the compiled candidate and its declarations, used to invalidate equivalent records.
         self.compiled_hash, self.hint, self.hint_known = None, "", False
+        self.unwind_problem, self.unwind_skipped = None, False
 
     @property
     def ok(self):
         return self.status == "MATCH"
+
+
+def _result_field(result, name, default=None):
+    return getattr(result, "__dict__", {}).get(name, default)
 
 
 SYMBOL_WARNINGS = True
@@ -769,25 +774,29 @@ def compare(src, funcs, game, warnings, *, explain=False):
     jt_table = [(o, s, t) for o, s, t in jt_relocs if o in table_set]
     jt_code = [(o, s, t) for o, s, t in jt_relocs if o not in table_set]
 
+    def no_game(result):
+        result.unwind_skipped = True
+        return finished(result)
+
     if game is None:
         jt = {}
         for off, sym, _ in jt_table:
             if off + 4 > len(cand):
-                return finished(Result("DIFFERENT", f"{len(cand)} bytes, the game has {size}"))
+                return no_game(Result("DIFFERENT", f"{len(cand)} bytes, the game has {size}"))
             addend = struct.unpack_from("<i", cand, off)[0]
             target = obj.syms[sym][1] - start + addend
             if not 0 <= target < len(cand):
-                return finished(Result("NOT SUPPORTED", "jump table entry points outside the function"))
+                return no_game(Result("NOT SUPPORTED", "jump table entry points outside the function"))
             jt[off] = target
         for off, sym, _ in jt_code:
             if off + 4 > len(cand):
-                return finished(Result("DIFFERENT", f"{len(cand)} bytes, the game has {size}"))
+                return no_game(Result("DIFFERENT", f"{len(cand)} bytes, the game has {size}"))
             addend = struct.unpack_from("<i", cand, off)[0]
             rva = (obj.syms[sym][1] - start) + (va - BASE) + addend
             struct.pack_into("<I", cand, off, rva & 0xFFFFFFFF)
         if len(cand) == size and jump_table_hash(cand, 0, [o for o, _, _ in other], jt) == row["sha256"]:
-            return finished(Result("WRONG TARGET", "; ".join(problems)) if problems else match)
-        return finished(Result("DIFFERENT", f"{len(cand)} bytes, the game has {size}"))
+            return no_game(Result("WRONG TARGET", "; ".join(problems))) if problems else match
+        return no_game(Result("DIFFERENT", f"{len(cand)} bytes, the game has {size}"))
 
     want = game.read(va, size)
     want_fields = address_fields(want, va)
@@ -876,9 +885,138 @@ def compare(src, funcs, game, warnings, *, explain=False):
                          + ("".join("\n  " + p for p in problems)), lines), matching)
     result.hint_known = True
     if only_place_lines(lines):
-        result.hint = ("only register/slot/address differences; unwind data, clean source and declarations "
-                       "still have to be checked (a hint, not a match; never confirmation)")
+        place_hint(result, src, va, game, size, obj, name)
     return result
+
+
+# ---------------------------------------------------------------- exception table / unwind data
+
+GS_HANDLER = 0x141e39a3c  # __GSHandlerCheck, the only handler any function of the goal has
+# Other handlers (for example C++ scope tables) are not decoded: object symbol names cannot be
+# matched to game addresses, so their identity always differs and the record is refused.
+
+
+def unwind_info(read, handler, at, chain=None):
+    """(prologue codes, handler, its data) or (codes, 'chained', target) of the UNWIND_INFO at 'at'."""
+    head = read(at, 4)
+    end = 4 + 2 * (head[2] + 1 & ~1)
+    codes, flags = read(at, 4 + 2 * head[2]), head[0] >> 3
+    if flags & 4:
+        return codes, "chained", chain(at + end) if chain else None
+    if flags & 3:
+        who = handler(at + end)
+        return codes, who, read(at + end + 4, 4) if who == GS_HANDLER else None
+    return codes, None, None
+
+
+def game_unwind(game, va, length):
+    """[(start, end, info)] of every piece of the function, offsets from its first byte."""
+    va_rva = va - BASE
+    start, size = game.pdata
+    table = game.read(BASE + start, size)
+    entry = lambda i: struct.unpack_from("<III", table, 12 * i)  # noqa: E731
+
+    def one(at, depth=0):
+        if depth > 16:
+            raise ValueError("unwind chain too deep")
+        def handler(offset):
+            return BASE + struct.unpack("<I", game.read(BASE + offset, 4))[0]
+        def chain(pos):
+            tb, te, ti = struct.unpack("<III", game.read(BASE + pos, 12))
+            return tb - va_rva, te - va_rva, one(ti, depth + 1)
+        return unwind_info(lambda a, n: game.read(BASE + a, n), handler, at, chain)
+
+    lo, hi = 0, size // 12
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if entry(mid)[0] and entry(mid)[0] < va_rva:
+            lo = mid + 1
+        else:
+            hi = mid
+    end = va_rva + length
+    out = []
+    while lo < size // 12 and va_rva <= entry(lo)[0] < end:
+        a, b, info = entry(lo)
+        out.append((a - va_rva, b - va_rva, one(info)))
+        lo += 1
+    return out
+
+
+def object_unwind(obj, name):
+    _, start, sec, _, _ = next(s for s in obj.syms.values()
+                               if s[2] > 0 and s[3] == 0x20 and name in (s[0], plain(s[0])))
+
+    def section_info(x, at, depth=0):
+        if depth > 16:
+            raise ValueError("unwind chain too deep")
+        data = obj.data(x)
+        syms = [(off, obj.syms[sym]) for off, sym, _ in obj.secs[x - 1][3]]
+        relocs = {off: s for off, s in syms}
+        handlers = {off: s[0] for off, s in syms}
+
+        def handler(offset):
+            sym = handlers.get(offset)
+            return GS_HANDLER if sym == "__GSHandlerCheck" else sym
+
+        def chain(pos):
+            fields = []
+            for k in (0, 4, 8):
+                s = relocs.get(pos + k)
+                if not s:
+                    raise ValueError("unwind chain relocation missing")
+                fields.append((s[2], s[1] + struct.unpack_from("<I", data, pos + k)[0]))
+            (bs, bo), (es, eo), (xs, xo) = fields
+            if bs != sec or es != sec:
+                raise ValueError("unwind chain leaves the function section")
+            return bo - start, eo - start, section_info(xs, xo, depth + 1)
+
+        return unwind_info(lambda a, n: data[a:a + n], handler, at, chain)
+
+    out = []
+    for i in range(len(obj.secs)):
+        if obj.d[20 + 40 * i:28 + 40 * i].rstrip(b"\0") != b".pdata":
+            continue
+        data, relocs = obj.data(i + 1), {off: obj.syms[sym] for off, sym, _ in obj.secs[i][3]}
+        for at in range(0, len(data) - 11, 12):
+            a, b, info = (relocs[at + k][1] + struct.unpack_from("<I", data, at + k)[0] for k in (0, 4, 8))
+            if relocs[at][2] != sec or a < start:
+                continue
+            x = relocs[at + 8][2]
+            out.append((a - start, b - start, section_info(x, info)))
+    return sorted(out, key=lambda e: e[:2])
+
+
+def unwind_problem(src, va, game, length, obj=None, name=None):
+    """dds.py proves every byte, length and address; this adds the function's exception table entries."""
+    try:
+        if obj is None:
+            with tempfile.TemporaryDirectory() as tmp:
+                copy = Path(tmp) / src.name
+                copy.write_bytes(src.read_bytes())
+                ok, _ = compile_file(copy, Path(tmp) / "a.obj")
+                if not ok:
+                    return "it did not compile a second time"
+                obj = Obj(Path(tmp) / "a.obj")
+        if name is None:
+            name = header(src.read_text("utf-8-sig"))[1]
+        ours = object_unwind(obj, name)
+        want = game_unwind(game, va, length)
+    except (Exception, SystemExit):
+        return "its unwind data is missing or cannot be compared"
+    if ours != want:
+        return "its exception table (prologue, pieces or handler) differs from the game's"
+    return None
+
+
+def place_hint(result, src, va, game, size, obj=None, name=None):
+    why = unwind_problem(src, va, game, size, obj, name)
+    if why:
+        result.unwind_problem = why
+        result.hint = f"not equivalent: unwind data check failed: {why}"
+    else:
+        result.hint = ("only register/slot/address differences and unwind data match; "
+                       "clean source and declarations still have to be checked "
+                       "(a hint, not a match; never confirmation)")
 
 
 PLACE_REG = re.compile(r"\b(?:[er]?(?:[abcd]x|[sd]i|[sb]p)|[abcd][lh]|[sd]il|[sb]pl|r\d+[dwb]?|xmm\d+)\b")
@@ -1165,7 +1303,8 @@ def equiv_info(addr, funcs, result=None, checked=False):
     path = equiv_path(addr)
     if not path.is_file():
         return None
-    info = {"address": addr, "path": path, "state": None, "valid": False, "problems": [], "fields": {}}
+    info = {"address": addr, "path": path, "state": None, "valid": False, "problems": [], "fields": {},
+            "unwind_skipped": False}
     try:
         text = path.read_text("utf-8-sig")
     except (UnicodeDecodeError, OSError):
@@ -1205,8 +1344,14 @@ def equiv_info(addr, funcs, result=None, checked=False):
                 problems.append("draft matches now; move it to src/game and delete this record")
             elif result.status != "DIFFERENT":
                 problems.append(f"draft is {result.status}, not an equivalent draft")
-            elif getattr(result, "hint_known", False) and not result.hint:
-                problems.append("compiled result is not only register/slot/address differences")
+            else:
+                why = _result_field(result, "unwind_problem")
+                if why:
+                    problems.append(f"unwind data differs or cannot be compared: {why}")
+                elif getattr(result, "hint_known", False) and not result.hint:
+                    problems.append("compiled result is not only register/slot/address differences")
+            if _result_field(result, "unwind_skipped"):
+                info["unwind_skipped"] = True
             if fields.get("result-sha256") and fields["result-sha256"] != result.compiled_hash:
                 problems.append("stale: the compiled result changed")
     info["problems"] = problems
@@ -1242,6 +1387,8 @@ def equiv_line(info):
             text += f"; reviewer: {reviewer}"
     else:
         text += "; invalid: " + "; ".join(info["problems"])
+    if info.get("unwind_skipped"):
+        text += "; unwind data not checked: no game was used"
     return text
 
 
@@ -1972,13 +2119,17 @@ def cmd_verify(a):
     for addr in eq["solved"]:
         bad.append(None)
         print(f"attempts/{addr:x}.equiv: this function matches now; delete the equivalent record")
+    skipped = "; unwind data not checked: no game was used"
     for addr, info in sorted(eq["invalid"].items()):
         bad.append(None)
-        print(f"attempts/{addr:x}.equiv: " + "; ".join(info["problems"]))
+        print(f"attempts/{addr:x}.equiv: " + "; ".join(info["problems"])
+              + (skipped if info.get("unwind_skipped") else ""))
     for info in eq["confirmed"]:
-        print(f"equivalent confirmed (not counted as match): 0x{info['address']:x} {info['fields'].get('function', '')}")
+        print(f"equivalent confirmed (not counted as match): 0x{info['address']:x} "
+              f"{info['fields'].get('function', '')}" + (skipped if info.get("unwind_skipped") else ""))
     for info in eq["candidates"]:
-        print(f"equivalent candidate (not counted as match): 0x{info['address']:x} {info['fields'].get('function', '')}")
+        print(f"equivalent candidate (not counted as match): 0x{info['address']:x} "
+              f"{info['fields'].get('function', '')}" + (skipped if info.get("unwind_skipped") else ""))
     listed = {va: r for va, r in funcs.items() if r["kind"] == "game"}
     good = [v for v in good if v in listed]
     size = sum(int(funcs[v]["size"]) for v in good)
@@ -2003,6 +2154,8 @@ def cmd_equiv(a):
         r = check_file(draft, funcs, game)
     info = equiv_info(a.addr, funcs, r, checked=True)
     print(equiv_line(info) if info else "no equivalent record yet")
+    if game is None and not info:
+        print("unwind data not checked: no game was used")
     print(f"draft: attempts/{draft.name}  {r.status}  {r.summary or r.detail}")
     text = draft.read_text("utf-8-sig")
     print(f"draft-sha256: {text_hash(text)}")
@@ -2012,7 +2165,7 @@ def cmd_equiv(a):
         print("HINT: " + r.hint)
     for problem in clean_draft_problems(text):
         print(problem)
-    return 0
+    return 0 if not info or info["valid"] else 1
 
 
 def cmd_status(a):

@@ -199,7 +199,7 @@ void clean(int32 a, int32 b)
     def test_match_needs_the_same_exception_table(self):
         match = patch("dds.check_file", return_value=permute.dds.Result("MATCH"))
         for wrong, summary in ((None, "MATCH"), ("its exception table differs", "the bytes match but")):
-            with match, patch.object(permute, "unwind_problem", return_value=wrong):
+            with match, patch.object(permute.dds, "unwind_problem", return_value=wrong):
                 v = permute.score("", 1, {1: {"size": 1}}, None)
             self.assertEqual(bool(v.score), wrong is None)
             self.assertIn(summary, v.summary)
@@ -207,7 +207,7 @@ void clean(int32 a, int32 b)
     def test_unwind_info(self):
         gs = bytes([0x19, 4, 1, 0, 4, 0x42, 0, 0]) + bytes(4) + b"\x30\0\0\0"
         read = lambda at, n: gs[at:at + n]  # noqa: E731
-        self.assertEqual(permute.unwind_info(read, lambda at: permute.GS_HANDLER, 0),
-                         (gs[:6], permute.GS_HANDLER, b"\x30\0\0\0"))
-        self.assertNotEqual(permute.unwind_info(read, lambda at: "__CxxFrameHandler4", 0),
-                            permute.unwind_info(read, lambda at: permute.GS_HANDLER, 0))
+        self.assertEqual(permute.dds.unwind_info(read, lambda at: permute.dds.GS_HANDLER, 0),
+                         (gs[:6], permute.dds.GS_HANDLER, b"\x30\0\0\0"))
+        self.assertNotEqual(permute.dds.unwind_info(read, lambda at: "__CxxFrameHandler4", 0),
+                            permute.dds.unwind_info(read, lambda at: permute.dds.GS_HANDLER, 0))

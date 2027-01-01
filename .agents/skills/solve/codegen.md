@@ -25,7 +25,7 @@ small functions or the attempts named below. A large function can behave differe
 | a large result built straight through `rcx` | return one named local on every path | two different locals: copied with `movups` |
 
 No effect in these tests, so do not spend tries on it: swapping the two sides of `+` or `*` (locals or fields), `const`
-on a local, and `inline` on a small `static` function.
+on a local, and `inline` on a small `static` function. `/Zc:inline` versus `/Zc:inline-` changed 0 of 634 target functions.
 
 ## Before trying a rewrite
 
