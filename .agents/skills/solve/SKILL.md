@@ -22,27 +22,38 @@ description: Solve and submit functions of the Drug Dealer Simulator decompilati
 6. Write the C++. Use the field names from `src/include/types/<Class>.h`; the comments there give the offsets.
    If the game reads inside an `unknown_` block, see *Unnamed fields* below.
 7. `python dds.py check ADDR`. By default it prints hints: moved or unpaired calls, changed references or
-   constants, stack slots, register swaps, jumps and source lines (`~line N`). They are estimates. The last line
-   tells how many exact GAME/YOURS lines are hidden; `python dds.py check ADDR --full` shows them. Change one
-   thing and repeat. If every difference is only register choice, stack slots, address form or harmless order, it
-   adds a place-only hint; unwind data, clean source and declarations still have to be checked yourself.
+   constants, stack slots, register swaps, jumps and source lines (`~line N`). They are estimates; the last line
+   tells how many exact GAME/YOURS lines are hidden and `python dds.py check ADDR --full` shows them. Change one
+   thing and repeat. A `WARNING` about declarations is advice only: check conflicts with solved code before
+   conflicts with other drafts, and do not mass-edit headers. If every difference is only register choice, stack
+   slots, address form or harmless order, it adds a place-only hint; unwind data, clean source and declarations
+   still have to be checked yourself.
 8. On `MATCH`, read the result once more against *Code quality* and *What counts as a trick* in `AGENTS.md`, and look at
-   `python dds.py quality ADDR`. Then run `python dds.py verify`, and delete its attempt and any
+   `python dds.py quality ADDR`. Then run `python dds.py verify`, and delete its attempt, its `.md` note and any
    `attempts/<address>.equiv` record.
 
 If you give up after your tries, run `python dds.py save ADDR`. It moves your file to `attempts/` for the next solver
 if it is closer than what is there. Keep the header lines it needs and include them and the attempt in your pull request
 (*Submit*). If it is not saved, delete your file and the lines you added for it.
 
-A `MATCH` that needs a trick is not solved: save it as an attempt and say which line it is.
+Every new or improved saved attempt needs `attempts/<address>.md` updated in the same pull request. `save` creates the
+note from a template with revision, score, size, difference summary, cause estimate, differing calls and declaration
+conflicts already filled in. Fill in every TODO: what the function does (a line or two), what is certain and what is
+guessed, the real cause, every idea tried as one line `idea -> what happened` (scores when measured), next ideas in
+order of promise, and related functions. Keep it short: at most 40 lines, and a few honest lines are enough. Add
+history and remove only what is proven wrong. No local paths, people's names or listings. `show` prints the note. Old
+attempts without a note stay valid until touched.
+
+A `MATCH` that needs a trick is not solved. Do not save or submit it as a match; restore the clean draft, save that
+if useful, and say which line it is.
 
 ## Equivalent (not solved)
 
 A clean saved draft that only differs in registers, stack slots, address form or harmless instruction order, and
 fits the game's unwind data and solved declarations, may be recorded as equivalent, never as solved. Read
-*Equivalent (not solved)* in AGENTS.md for the rule, the record fields and who may confirm it. Save the draft, run
-`python dds.py equiv ADDR` for the hashes and hint, write `attempts/<address>.equiv` with `state: candidate` and
-stop there; a second agent confirms it.
+*Equivalent (not solved)* in AGENTS.md for the rule, the record fields and who may confirm it. Keep its required
+handover note updated, save the draft, run `python dds.py equiv ADDR` for the hashes and hint, write
+`attempts/<address>.equiv` with `state: candidate` and stop there; a second agent confirms it.
 
 ## Claim (ask the user first)
 
@@ -66,8 +77,8 @@ If you claimed the functions, use that branch and pull request: do steps 1, 2 an
 2. `git config user.email` must end in `@users.noreply.github.com`, because commits are public. If not, ask the user for
    their address of that kind (GitHub, Settings, Emails) and set it for this folder only.
 3. Make a branch named after the address: `git switch -c solve-14047d620`.
-4. Add only the new `src/game` files, your `attempts` files (also deleted ones) and the changed files in
-   `src/include`. Read `git diff --cached` before committing.
+4. Add only the new `src/game` files, your `attempts` files (including `.md` notes and deleted ones) and the
+   changed files in `src/include`. Read `git diff --cached` before committing.
 5. Push the branch to the user's own copy: `git push -u origin HEAD`.
 6. Open a pull request into `main` of `mauselol/DrugDealerSim1Decomp`, with the addresses in the title. With the GitHub
    command line: `gh pr create --repo mauselol/DrugDealerSim1Decomp --base main`. Without it, give the user the link
@@ -129,6 +140,23 @@ there. Use a bare offset only if no class fits, and say why in a comment.
 
 ## Getting from close to MATCH
 
+Start with one question: does the draft do the same work?
+
+1. Compare calls, constants, fields and branch conditions in the corresponding blocks. The hints name shifted or
+   unpaired calls, changed references and constants, stack slots, register swaps and source lines; they are
+   estimates. On `DIFFERENT`, a call at another position can appear unnamed or be paired with a different call.
+   Check `show`, the declarations and the surrounding code before editing `// uses:`. Resolve every target error
+   before claiming a match.
+2. A changed jump distance or a different register save at entry can follow from a later edit. Find the first
+   different operation in the body. For missing code, check helper calls, real types, copies and cleanup first.
+3. If the operations line up, follow the first changed value from its definition to its last use. For a stack
+   difference, check address-taking, lifetime and parameters. For moved code, compare the intervening reads
+   and writes. See [codegen.md](codegen.md) for tested examples and edits that did nothing.
+4. If one small rewrite looks useful, try it and record the result. Optional short search:
+   `python tools/permute.py ADDR --time 30 --jobs 2 --fresh`. Review each change for meaning. Stop after repeated
+   identical results; keep the best clean draft and update the required handover note `attempts/<address>.md` as in
+   `AGENTS.md`.
+
 More tested patterns, such as clamps, loops and stack layout: [codegen.md](codegen.md).
 
 Compare matching instructions first, then bytes in the right place, as `save` does. In `NoticeDrugTook`,
@@ -136,7 +164,7 @@ copying the name before cleanup raised the instruction count from 322 to 348 whi
 
 - Swapped blocks, `je` where the game has `jne`: turn the `if` around or return early the other way.
 - `jae` where the game has `jbe`: swap the sides of the comparison (`a >= b` becomes `b <= a`) or test the opposite.
-- Different registers or order: change the order of operands or statements, or add or remove a local variable.
+- For swapped registers, check which value is initialized first and which one lives across a call. Avoid dummy locals.
 - Floats are compiled with `/fp:fast`, like the game. `a < b`, `b > a` and `!(a >= b)` can compile differently: try all
   three. A sum in the wrong order: build it up in a local with `+=`, one line per part.
 - Your loop became vector code but the game's did not: use `for (const T& x : list)`, not an index. If the game also

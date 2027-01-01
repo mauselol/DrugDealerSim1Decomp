@@ -1028,9 +1028,18 @@ class Attempts(unittest.TestCase):
         far = self.kept.read_text("utf-8")
         self.assertNotIn("999", far)  # the score is measured, not read
         self.assertRegex(far, r"// name: \S+\n// attempt: \d+ of \d+ bytes right, \d+ of \d+ instructions match\n")
+        note = self.root / "attempts" / f"{SIMPLE}.md"
+        self.assertTrue(note.is_file())
+        templ = note.read_text("utf-8")
+        for label in dds.NOTE_LABELS:
+            self.assertIn(f"- {label}:", templ)
+        self.assertIn("function size", templ)
+        self.assertIn("TODO", templ)
+        note.write_text(templ + "- tried: a human tried this -> 1 -> 2\n", "utf-8")
         code, out = self.save(self.near)
         self.assertEqual(code, 0)
         self.assertIn("yours is better", out)
+        self.assertIn("a human tried this", note.read_text("utf-8"))
         near = self.kept.read_text("utf-8")
         self.assertIn(" + ", near)
         self.assertEqual(near.count("// attempt:"), 1)
@@ -1120,13 +1129,37 @@ class Attempts(unittest.TestCase):
             self.assertEqual(code, 0, out)
             git("merge", "-q", "--ff-only", "pr")
 
+        note = self.root / "attempts" / f"{SIMPLE}.md"
+        def note_text(trial):
+            return (f"# 0x{int(SIMPLE, 16):x} GetValuesLength\n- revision: abc\n"
+                    "- best clean score: 1 of 2 bytes right, 1 of 1 instructions match; function size 2 bytes\n"
+                    "- function: returns a length.\n- certain: the expression.\n- guessed: none\n"
+                    "- differences: DIFFERENT\n- real cause: wrong order\n"
+                    "- calls that differ: none found\n- declaration conflicts: none found\n"
+                    f"- tried: {trial} -> 1/1 -> 1/1\n- next: try again\n- related: none known\n")
+        def change_attempt(text, trial):
+            self.put(self.kept, text)
+            if note.exists():
+                note.write_text(note.read_text("utf-8") + f"- tried: {trial} -> 1/1 -> 1/1\n", "utf-8")
+            else:
+                note.write_text(note_text(trial), "utf-8")
+
         git("init", "-q", "-b", "main")
         git("add", "-A")
         git("commit", "-qm", "base")
-        merged(lambda: self.put(self.kept, self.far))     # adds
-        merged(lambda: self.put(self.kept, self.near))    # improves
-        for change, why in ((lambda: self.put(self.kept, self.far), "not closer"),
-                            (lambda: self.put(self.kept, self.solved), "not a usable attempt"),
+        code, out = review(lambda: self.put(self.kept, self.far))  # no note
+        self.assertEqual(code, 1, out)
+        self.assertIn("missing required handover note", out)
+        merged(lambda: change_attempt(self.far, "first"))     # adds attempt and note
+        # Updating the attempt without updating the note fails.
+        def stale_note():
+            self.put(self.kept, self.near)
+        code, out = review(stale_note)
+        self.assertEqual(code, 1, out)
+        self.assertIn("not updated", out)
+        merged(lambda: change_attempt(self.near, "second"))   # improves
+        for change, why in ((lambda: change_attempt(self.far, "third"), "not closer"),
+                            (lambda: change_attempt(self.solved, "fourth"), "not a usable attempt"),
                             (self.kept.unlink, "not solved")):
             code, out = review(change)
             self.assertEqual(code, 1, out)
@@ -1134,6 +1167,7 @@ class Attempts(unittest.TestCase):
 
         def solve():
             self.kept.unlink()
+            note.unlink()
             self.put(self.mine, self.solved)
 
         merged(solve)
@@ -1599,6 +1633,322 @@ class Equivalent(unittest.TestCase):
             self.assertIn(f"0x{self.ADDR:x} ", out.getvalue())
             self.assertIn("equivalent confirmed", out.getvalue())
 
+
+class Notes(unittest.TestCase):
+    ADDR = 0x140489f40
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name) / "repo"
+        (self.root / "src" / "include").mkdir(parents=True)
+        (self.root / "src" / "game").mkdir(parents=True)
+        (self.root / "attempts").mkdir()
+        patch = mock.patch.object(dds, "SRC", self.root / "src")
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.note = self.root / "attempts" / f"{self.ADDR:x}.md"
+
+    def put_note(self, text):
+        self.note.write_text(text, "utf-8", newline="\n")
+
+    def good_note(self):
+        return (f"# 0x{self.ADDR:x} SubstanceFloatMapRemove\n- revision: 98750a3\n"
+                "- best clean score: 74 of 107 instructions, 40 of 349 bytes right; function size 349 bytes\n"
+                "- function: removes one substance key from a float map and returns 1 when found, 0 otherwise.\n"
+                "- certain: the lookup loop and the removal call.\n- guessed: the local map layout.\n"
+                "- differences: DIFFERENT: 40 of 349 bytes right, 74 of 107 instructions match\n"
+                "- real cause: a return value kept across a call.\n- calls that differ: none found\n"
+                "- declaration conflicts: none found\n"
+                "- tried: edit the first jump -> 40/349 -> 40/349, no change\n"
+                "- next: move the return value load across the call\n- related: none known\n")
+
+    def test_notes_are_linted_for_format_and_private_text(self):
+        self.put_note(self.good_note())
+        self.assertEqual(dds.lint_attempts(), [])
+        self.assertEqual(dds.find_note(self.ADDR), self.note)
+        self.put_note(self.good_note().replace("98750a3", "C:\\x"))
+        self.assertTrue(any("REFUSED" in x for x in dds.lint_attempts()))
+        self.put_note(self.good_note().replace("- next: move the return value load across the call\n", ""))
+        self.assertTrue(any("'next:'" in x for x in dds.lint_attempts()))
+        self.put_note(self.good_note().replace("- guessed: the local map layout.", "- guessed: TODO"))
+        self.assertTrue(any("TODO" in x for x in dds.lint_attempts()))
+        self.put_note(self.good_note().replace("- next: move the return value load across the call", "- next: "))
+        self.assertTrue(any("empty" in x for x in dds.lint_attempts()))
+        self.put_note(self.good_note().replace("edit the first jump -> 40/349 -> 40/349, no change", "edit the first jump, no change"))
+        self.assertTrue(any("->" in x for x in dds.lint_attempts()))
+        self.put_note(self.good_note() + "".join(f"- tried: extra {i} -> 1 -> 2\n" for i in range(40)))
+        self.assertTrue(any("40 lines" in x for x in dds.lint_attempts()))
+
+    def test_note_template_fills_what_the_tool_knows(self):
+        r = dds.Result("DIFFERENT", "12 bytes, the game has 14\n  0x1: wrong thing")
+        r.summary = "10 of 12 bytes right, 3 of 4 instructions match"
+        r.hints = ["Hints only: estimates", "  1 shifted calls: Foo: GAME +0, YOURS +4 (~line 7)",
+                   "  Registers YOURS->GAME: rdi->rbx (1)"]
+        r.warnings = ["WARNING: declaration conflicts with solved code (warning only; status and score unchanged):",
+                      "  x.cpp: 0x10 is A but B here, at +4"]
+        r.lines = ["GAME   +0 call 0x10", "YOURS +4 call 0x10"]
+        funcs = {self.ADDR: {"address": f"0x{self.ADDR:x}", "size": "12", "name": "SubstanceFloatMapRemove"}}
+        text = dds.note_template(self.ADDR, funcs, r)
+        for label in dds.NOTE_LABELS:
+            self.assertIn(f"- {label}:", text)
+        self.assertIn("10 of 12 bytes right, 3 of 4 instructions match; function size 12 bytes", text)
+        self.assertIn("1 shifted calls", text)
+        self.assertIn("declaration conflicts with solved code", text)
+        self.assertIn("TODO", text)
+        self.assertEqual(dds.note_problems(text, self.ADDR), ["fill in or remove every TODO template placeholder"])
+
+    def test_show_and_next_point_to_note(self):
+        self.put_note(self.good_note())
+        funcs = {self.ADDR: {"address": f"0x{self.ADDR:x}", "size": "10", "sha256": "x",
+                             "name": "SubstanceFloatMapRemove", "kind": "game"}}
+        game = mock.Mock()
+        game.read.return_value = b"\xc3"
+        out = io.StringIO()
+        with mock.patch.object(dds, "functions", return_value=funcs), \
+                mock.patch.object(dds, "load_game", return_value=game), \
+                mock.patch.object(dds, "show_lines", return_value=["  +000  ret"]), \
+                mock.patch.object(dds, "solved_files", return_value=[]), redirect_stdout(out):
+            dds.cmd_show(mock.Mock(addr=[self.ADDR], callers=False))
+        self.assertIn(f"handover note: attempts/{self.ADDR:x}.md", out.getvalue())
+        self.assertIn("removes one substance key", out.getvalue())
+        out = io.StringIO()
+        with mock.patch.object(dds, "functions", return_value=funcs), \
+                mock.patch.object(dds, "solved_files", return_value=[]), \
+                mock.patch.object(dds, "open_pr_addresses", return_value=(set(), None)), redirect_stdout(out):
+            dds.cmd_next(mock.Mock(min=0, max=100, count=8, closest=False))
+        self.assertIn(f"note: attempts/{self.ADDR:x}.md", out.getvalue())
+
+
+
+class NoteReview(unittest.TestCase):
+    ADDR = 0x140000010
+
+    def setUp(self):
+        sys.path.insert(0, str(ROOT / "tools"))
+        import review_pr
+        self.review_pr = review_pr
+
+    def note(self, addr, **over):
+        text = (f"# 0x{addr:x} Fn\n- revision: abc\n- best clean score: 1 of 2 bytes right, 1 of 1 instructions match;"
+                " function size 2 bytes\n- function: does a thing.\n- certain: the call.\n- guessed: none\n"
+                "- differences: DIFFERENT: 1 of 2 bytes right\n- real cause: wrong width\n"
+                "- calls that differ: none found\n- declaration conflicts: none found\n"
+                "- tried: change width -> 1/1 -> 1/1\n- next: try the other width\n- related: none known\n")
+        for k, v in over.items():
+            text = text.replace(f"- {k}: {v[0]}", f"- {k}: {v[1]}")
+        return text
+
+    def test_changed_attempt_needs_an_updated_complete_note(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = Path(tmp)
+            (tree / "attempts").mkdir()
+            cpp = f"attempts/{self.ADDR:x}.cpp"
+            md = f"attempts/{self.ADDR:x}.md"
+            # Old untouched attempts and solved files are not checked here.
+            self.assertEqual(self.review_pr.note_requirement_problems(Path(tmp), [("M", "src/game/1.cpp")]), [])
+            # A new or improved attempt without a note fails.
+            self.assertTrue(any("missing required handover note" in x for x in
+                                self.review_pr.note_requirement_problems(tree, [("A", cpp)])))
+            (tree / md).write_text(self.note(self.ADDR), "utf-8")
+            # The note must be updated in the same pull request.
+            self.assertTrue(any("not updated" in x for x in
+                                self.review_pr.note_requirement_problems(tree, [("M", cpp)])))
+            self.assertEqual(self.review_pr.note_requirement_problems(tree, [("M", cpp), ("M", md)]), [])
+            # Template placeholders or missing fields in a changed note fail.
+            (tree / md).write_text(self.note(self.ADDR).replace("- guessed: none", "- guessed: TODO"), "utf-8")
+            problems = self.review_pr.note_requirement_problems(tree, [("M", cpp), ("M", md)])
+            self.assertTrue(any("TODO" in x for x in problems))
+            self.assertTrue(all("fill in" in x or "TODO" in x for x in problems))
+            (tree / md).write_text(self.note(self.ADDR).replace("- next: try the other width\n", ""), "utf-8")
+            self.assertTrue(any("'next:'" in x for x in
+                                self.review_pr.note_requirement_problems(tree, [("M", cpp), ("M", md)])))
+            # Deleting a note when the function is solved is allowed (solved-file deletion is checked in main).
+            (tree / md).write_text(self.note(self.ADDR), "utf-8")
+            self.assertEqual(self.review_pr.note_requirement_problems(tree, [("D", md)]), [])
+
+    def test_notes_only_compares_base_and_head(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def git(*args):
+                subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@localhost", *args],
+                               check=True, capture_output=True)
+
+            git("init", "-q", "-b", "main")
+            (root / "x.txt").write_text("base\n", "utf-8")
+            git("add", ".")
+            git("commit", "-qm", "base")
+            git("switch", "-qc", "pr")
+            (root / "attempts").mkdir()
+            cpp = f"attempts/{self.ADDR:x}.cpp"
+            md = f"attempts/{self.ADDR:x}.md"
+            (root / cpp).write_text("// attempt\n", "utf-8")
+            git("add", ".")
+            git("commit", "-qm", "attempt without note")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                self.assertEqual(self.review_pr.notes_only("main", "HEAD", root=root), 1)
+            self.assertIn("missing required handover note", out.getvalue())
+            (root / md).write_text(self.note(self.ADDR), "utf-8")
+            git("add", ".")
+            git("commit", "-qm", "add note")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                self.assertEqual(self.review_pr.notes_only("main", "HEAD", root=root), 0)
+            self.assertIn("OK, notes complete", out.getvalue())
+
+class Warnings(unittest.TestCase):
+    """Declaration warnings separate solved conflicts from draft conflicts and never alter results."""
+
+    DRAFT, PROVIDER, EXTERNAL, SHARED, OTHER = 0x140000010, 0x140000001, 0x140000003, 0x140000005, 0x140000020
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name) / "repo"
+        (self.root / "src" / "include").mkdir(parents=True)
+        (self.root / "src" / "game").mkdir(parents=True)
+        (self.root / "attempts").mkdir()
+        patch = mock.patch.object(dds, "SRC", self.root / "src")
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.put(self.root / "attempts" / f"{self.DRAFT:x}.cpp", self.DRAFT, "DraftFn",
+                 ["Helper = 0x140000001", "External = 0x140000003", "Shared = 0x140000005"])
+        self.put(self.root / "src" / "game" / f"{self.PROVIDER:x}.cpp", self.PROVIDER, "Helper")
+        self.put(self.root / "src" / "game" / "140000004.cpp", 0x140000004, "SolvedCaller",
+                 ["External = 0x140000003"])
+        self.put(self.root / "attempts" / f"{self.OTHER:x}.cpp", self.OTHER, "OtherDraft",
+                 ["External = 0x140000003", "Shared = 0x140000005"])
+        self.put(self.root / "attempts" / "140000030.cpp", 0x140000030, "OtherCaller",
+                 ["DraftFn = 0x140000010"])
+        self.records = {
+            self.DRAFT: ("?DraftFn@@YAXXZ", 2, [(0, "?WrongHelper@@YAXXZ", self.PROVIDER),
+                                               (4, "?WrongExternal@@YAXXZ", self.EXTERNAL),
+                                               (8, "?MineShared@@YAXXZ", self.SHARED)]),
+            self.PROVIDER: ("?Helper@@YAXXZ", 2, []),
+            0x140000004: ("?SolvedCaller@@YAXXZ", 2, [(0, "?External@@YAXXZ", self.EXTERNAL)]),
+            self.OTHER: ("?OtherDraft@@YAXXZ", 2, [(0, "?OtherExternal@@YAXXZ", self.EXTERNAL),
+                                                  (4, "?OtherShared@@YAXXZ", self.SHARED)]),
+            0x140000030: ("?OtherCaller@@YAXXZ", 2, [(0, "?WrongCaller@@YAXXZ", self.DRAFT)]),
+        }
+        def fake(path, text, header_digest):
+            ent = self.records.get(int(path.stem, 16))
+            if not ent:
+                return None
+            sym, storage, refs = ent
+            return {"hash": dds._symbol_text_hash(text, header_digest), "va": int(path.stem, 16),
+                    "symbol": sym, "storage": storage, "refs": [list(x) for x in refs]}
+        self.patches = [mock.patch.object(dds, "_compile_symbol_record", side_effect=fake),
+                        mock.patch.object(dds, "_load_symbol_cache", return_value={}),
+                        mock.patch.object(dds, "_save_symbol_cache")]
+        for p in self.patches:
+            p.start()
+            self.addCleanup(p.stop)
+        self.draft = self.root / "attempts" / f"{self.DRAFT:x}.cpp"
+
+    def put(self, path, addr, name, uses=()):
+        text = f"// address: 0x{addr:x}\n// name: {name}\n" + "".join(f"// uses: {u}\n" for u in uses)
+        text += '#include "core.h"\nvoid F() {}\n'
+        path.write_text(text, "utf-8", newline="\n")
+
+    def test_warnings_separate_solved_and_other_drafts(self):
+        r = dds.Result("DIFFERENT", symbol=("?DraftFn@@YAXXZ", 2),
+                       refs=[(0, "?WrongHelper@@YAXXZ", self.PROVIDER),
+                             (4, "?WrongExternal@@YAXXZ", self.EXTERNAL),
+                             (8, "?MineShared@@YAXXZ", self.SHARED)])
+        r.score, r.summary = (1, 1, 0, 0), "test"
+        warnings = dds.draft_symbol_warnings(self.draft, r, dds.functions())
+        text = "\n".join(warnings)
+        self.assertIn("conflicts with solved code", text)
+        self.assertIn("conflicts with other drafts", text)
+        solved_part, draft_part = text.split("conflicts with other drafts", 1)
+        self.assertIn("Helper", solved_part)
+        self.assertIn("solved code uses ?External@@YAXXZ", solved_part)
+        self.assertNotIn("OtherShared", solved_part)
+        self.assertIn("OtherShared", draft_part)
+        self.assertIn("WrongCaller", draft_part)
+        self.assertNotIn("solved code", draft_part)
+        self.assertEqual((r.status, r.score), ("DIFFERENT", (1, 1, 0, 0)))
+
+    def test_warning_does_not_change_status_or_score(self):
+        def fake_compare(*a, **k):
+            r = dds.Result("DIFFERENT", symbol=("?DraftFn@@YAXXZ", 2),
+                           refs=[(0, "?WrongHelper@@YAXXZ", self.PROVIDER)])
+            r.score, r.summary = (1, 2, -3, -4), "unchanged"
+            return r
+        with mock.patch.object(dds, "compare", side_effect=fake_compare):
+            out = dds.check_file(self.draft, dds.functions())
+        self.assertEqual((out.status, out.score, out.summary), ("DIFFERENT", (1, 2, -3, -4), "unchanged"))
+        self.assertTrue(out.warnings)
+
+
+
+class WarningCache(unittest.TestCase):
+    DRAFT, PROVIDER = 0x140000010, 0x140000001
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name) / "repo"
+        (self.root / "src" / "include" / "types").mkdir(parents=True)
+        (self.root / "src" / "game").mkdir()
+        (self.root / "attempts").mkdir()
+        self.header = self.root / "src" / "include" / "types" / "A.h"
+        self.header.write_text("struct A { int x; };\n", "utf-8")
+        self.provider = self.root / "src" / "game" / f"{self.PROVIDER:x}.cpp"
+        self.put(self.provider, self.PROVIDER, "Helper")
+        self.draft = self.root / "attempts" / f"{self.DRAFT:x}.cpp"
+        self.put(self.draft, self.DRAFT, "DraftFn", ["Helper = 0x140000001"])
+        for patch in (mock.patch.object(dds, "SRC", self.root / "src"),
+                      mock.patch.object(dds, "LOCAL", self.root / ".local")):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.calls = []
+        self.real_compile_record = dds._compile_symbol_record
+
+        def fake(path, text, header_digest):
+            self.calls.append(path.name)
+            return {"hash": dds._symbol_text_hash(text, header_digest), "va": int(path.stem, 16),
+                    "symbol": "?WrongHelper@@YAXXZ" if path == self.provider else "?DraftFn@@YAXXZ",
+                    "storage": 2, "refs": []}
+
+        patch = mock.patch.object(dds, "_compile_symbol_record", side_effect=fake)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.result = dds.Result("DIFFERENT", symbol=("?DraftFn@@YAXXZ", 2),
+                                 refs=[(0, "?WrongHelper@@YAXXZ", self.PROVIDER)])
+
+    def put(self, path, addr, name, uses=()):
+        text = f"// address: 0x{addr:x}\n// name: {name}\n" + "".join(f"// uses: {u}\n" for u in uses)
+        text += '#include "core.h"\nvoid F() {}\n'
+        path.write_text(text, "utf-8", newline="\n")
+
+    def test_cache_reuses_and_invalidates_on_header_or_provider_change(self):
+        first = dds.draft_symbol_warnings(self.draft, self.result, {})
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(dds.draft_symbol_warnings(self.draft, self.result, {}), first)
+        self.assertEqual(len(self.calls), 1)
+        self.header.write_text("struct A { int y; };\n", "utf-8")
+        dds.draft_symbol_warnings(self.draft, self.result, {})
+        self.assertEqual(len(self.calls), 2)
+        self.provider.write_text(self.provider.read_text("utf-8") + "// changed\n", "utf-8")
+        dds.draft_symbol_warnings(self.draft, self.result, {})
+        self.assertEqual(len(self.calls), 3)
+
+    def test_warnings_do_not_depend_on_a_warm_cache(self):
+        dds.draft_symbol_warnings(self.draft, self.result, {})
+        warm = dds.draft_symbol_warnings(self.draft, self.result, {})
+        (self.root / ".local" / "symbol-cache.json").unlink()
+        self.assertEqual(dds.draft_symbol_warnings(self.draft, self.result, {}), warm)
+
+    def test_missing_compiler_and_missing_local_are_harmless(self):
+        local = self.root / "no-local-yet"
+        with mock.patch.object(dds, "LOCAL", local), \
+                mock.patch.object(dds, "_compile_symbol_record", side_effect=self.real_compile_record), \
+                mock.patch.object(dds, "compile_file", side_effect=SystemExit("compiler not installed")):
+            self.assertEqual(dds.draft_symbol_warnings(self.draft, self.result, {}), [])
+        self.assertFalse(local.exists())
 
 class JumpText(unittest.TestCase):
     def test_a_jump_inside_the_function_shows_the_line_it_goes_to(self):
