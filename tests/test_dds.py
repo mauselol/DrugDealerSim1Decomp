@@ -6,6 +6,7 @@ import io
 import json
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -1632,8 +1633,19 @@ class Equivalent(unittest.TestCase):
                     self.assertIn("exception table", dds.unwind_problem(src, 0x1000, object(), 2))
                 with mock.patch.object(dds, "game_unwind", side_effect=TypeError("missing")):
                     self.assertIn("unwind data", dds.unwind_problem(src, 0x1000, object(), 2))
+                with mock.patch.object(dds, "object_unwind", return_value=[]), \
+                        mock.patch.object(dds, "game_unwind", return_value=[]):
+                    self.assertIsNone(dds.unwind_problem(src, 0x1000, object(), 2))
             with mock.patch.object(dds, "compile_file", return_value=(False, "error")):
                 self.assertIn("did not compile", dds.unwind_problem(src, 0x1000, object(), 2))
+
+    def test_place_hint_passes_compiled_object_to_unwind_check(self):
+        src = Path("attempts/x.cpp")
+        obj = object()
+        with mock.patch.object(dds, "unwind_problem", return_value=None) as check:
+            dds.place_hint(dds.Result("DIFFERENT"), src, 0x1000, object(), 10, obj, "Fn")
+        check.assert_called_once()
+        self.assertEqual(check.call_args[0][4:], (obj, "Fn"))
 
     def test_place_hint_says_when_unwind_differs_or_cannot_be_compared(self):
         src = Path("attempts/x.cpp")
@@ -1678,14 +1690,14 @@ class Equivalent(unittest.TestCase):
         with mock.patch.object(dds, "load_game", side_effect=SystemExit("game not set up")), \
                 mock.patch.object(dds, "check_file", return_value=res), redirect_stdout(out):
             self.assertEqual(dds.cmd_equiv(mock.Mock(addr=self.ADDR)), 0)
-        self.assertIn("unwind data not checked: the game is not set up", out.getvalue())
+        self.assertIn("unwind data not checked: no game was used", out.getvalue())
         funcs = {self.ADDR: {"address": f"0x{self.ADDR:x}", "size": "10", "name": self.NAME, "kind": "game"}}
         out = io.StringIO()
         with mock.patch.object(dds, "check_types", return_value=None), \
                 mock.patch.object(dds, "check_file", return_value=res), \
                 mock.patch.object(dds, "functions", return_value=funcs), redirect_stdout(out):
             self.assertEqual(dds.cmd_verify(mock.Mock(ci=True)), 0)
-        self.assertIn("unwind data not checked: the game is not set up", out.getvalue())
+        self.assertIn("unwind data not checked: no game was used", out.getvalue())
 
     def test_next_hides_confirmed_unless_asked(self):
         funcs = {self.ADDR: {"address": f"0x{self.ADDR:x}", "size": "10", "name": self.NAME, "kind": "game"}}
@@ -2020,6 +2032,103 @@ class WarningCache(unittest.TestCase):
                 mock.patch.object(dds, "compile_file", side_effect=SystemExit("compiler not installed")):
             self.assertEqual(dds.draft_symbol_warnings(self.draft, self.result, {}), [])
         self.assertFalse(local.exists())
+
+class UnwindTable(unittest.TestCase):
+    """Unwind chains and relocations in object files normalise to the game's offsets."""
+
+    def test_chained_unwind_returns_its_target(self):
+        data = bytes([0x21, 0, 0, 0]) + b"0123456789ab"
+        seen = []
+
+        def chain(pos):
+            seen.append(pos)
+            return ("target", pos)
+
+        info = dds.unwind_info(lambda at, n: data[at:at + n], lambda at: 0, 0, chain)
+        self.assertEqual(info, (data[:4], "chained", ("target", 4)))
+        self.assertEqual(seen, [4])
+
+    def test_game_unwind_normalises_a_chain_target_address(self):
+        mem = bytearray(0x3000)
+        mem[0x2000:0x2004] = b"\x01\x00\x00\x00"
+        mem[0x2010:0x2014] = b"\x21\x00\x00\x00"
+        struct.pack_into("<III", mem, 0x2014, 0x100, 0x120, 0x2000)
+        struct.pack_into("<III", mem, 0x2f00, 0x100, 0x120, 0x2000)
+        struct.pack_into("<III", mem, 0x2f0c, 0x120, 0x140, 0x2010)
+
+        class Game:
+            pdata = (0x2f00, 24)
+
+            def read(self, va, size):
+                rva = va - dds.BASE
+                return bytes(mem[rva:rva + size]) if 0 <= rva and rva + size <= len(mem) else None
+
+        game = Game()
+        root = (b"\x01\x00\x00\x00", None, None)
+        expected = [(0, 0x20, root),
+                    (0x20, 0x40, (b"\x21\x00\x00\x00", "chained", (0, 0x20, root)))]
+        self.assertEqual(dds.game_unwind(game, dds.BASE + 0x100, 0x40), expected)
+        # A moved target record with the same contents is the same unwind data.
+        mem[0x2100:0x2104] = b"\x01\x00\x00\x00"
+        struct.pack_into("<III", mem, 0x2014, 0x100, 0x120, 0x2100)
+        self.assertEqual(dds.game_unwind(game, dds.BASE + 0x100, 0x40), expected)
+        # A different target range or target prologue is a real difference.
+        mem[0x2100:0x2104] = b"\x09\x00\x00\x00"
+        self.assertNotEqual(dds.game_unwind(game, dds.BASE + 0x100, 0x40), expected)
+        mem[0x2100:0x2104] = b"\x01\x00\x00\x00"
+        struct.pack_into("<III", mem, 0x2014, 0x110, 0x120, 0x2100)
+        self.assertNotEqual(dds.game_unwind(game, dds.BASE + 0x100, 0x40), expected)
+
+    def test_object_unwind_resolves_chain_relocations_like_the_game(self):
+        names = [".text", ".pdata", ".xdata", ".xdata"]
+        pdata = bytes(24)
+        root = bytes([1, 0, 0, 0])
+        chain = bytes([0x21, 0, 0, 0]) + bytes(12)
+        blob = bytearray(20 + 40 * len(names))
+        offsets = []
+        for name, data in zip(names, [b"", pdata, root, chain]):
+            raw = len(blob) if data else 0
+            offsets.append((raw, len(data)))
+            blob += data
+        for i, name in enumerate(names):
+            blob[20 + 40 * i:20 + 40 * i + len(name)] = name.encode()
+        # .pdata: two entries; entry 1 chains to entry 0's text range and .xdata record.
+        blob[offsets[1][0] + 0x04:offsets[1][0] + 0x08] = struct.pack("<I", 0x20)
+        blob[offsets[1][0] + 0x0c:offsets[1][0] + 0x10] = struct.pack("<I", 0x20)
+        blob[offsets[1][0] + 0x10:offsets[1][0] + 0x14] = struct.pack("<I", 0x40)
+        blob[offsets[3][0] + 8:offsets[3][0] + 12] = struct.pack("<I", 0x20)
+        syms = {
+            1: ("Fn", 0, 1, 0x20, 2),
+            2: ("$LN", 0, 1, 0, 0),
+            3: ("u0", 0, 3, 0, 0),
+            4: ("u1", 0, 4, 0, 0),
+        }
+        secs = [
+            (0, 0, 0, []),
+            (0, len(pdata), offsets[1][0],
+             [(0, 2, 4), (4, 2, 4), (8, 3, 4), (12, 2, 4), (16, 2, 4), (20, 4, 4)]),
+            (0, len(root), offsets[2][0], []),
+            (0, len(chain), offsets[3][0], [(4, 2, 4), (8, 2, 4), (12, 3, 4)]),
+        ]
+
+        class Obj:
+            d = bytes(blob)
+
+            def __init__(self):
+                self.secs = secs
+                self.syms = syms
+
+            def data(self, sec):
+                _, size, raw, _ = self.secs[sec - 1]
+                return self.d[raw:raw + size] if raw else bytes(size)
+
+        ours = dds.object_unwind(Obj(), "Fn")
+        root_info = (root, None, None)
+        self.assertEqual(ours, [
+            (0, 0x20, root_info),
+            (0x20, 0x40, (chain[:4], "chained", (0, 0x20, root_info))),
+        ])
+
 
 class JumpText(unittest.TestCase):
     def test_a_jump_inside_the_function_shows_the_line_it_goes_to(self):

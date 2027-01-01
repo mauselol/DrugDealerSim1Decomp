@@ -5,8 +5,9 @@
   python tools/review_pr.py some-branch a local branch or commit
   python tools/review_pr.py --notes BASE [HEAD]   check handover notes only (CI, no game needed)
 
-Run it from an up-to-date main. Exit code 0 means everything automatic passed; a person or agent must
-still read the code. Merge only the commit printed at the end.
+Run it from an up-to-date main with the game set up (without the game, constants, call targets and an
+equivalent record's unwind data cannot be checked). Exit code 0 means everything automatic passed; a
+person or agent must still read the code. Merge only the commit printed at the end.
 """
 import re
 import subprocess
@@ -147,8 +148,10 @@ def main(what):
                 elif path.startswith("attempts/") and path.endswith(".cpp"):
                     attempts.append((action, path))
                 elif path.startswith("attempts/"):
-                    # Checked by verify below; they never raise the matched number. Read confirmed ones yourself.
-                    pass
+                    # Checked by verify below with the game; they never raise the matched number.
+                    if path.endswith(".equiv"):
+                        print(f"NOTE {path}: the game check below compares unwind data; "
+                              "read the differences and the reviewer yourself")
                 elif path.startswith("src/game/") and action != "A":
                     problems.append(f"{path}: changes a solved file, needs a careful look by hand")
                 elif action != "A":
