@@ -1,0 +1,13 @@
+address: 0x14046cfd0
+function: AWorldTimeAndConditions::CalcInteraction
+state: confirmed
+draft: attempts/14046cfd0.cpp
+revision: edabe36
+author: previous solver
+reviewer: second agent
+draft-sha256: 7a3a0216cd5829e171f9e36a21961c67a070a47f0b9f0476cc11c2f3288159eb
+inputs-sha256: 83e2fa760369a485e5ad9502f1b71e3dab1f68b82e27e3c63f90f8311f61c633
+result-sha256: ef28f9300b8d1ba77081cb81792876b11e2f63b66b38e006c3170eac17f7decc
+differences:
+- +14b: the game compares the byte at [rsi + rcx] and the draft at [rcx + rsi]. Both add the same two ordinary 64-bit registers with scale one; neither is a stack or frame register, the segment and access size agree, and addition wraps identically.
+- All other 84 instructions, all five call targets, instruction offsets and unwind records agree.

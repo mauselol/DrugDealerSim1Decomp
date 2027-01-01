@@ -7,6 +7,8 @@
   python dds.py new ADDR         create the source file to edit
   python dds.py check ADDR       compile it and compare it with the game
   python dds.py save ADDR        keep an unfinished file in attempts/ for the next solver
+  python dds.py equiv ADDR       show the equivalent record and hashes for a saved draft
+  python dds.py status           matched files and equivalent records, counted separately
   python dds.py class NAME       list the functions of a class
   python dds.py field OFFSET     which classes have a known field there
   python dds.py quality [ADDR]   list names, casts and likely tricks (advice only)
@@ -433,6 +435,16 @@ def lint_attempts():
         if f.is_dir():
             continue
         path = "attempts/" + f.relative_to(folder).as_posix()
+        if re.fullmatch(r"attempts/[0-9a-f]+\.equiv", path):
+            try:
+                text = f.read_text("utf-8-sig")
+            except UnicodeDecodeError:
+                out.append(f"{path}: BAD FILE not UTF-8")
+                continue
+            if int(f.stem, 16) not in funcs:
+                out.append(f"{path}: BAD FILE the file must be called after its address, which is in functions.csv")
+            out += [f"{path}: REFUSED {b}" for b in tricks(text, missing_ok=True)]
+            continue
         if not re.fullmatch(r"attempts/[0-9a-f]+\.cpp", path):
             out.append(f"{path}: REFUSED not expected here")
             continue
@@ -463,14 +475,14 @@ def check_types():
     return None if ok else out
 
 
-def compile_file(src, obj):
+def compile_file(src, obj, *extra):
     sys.path.insert(0, str(ROOT / "tools"))
     import get_compiler
     cl = get_compiler.find_cl()
     if not cl:
         die("compiler not installed. Run: python dds.py setup")
     inc = cl.parents[3] / "include"
-    r = subprocess.run([str(cl), *FLAGS, "/X", f"/I{SRC / 'include'}", f"/I{inc}",
+    r = subprocess.run([str(cl), *FLAGS, *extra, "/X", f"/I{SRC / 'include'}", f"/I{inc}",
                         f"/I{ROOT / 'tools' / 'stub'}",
                         f"/Fo{obj}", str(src)], capture_output=True, text=True, errors="replace", timeout=120)
     return r.returncode == 0, (r.stdout + r.stderr).strip()
@@ -485,21 +497,24 @@ class Result:
         self.warnings = []
         # Only for a file that compiles but does not match, checked with the game: the higher 'score', the closer.
         self.score, self.summary = None, ""
+        self.hints = []
+        # Hash of the compiled candidate and its declarations, used to invalidate equivalent records.
+        self.compiled_hash, self.hint, self.hint_known = None, "", False
 
     @property
     def ok(self):
         return self.status == "MATCH"
 
 
-def check_file(src, funcs, game=None):
+def check_file(src, funcs, game=None, *, explain=False):
     """MATCH only if every byte equals the game's, and every address points at the declared thing."""
     warnings = []
-    r = compare(src, funcs, game, warnings)
+    r = compare(src, funcs, game, warnings, explain=explain)
     r.warnings = warnings
     return r
 
 
-def compare(src, funcs, game, warnings):
+def compare(src, funcs, game, warnings, *, explain=False):
     data = src.read_bytes()
     try:
         text = data.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
@@ -574,7 +589,22 @@ def compare(src, funcs, game, warnings):
     if "__ImageBase" in used and not jt_relocs:
         problems.append("__ImageBase is only for the compiler's own jump tables")
 
+    # Identity of the compiled candidate, before the game's addresses are filled in.
+    digest = hashlib.sha256()
+    digest.update(name.encode("utf-8") + b"\0" + bytes(cand))
+    for off, sym, typ in sorted(relocs):
+        s = obj.syms[sym]
+        declared = uses.get(s[0], uses.get(plain(s[0])))
+        digest.update(struct.pack("<iI", off, typ) + f"{s[0]}={declared}".encode("utf-8"))
+    digest.update(repr(sorted(uses.items())).encode("utf-8"))
+    compiled_hash = digest.hexdigest()
+
+    def finished(result):
+        result.compiled_hash = compiled_hash
+        return result
+
     match = Result("MATCH", uses=uses, symbol=(hits[0][0], hits[0][4]), refs=refs)
+    match.compiled_hash = compiled_hash
 
     # split type-3 relocs: contiguous run at end = jump table entries, rest = RVA code refs
     jt_offsets = sorted(o for o, _, _ in jt_relocs)
@@ -591,21 +621,21 @@ def compare(src, funcs, game, warnings):
         jt = {}
         for off, sym, _ in jt_table:
             if off + 4 > len(cand):
-                return Result("DIFFERENT", f"{len(cand)} bytes, the game has {size}")
+                return finished(Result("DIFFERENT", f"{len(cand)} bytes, the game has {size}"))
             addend = struct.unpack_from("<i", cand, off)[0]
             target = obj.syms[sym][1] - start + addend
             if not 0 <= target < len(cand):
-                return Result("NOT SUPPORTED", "jump table entry points outside the function")
+                return finished(Result("NOT SUPPORTED", "jump table entry points outside the function"))
             jt[off] = target
         for off, sym, _ in jt_code:
             if off + 4 > len(cand):
-                return Result("DIFFERENT", f"{len(cand)} bytes, the game has {size}")
+                return finished(Result("DIFFERENT", f"{len(cand)} bytes, the game has {size}"))
             addend = struct.unpack_from("<i", cand, off)[0]
             rva = (obj.syms[sym][1] - start) + (va - BASE) + addend
             struct.pack_into("<I", cand, off, rva & 0xFFFFFFFF)
         if len(cand) == size and jump_table_hash(cand, 0, [o for o, _, _ in other], jt) == row["sha256"]:
-            return Result("WRONG TARGET", "; ".join(problems)) if problems else match
-        return Result("DIFFERENT", f"{len(cand)} bytes, the game has {size}")
+            return finished(Result("WRONG TARGET", "; ".join(problems)) if problems else match)
+        return finished(Result("DIFFERENT", f"{len(cand)} bytes, the game has {size}"))
 
     want = game.read(va, size)
     want_fields = address_fields(want, va)
@@ -669,7 +699,13 @@ def compare(src, funcs, game, warnings):
         same = sum(x == y for x, y in zip(cand, want))
         result.score = (matching, same, -abs(len(cand) - size), -len(problems))
         result.summary = f"{same} of {size} bytes right, {matching} of {len(a)} instructions match"
-        return result
+        if explain:
+            try:
+                from tools.explain import hints
+                result.hints = hints(game, funcs, va, want, want_fields, obj, hits[0], uses, data, src.name)
+            except (Exception, SystemExit) as exc:  # even a failed listing must leave the exact diff available
+                warnings.append(f"Hints unavailable: {exc}")
+        return finished(result)
 
     if bytes(cand) == want:
         return scored(Result("WRONG TARGET", "; ".join(problems)), len(a))
@@ -683,9 +719,84 @@ def compare(src, funcs, game, warnings):
         else:
             lines += ["GAME  " + x for x in a[i1:i2]] + ["YOURS " + x for x in b[j1:j2]]
     same = sum(x == y for x, y in zip(cand, want))
-    return scored(Result("DIFFERENT", f"{len(cand)} bytes, the game has {size}; {same} bytes in the right place, "
+    result = scored(Result("DIFFERENT", f"{len(cand)} bytes, the game has {size}; {same} bytes in the right place, "
                          f"{matching} of {len(a)} instructions match"
                          + ("".join("\n  " + p for p in problems)), lines), matching)
+    result.hint_known = True
+    if only_place_lines(lines):
+        result.hint = ("only register/slot/address differences; unwind data, clean source and declarations "
+                       "still have to be checked (a hint, not a match; never confirmation)")
+    return result
+
+
+PLACE_REG = re.compile(r"\b(?:[er]?(?:[abcd]x|[sd]i|[sb]p)|[abcd][lh]|[sd]il|[sb]pl|r\d+[dwb]?|xmm\d+)\b")
+PLACE_STACK = re.compile(r"\[(?:rsp|rbp)(?: (?:[-+] 0x[0-9a-f]+|[-+] \d+))?\]")
+PLACE_MEM = re.compile(r"\[([^\]]+)\]")
+
+
+def _body(line):
+    return re.sub(r"^  \+\w+\s+", "", line).split("   ;")[0].strip()
+
+
+def _sort_mem(s):
+    def mem(m):
+        parts = [x.strip() for x in m[1].split("+")]
+        if any("*" in x for x in parts):
+            return "[" + " + ".join(parts) + "]"
+        return "[" + " + ".join(sorted(parts)) + "]"
+    return PLACE_MEM.sub(mem, s)
+
+
+def _place_line(line):
+    """One instruction with register names, stack displacements and bare base+index sums masked."""
+    s = _body(line)
+    if not s:
+        return ""
+    def width(reg):
+        if reg.startswith("xmm"):
+            return 16
+        if reg[0] == "r" and len(reg) > 1 and reg[1].isdigit():
+            return {"d": 4, "w": 2, "b": 1}.get(reg[-1], 8)
+        return 4 if reg[0] == "e" else 1 if reg[-1] in "lh" else 2
+    s = _sort_mem(PLACE_STACK.sub("[S]", s))
+    s = PLACE_REG.sub(lambda m: m[0] if m[0] in ("rsp", "rbp", "esp", "ebp") else f"R{width(m[0])}", s)
+    return re.sub(r"\s+", " ", s)
+
+
+def only_place_lines(lines):
+    """True if every GAME/YOURS block has paired lines differing only in the masked parts.
+    Also rejects reordered register operands (a role swap) and conflicting stack-slot mappings."""
+    i, seen = 0, False
+    slots, slots_back = {}, {}
+    while i < len(lines):
+        if lines[i].startswith("GAME  "):
+            game = []
+            while i < len(lines) and lines[i].startswith("GAME  "):
+                game.append(lines[i][6:]); i += 1
+            yours = []
+            while i < len(lines) and lines[i].startswith("YOURS "):
+                yours.append(lines[i][6:]); i += 1
+            if len(game) != len(yours) or not game:
+                return False
+            for g, y in zip(game, yours):
+                if _place_line(g) != _place_line(y):
+                    return False
+                gt = PLACE_REG.findall(_sort_mem(_body(g)))
+                yt = PLACE_REG.findall(_sort_mem(_body(y)))
+                if gt != yt and sorted(gt) == sorted(yt):
+                    return False
+                gs, ys = PLACE_STACK.findall(_body(g)), PLACE_STACK.findall(_body(y))
+                if len(gs) != len(ys):
+                    return False
+                for a, b in zip(gs, ys):
+                    if slots.setdefault(a, b) != b or slots_back.setdefault(b, a) != a:
+                        return False
+                seen = True
+        elif lines[i].startswith("YOURS "):
+            return False
+        else:
+            i += 1
+    return seen
 
 
 def undeclared(obj, relocs, uses):
@@ -792,6 +903,193 @@ def attempt_note(va, funcs, game):
         if r.status == "WRONG TARGET":
             score += ", but a call, global, constant or name is wrong"
     return f"attempt saved: attempts/{p.name} ({score}); 'new' starts from it"
+
+
+# ---------------------------------------------------------------- equivalent records (never counted as matches)
+
+EQUIV_KEYS = {"address", "function", "state", "draft", "revision", "author", "reviewer",
+              "draft-sha256", "inputs-sha256", "result-sha256"}
+EQUIV_REQUIRED = ("address", "function", "state", "draft", "revision", "author",
+                  "draft-sha256", "inputs-sha256", "result-sha256")
+
+
+def norm_text(text):
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def text_hash(text):
+    return hashlib.sha256(norm_text(text).encode("utf-8")).hexdigest()
+
+
+def inputs_hash(draft_text):
+    """Hash of the draft, the shared headers and the fixed compiler flags."""
+    h = hashlib.sha256()
+    h.update(norm_text(draft_text).encode("utf-8") + b"\0")
+    inc = SRC / "include"
+    if inc.is_dir():
+        for p in sorted(inc.rglob("*.h")):
+            if p.is_file():
+                h.update(p.relative_to(inc).as_posix().encode("utf-8") + b"\0")
+                h.update(norm_text(p.read_text("utf-8-sig", errors="replace")).encode("utf-8") + b"\0")
+    h.update(" ".join(FLAGS).encode("utf-8"))
+    return h.hexdigest()
+
+
+def equiv_path(addr):
+    return attempts_dir() / f"{addr:x}.equiv"
+
+
+def equiv_files():
+    folder = attempts_dir()
+    if not folder.is_dir():
+        return []
+    return sorted(p for p in folder.glob("*.equiv") if re.fullmatch(r"[0-9a-f]+", p.stem))
+
+
+def clean_draft_problems(text):
+    out = [f"draft {b}" for b in tricks(text, missing_ok=True)]
+    code = TOKEN.sub(lambda m: " " + "\n" * m[0].count("\n") if m["comment"] else '""' if m["text"] else m[0], text)
+    out += [f"draft uses a trick: {kind}" for kind, pattern in TRICKS if pattern.search(code)]
+    return out
+
+
+def parse_equiv(text, addr):
+    """(fields, differences, problems) for one record file."""
+    fields, differences, problems, in_diff = {}, [], [], False
+    for line in norm_text(text).lstrip("\ufeff").split("\n"):
+        if in_diff:
+            if line.strip():
+                differences.append(line.strip())
+            continue
+        if line.strip() == "differences:":
+            in_diff = True
+            continue
+        if not line.strip():
+            continue
+        m = re.fullmatch(r"([a-z0-9-]+):[ \t]*(.*)", line)
+        if not m or m[1] not in EQUIV_KEYS:
+            problems.append(f"bad line: {line.strip()[:60]}")
+            continue
+        key, value = m[1], m[2].strip()
+        if key in fields:
+            problems.append(f"{key} appears twice")
+        fields[key] = value
+    if not in_diff:
+        problems.append("missing differences: section")
+    elif not differences:
+        problems.append("differences: section is empty")
+    for key in EQUIV_REQUIRED:
+        if key not in fields:
+            problems.append(f"missing {key}")
+    if fields.get("address", "").lower() != f"0x{addr:x}":
+        problems.append(f"address must be 0x{addr:x}")
+    if not fields.get("function", "").strip():
+        problems.append("function is empty")
+    state = fields.get("state", "")
+    if state not in ("candidate", "confirmed"):
+        problems.append("state must be candidate or confirmed")
+    if fields.get("draft", "") != f"attempts/{addr:x}.cpp":
+        problems.append(f"draft must be attempts/{addr:x}.cpp")
+    if not re.fullmatch(r"[0-9a-fA-F]{7,40}", fields.get("revision", "")):
+        problems.append("revision must be a commit hash")
+    for key in ("draft-sha256", "inputs-sha256", "result-sha256"):
+        if not re.fullmatch(r"[0-9a-f]{64}", fields.get(key, "")):
+            problems.append(f"{key} must be a sha256 hash")
+    author = fields.get("author", "").strip()
+    if not author:
+        problems.append("author is empty")
+    reviewer = fields.get("reviewer", "pending").strip()
+    if state == "confirmed":
+        if not reviewer or reviewer.lower() in ("pending", "none", "unknown"):
+            problems.append("confirmed needs a second reviewer")
+        elif reviewer.lower() == author.lower():
+            problems.append("reviewer must be a different agent from the author")
+    return fields, differences, problems
+
+
+def equiv_info(addr, funcs, result=None, checked=False):
+    """Record state and validity; checked=True also compares the compiled result hash."""
+    path = equiv_path(addr)
+    if not path.is_file():
+        return None
+    info = {"address": addr, "path": path, "state": None, "valid": False, "problems": [], "fields": {}}
+    try:
+        text = path.read_text("utf-8-sig")
+    except (UnicodeDecodeError, OSError):
+        info["problems"].append("record is not readable UTF-8")
+        return info
+    fields, differences, problems = parse_equiv(text, addr)
+    info["fields"], info["differences"] = fields, differences
+    info["state"] = fields.get("state")
+    draft = attempts_dir() / f"{addr:x}.cpp"
+    if not draft.is_file():
+        problems.append("draft attempts/%x.cpp is missing" % addr)
+    else:
+        try:
+            draft_text = draft.read_text("utf-8-sig")
+        except (UnicodeDecodeError, OSError):
+            draft_text = None
+            problems.append("draft is not readable UTF-8")
+        if draft_text is not None:
+            try:
+                va, name, _ = header(draft_text)
+                if va != addr:
+                    problems.append("draft header has a different address")
+                if fields.get("function") and fields.get("function") != name:
+                    problems.append("function does not match the draft header")
+            except SystemExit as e:
+                problems.append(f"draft header is bad: {e}")
+            if fields.get("draft-sha256") and fields["draft-sha256"] != text_hash(draft_text):
+                problems.append("stale: the draft changed")
+            if fields.get("inputs-sha256") and fields["inputs-sha256"] != inputs_hash(draft_text):
+                problems.append("stale: a header, flag or draft changed")
+            problems += clean_draft_problems(draft_text)
+    if checked:
+        if result is None or not getattr(result, "compiled_hash", None):
+            problems.append("no compiled result for the draft")
+        else:
+            if result.ok:
+                problems.append("draft matches now; move it to src/game and delete this record")
+            elif result.status != "DIFFERENT":
+                problems.append(f"draft is {result.status}, not an equivalent draft")
+            elif getattr(result, "hint_known", False) and not result.hint:
+                problems.append("compiled result is not only register/slot/address differences")
+            if fields.get("result-sha256") and fields["result-sha256"] != result.compiled_hash:
+                problems.append("stale: the compiled result changed")
+    info["problems"] = problems
+    info["valid"] = not problems
+    return info
+
+
+def equiv_all(funcs, results=None, checked=False):
+    """confirmed, candidates, invalid records, and records for already solved functions."""
+    confirmed, candidates, invalid, solved = [], [], {}, []
+    for p in equiv_files():
+        addr = int(p.stem, 16)
+        if find_source(addr):
+            solved.append(addr)
+            continue
+        r = (results or {}).get(addr)
+        info = equiv_info(addr, funcs, r, checked)
+        if not info:
+            continue
+        if info["valid"]:
+            (confirmed if info["state"] == "confirmed" else candidates).append(info)
+        else:
+            invalid[addr] = info
+    return {"confirmed": confirmed, "candidates": candidates, "invalid": invalid, "solved": solved}
+
+
+def equiv_line(info):
+    state = info["state"] or "invalid"
+    text = f"equivalent {state} (not counted as match): attempts/{info['address']:x}.equiv"
+    if info["valid"]:
+        reviewer = info["fields"].get("reviewer", "pending")
+        if state == "candidate":
+            text += f"; reviewer: {reviewer}"
+    else:
+        text += "; invalid: " + "; ".join(info["problems"])
+    return text
 
 
 def twins(funcs, va):
@@ -915,12 +1213,18 @@ def missing_instructions(text):
 
 
 def cmd_next(a):
+    funcs = functions()
     done = {int(p.stem, 16) for p in solved_files()}
-    game = {va: r for va, r in functions().items() if r["kind"] == "game"}
+    game = {va: r for va, r in funcs.items() if r["kind"] == "game"}
+    eq = equiv_all(funcs)
+    confirmed_eq = {i["address"] for i in eq["confirmed"]}
+    candidate_eq = {i["address"] for i in eq["candidates"]}
+    include_equiv = getattr(a, "include_equivalent", False) is True
     taken, problem = open_pr_addresses(game)
     if problem:
         print(problem)
-    wanted = [va for va, r in game.items() if va not in done and a.min <= int(r["size"]) <= a.max]
+    wanted = [va for va, r in game.items() if va not in done and a.min <= int(r["size"]) <= a.max
+              and (include_equiv or va not in confirmed_eq)]
     todo = sorted((game[va] for va in wanted if va not in taken), key=lambda r: int(r["size"]))
     skipped = len(wanted) - len(todo)
     if a.closest:
@@ -931,20 +1235,30 @@ def cmd_next(a):
             if n is not None:
                 left[r["address"]] = n
         for r in sorted((r for r in todo if r["address"] in left), key=lambda r: left[r["address"]])[:a.count]:
+            va = int(r["address"], 16)
+            tag = "  (equivalent confirmed)" if va in confirmed_eq else "  (equivalent candidate)" if va in candidate_eq else ""
             print(f"{r['address']}  {r['size']:>5} bytes  {left[r['address']]:>3} instructions off  "
-                  f"{r['name'] or '(no name known)'}")
+                  f"{r['name'] or '(no name known)'}{tag}")
         if skipped:
-            print(f"\n{skipped} skipped because they are in open pull requests")
+            print(f"\n{skipped} skipped because they are in open pull requests or confirmed equivalent")
         print("\nScores are as saved; 'show' measures again. Read one with: python dds.py show ADDR")
         return
     # A random pick from the easy end, so two people rarely start on the same one.
     pick = sorted(random.sample(todo[:max(60, a.count)], min(a.count, len(todo))), key=lambda r: int(r["size"]))
     for r in pick:
-        mark = "  (attempt saved)" if find_attempt(int(r["address"], 16)) else ""
+        va = int(r["address"], 16)
+        marks = []
+        if find_attempt(va):
+            marks.append("attempt saved")
+        if va in confirmed_eq:
+            marks.append("equivalent confirmed")
+        elif va in candidate_eq:
+            marks.append("equivalent candidate")
+        mark = f"  ({', '.join(marks)})" if marks else ""
         print(f"{r['address']}  {r['size']:>5} bytes  {r['name'] or '(no name known)'}{mark}")
     have = len(done & set(game))
     if skipped:
-        print(f"\n{skipped} skipped because they are in open pull requests")
+        print(f"\n{skipped} skipped because they are in open pull requests or confirmed equivalent")
     print(f"\n{have} have a file (verify says which match), {len(game) - have} have none. "
           "Read one with: python dds.py show ADDR")
 
@@ -1023,6 +1337,9 @@ def cmd_show(a):
         note = attempt_note(va, funcs, game)
         if note:
             print(note)
+        eq = equiv_info(va, funcs)
+        if eq:
+            print(equiv_line(eq))
         print_twins(funcs, va)
         if a.callers:
             print("used by:")
@@ -1070,12 +1387,18 @@ def cmd_check(a):
         print("\n".join(headers))
         return 1
     funcs = functions()
-    r = check_file(src, funcs, load_game())
+    r = check_file(src, funcs, load_game(), explain=True)
     print(r.status + (f": {r.detail}" if r.detail else ""))
-    if r.lines:
+    if r.hints:
+        print("\n".join(r.hints))
+    if r.lines and (a.full or not r.hints):
         print("\n".join(r.lines))
+    elif r.lines:
+        print(f"{len(r.lines)} diff lines hidden; use --full for the exact GAME/YOURS diff.")
     if r.warnings:
         print("\n".join(r.warnings))
+    if r.hint:
+        print("HINT: " + r.hint)
     if r.ok:
         print_twins(funcs, a.addr)
     return 0 if r.ok else 1
@@ -1149,22 +1472,81 @@ def cmd_verify(a):
     bad += unlinkable
     print("\n".join(unlinkable + [summary] * bool(summary)), end="\n" if unlinkable else "")
     # Attempts are only reported: they never count, and a header change may leave one behind.
+    attempt_results = {}
     for p in attempt_files():
-        if int(p.stem, 16) in good:
+        addr = int(p.stem, 16)
+        if addr in good:
             print(f"attempts/{p.name}: this function is solved now; delete the attempt")
             continue
         r = check_file(p, funcs, game)
+        attempt_results[addr] = r
         if r.ok:
             print(f"attempts/{p.name}: " + ("the code bytes match; check it with the game" if a.ci else
                                             "it matches; move it to src/game"))
         elif r.status not in ("DIFFERENT", "WRONG TARGET"):
             print(f"attempts/{p.name}: stale, it no longer checks ({r.status}); not counted as a problem")
+    eq = equiv_all(funcs, attempt_results, checked=True)
+    for addr in eq["solved"]:
+        bad.append(None)
+        print(f"attempts/{addr:x}.equiv: this function matches now; delete the equivalent record")
+    for addr, info in sorted(eq["invalid"].items()):
+        bad.append(None)
+        print(f"attempts/{addr:x}.equiv: " + "; ".join(info["problems"]))
+    for info in eq["confirmed"]:
+        print(f"equivalent confirmed (not counted as match): 0x{info['address']:x} {info['fields'].get('function', '')}")
+    for info in eq["candidates"]:
+        print(f"equivalent candidate (not counted as match): 0x{info['address']:x} {info['fields'].get('function', '')}")
     listed = {va: r for va, r in funcs.items() if r["kind"] == "game"}
     good = [v for v in good if v in listed]
     size = sum(int(funcs[v]["size"]) for v in good)
     total = sum(int(r["size"]) for r in listed.values())
     print(f"{len(good)} of {len(listed)} game functions match ({size / total:.2%} of the listed code); {len(bad)} problems")
+    print(f"equivalent (not counted as matches): {len(eq['confirmed'])} confirmed, {len(eq['candidates'])} candidate")
     return 1 if bad else 0
+
+
+def cmd_equiv(a):
+    funcs = functions()
+    if a.addr not in funcs:
+        die("that address is not in functions.csv")
+    draft = attempts_dir() / f"{a.addr:x}.cpp"
+    if not draft.is_file():
+        die(f"no saved draft attempts/{a.addr:x}.cpp; run 'save ADDR' first")
+    try:
+        game = load_game()
+    except SystemExit:
+        game = None
+    r = check_file(draft, funcs, game)
+    info = equiv_info(a.addr, funcs, r, checked=True)
+    print(equiv_line(info) if info else "no equivalent record yet")
+    print(f"draft: attempts/{draft.name}  {r.status}  {r.summary or r.detail}")
+    text = draft.read_text("utf-8-sig")
+    print(f"draft-sha256: {text_hash(text)}")
+    print(f"inputs-sha256: {inputs_hash(text)}")
+    print(f"result-sha256: {r.compiled_hash or '(did not compile)'}")
+    if r.hint:
+        print("HINT: " + r.hint)
+    for problem in clean_draft_problems(text):
+        print(problem)
+    return 0
+
+
+def cmd_status(a):
+    funcs = functions()
+    listed = {va: r for va, r in funcs.items() if r["kind"] == "game"}
+    files = {int(p.stem, 16) for p in solved_files()} & set(listed)
+    eq = equiv_all(funcs)
+    print(f"{len(files)} of {len(listed)} game functions have a file in src/game (verify checks exact matches)")
+    print(f"equivalent (not counted as matches): {len(eq['confirmed'])} confirmed, {len(eq['candidates'])} candidate")
+    for info in eq["confirmed"]:
+        print(f"  confirmed: 0x{info['address']:x} {info['fields'].get('function', '')} (attempts/{info['address']:x}.equiv)")
+    for info in eq["candidates"]:
+        print(f"  candidate: 0x{info['address']:x} {info['fields'].get('function', '')} (attempts/{info['address']:x}.equiv)")
+    for info in eq["invalid"].values():
+        print(f"  invalid: 0x{info['address']:x} (attempts/{info['address']:x}.equiv): " + "; ".join(info["problems"]))
+    for addr in eq["solved"]:
+        print(f"  delete: 0x{addr:x} is solved; delete attempts/{addr:x}.equiv")
+    return 0
 
 
 def cmd_class(a):
@@ -1308,12 +1690,16 @@ def main():
     s = sub.add_parser("next"); s.set_defaults(fn=cmd_next)
     s.add_argument("--count", type=int, default=8)
     s.add_argument("--closest", action="store_true", help="saved attempts with the fewest instructions left")
+    s.add_argument("--include-equivalent", action="store_true", help="also offer confirmed equivalent functions")
     s.add_argument("--min", type=int, default=0); s.add_argument("--max", type=int, default=1 << 30)
     s = sub.add_parser("show"); s.add_argument("addr", nargs="+", **addr)
     s.add_argument("--callers", action="store_true"); s.set_defaults(fn=cmd_show)
     s = sub.add_parser("new"); s.add_argument("addr", **addr); s.set_defaults(fn=cmd_new)
     s = sub.add_parser("check"); s.add_argument("addr", **addr); s.set_defaults(fn=cmd_check)
+    s.add_argument("--full", action="store_true", help="also print the full GAME/YOURS diff")
     s = sub.add_parser("save"); s.add_argument("addr", **addr); s.set_defaults(fn=cmd_save)
+    s = sub.add_parser("equiv"); s.add_argument("addr", **addr); s.set_defaults(fn=cmd_equiv)
+    s = sub.add_parser("status"); s.set_defaults(fn=cmd_status)
     s = sub.add_parser("verify"); s.add_argument("--ci", action="store_true"); s.set_defaults(fn=cmd_verify)
     s = sub.add_parser("class"); s.add_argument("name"); s.set_defaults(fn=cmd_class)
     s = sub.add_parser("quality"); s.add_argument("addr", nargs="?", **addr); s.set_defaults(fn=cmd_quality)
