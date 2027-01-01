@@ -1,0 +1,15 @@
+address: 0x14047e8d0
+function: Unknown_14047e8d0
+state: candidate
+draft: attempts/14047e8d0.cpp
+revision: 406495c
+author: workbuddy
+reviewer: pending
+draft-sha256: bf7540b9606cb589fc7c145fd4a7381d959c9368977c1364e27cc475d2f7cc28
+inputs-sha256: 5dfa0a3d0ff6a0974b8e045275ae3cc36f7d119b6371590429c56f75ac056755
+result-sha256: ecbb15d8d69d6d251c199f0fc3603c45a2b0bd4a1d0ada4a573a23dd262e6ebe
+differences:
+- +16c: the game computes lea rsi, [rbp - 0x60], the draft lea rbx, [rbp - 0x60]; both take the address of the same FVector local.
+- +1b5: the game reads movsd xmm0, [rsi], the draft movsd xmm0, [rbx]; same address, different register.
+- +1b9: the game reads mov r12d, [rsi + 8], the draft mov r12d, [rbx + 8]; same address, different register.
+- +1ee: the game reads movsd xmm0, [rsi], the draft movsd xmm0, [rbx]; same address, different register.

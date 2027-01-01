@@ -1,6 +1,5 @@
 // address: 0x14047e8d0
 // name: Unknown_14047e8d0
-// attempt: 828 of 832 bytes right, 197 of 201 instructions match
 // uses: FNameToString = 0x1405cb260
 // uses: StrihashDeprecated = 0x14023a210
 // uses: FCString_Stricmp = 0x1402e0990
@@ -9,20 +8,17 @@
 // uses: ZeroVector = 0x142ddaac0
 // uses: TArrayFVectorResizeGrow = 0x1402cfe40
 // uses: StaticMeshActorStaticClass = 0x14189e9c0
-// uses: TArrayPointerResizeGrow = 0x1402ff420
+// uses: Unknown_1402ff420 = 0x1402ff420
 // uses: FMemoryFree = 0x1404ec100
 #include "types/FStringIntMap.h"
 #include <intrin.h>
 
-namespace {
 struct FSetElementId
 {
     int32 Index;
     __forceinline FSetElementId() {}
     __forceinline FSetElementId(int32 index) : Index(index) {}
-    __forceinline bool IsValidId() const { return Index != -1; }
 };
-}
 
 struct FClassBaseChain
 {
@@ -94,7 +90,7 @@ void MapEmplace(FStringIntMap* map, FSetElementId* outId, const FStringIntPair& 
 extern FVector ZeroVector;
 void TArrayFVectorResizeGrow(TArray<FVector>* arr, int32 prevNum);
 uint8* StaticMeshActorStaticClass();
-void TArrayPointerResizeGrow(TArray<void*>* arr, int32 prevNum);
+void Unknown_1402ff420(void* arr, int32 prevNum);
 void FMemoryFree(void* ptr);
 
 static __forceinline const wchar_t* Chars(const FString& text)
@@ -116,7 +112,7 @@ static __forceinline FSetElementId FindId(const FStringIntMap& map, const FStrin
         int32 hash;
         hash = StrihashDeprecated(Chars(key));
         for (FSetElementId id = GetAllocation(map.Hash)[hash & ((int64)map.HashSize - 1)];
-             id.IsValidId(); id = map.Sparse.Elements.Data[id.Index].HashNextId)
+             id.Index != -1; id = map.Sparse.Elements.Data[id.Index].HashNextId)
         {
             int32 elementIndex = id.Index;
             const FString& other = map.Sparse.Elements.Data[elementIndex].Key;
@@ -168,7 +164,7 @@ static __forceinline void PushPointer(TArray<void*>& list, void* value)
 {
     int32 index = list.Num++;
     if (list.Num > list.Max)
-        TArrayPointerResizeGrow(&list, index);
+        Unknown_1402ff420(&list, index);
     list.Data[index] = value;
 }
 
@@ -183,7 +179,7 @@ static __forceinline void PushPosition(TArray<FVector>& list, const FVector& val
 void Unknown_14047e8d0(FStaticMeshIndex* self, FUObjectBase* actor)
 {
     FNameString text(actor->NamePrivate);
-    if (!FindId(self->Ids, text).IsValidId())
+    if (FindId(self->Ids, text).Index == -1)
     {
         bool found = false;
         for (int32 i = 0; i < self->Names.Num; ++i)
