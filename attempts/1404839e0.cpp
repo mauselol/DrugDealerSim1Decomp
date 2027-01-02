@@ -1,6 +1,6 @@
 // address: 0x1404839e0
 // name: ATS_Manager::PrepareDataForSave
-// attempt: 457 of 1927 bytes right, 330 of 407 instructions match
+// attempt: 453 of 1927 bytes right, 331 of 407 instructions match
 // uses: TArrayFloatResizeGrow = 0x1402468e0
 // uses: TArray8ResizeTo = 0x1403092a0
 // uses: FMemoryMove = 0x141e3e34a
@@ -17,10 +17,10 @@ void FreeUpgradeIndex(void* map);
 template <class T>
 static inline void CopyArray8(TArray<T>& dst, const TArray<T>& src)
 {
-    dst.Data = nullptr;
     int32 num = src.Num;
-    T* srcData = src.Data;
+    dst.Data = nullptr;
     dst.Num = num;
+    T* srcData = src.Data;
     if (!num)
     {
         dst.Max = 0;
@@ -135,13 +135,13 @@ void ATS_Manager::PrepareDataForSave()
     {
         const FTS_ConnectionData& source = EntConnections.Data[i];
         FTS_ConnectionData conn;
-        conn.ConnectionIndex = source.ConnectionIndex;
         conn.EntIndexA = source.EntIndexA;
         conn.EntIndexB = source.EntIndexB;
+        conn.ConnectionIndex = source.ConnectionIndex;
         conn.TotalDistance = source.TotalDistance;
         conn.DugDistance = source.DugDistance;
-        conn.MoneyForDig = source.MoneyForDig;
         conn.MoneySpend = source.MoneySpend;
+        conn.MoneyForDig = source.MoneyForDig;
         conn.CurrentDigSpeedPerHour = source.CurrentDigSpeedPerHour;
         conn.CurrentHourCost = source.CurrentHourCost;
         conn.CurrentMeterCost = source.CurrentMeterCost;
