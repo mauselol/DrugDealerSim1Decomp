@@ -1,6 +1,6 @@
 // address: 0x1404764d0
 // name: ATS_Manager_GetConnectionStatesConst
-// attempt: 234 of 2075 bytes right, 302 of 501 instructions match
+// attempt: 698 of 2075 bytes right, 392 of 501 instructions match
 // uses: TArrayWCharResizeGrow = 0x1402380b0
 // uses: StrihashDeprecated = 0x14023a210
 // uses: FStringResize = 0x140246870
@@ -198,8 +198,8 @@ void* ATS_Manager_GetConnectionStatesConst(ATS_Manager* self, void* outPtr, int3
 {
     auto* out = static_cast<FConnectionState*>(outPtr);
     out->ConnectionIndex = -1;
-    out->Valid = false;
     out->EntIndexA = -1;
+    out->Valid = false;
     out->EntIndexB = -1;
     out->ValidA = false;
     out->ValidB = false;
@@ -235,12 +235,15 @@ void* ATS_Manager_GetConnectionStatesConst(ATS_Manager* self, void* outPtr, int3
         out->Valid = true;
         out->EntIndexA = self->EntConnections.Data[connectionIndex].EntIndexA;
         out->EntIndexB = self->EntConnections.Data[connectionIndex].EntIndexB;
-        out->ValidA = self->ValidateActorIndex(out->EntIndexA);
-        out->ValidB = self->ValidateActorIndex(out->EntIndexB);
+        auto entIndexAValue2 = out->EntIndexA;
+        out->ValidA = self->ValidateActorIndex(entIndexAValue2);
+        auto entIndexBValue = out->EntIndexB;
+        out->ValidB = self->ValidateActorIndex(entIndexBValue);
 
         if (out->ValidA == true)
         {
-            TranslateActorIndex(*self, out->EntIndexA, idx);
+            auto entIndexAValue = out->EntIndexA;
+            TranslateActorIndex(*self, entIndexAValue, idx);
             out->LocA = self->EntrencesData.Data[idx].EntrenaceLoc;
             Unknown_1402e0e40(&out->NameA, &self->EntrencesData.Data[idx].EntrenceName);
         }
@@ -253,8 +256,8 @@ void* ATS_Manager_GetConnectionStatesConst(ATS_Manager* self, void* outPtr, int3
         }
 
         out->RaidedEntranceA = self->EntConnections.Data[connectionIndex].RaidedEntranceA;
-        out->RaidedEntranceB = self->EntConnections.Data[connectionIndex].RaidedEntranceB;
         out->TotalDistance = self->EntConnections.Data[connectionIndex].TotalDistance;
+        out->RaidedEntranceB = self->EntConnections.Data[connectionIndex].RaidedEntranceB;
         out->DugDistance = self->EntConnections.Data[connectionIndex].DugDistance;
         out->MoneyForDig = self->EntConnections.Data[connectionIndex].MoneyForDig;
         out->Done = self->EntConnections.Data[connectionIndex].BeeingRaided;
